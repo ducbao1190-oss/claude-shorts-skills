@@ -36,6 +36,8 @@ export type McConfig = {
   maxBlocks: number;
   maxExtent: number;
   heights: Record<string, number>;
+  /** mobs that fly (no floor needed under them: blaze, ghast, the ender dragon ...) */
+  flyers?: string[];
 };
 
 const CONFIG_URL = new URL("../config/minecraft.json", import.meta.url);
@@ -266,14 +268,14 @@ export const validateVoxelSet = (input: McValidateInput): Issue[] => {
   const ids = new Set<string>();
   const unique = (id: string, path: string) => { if (ids.has(id)) add("error", "DUPLICATE_ID", `"${id}" is used twice in this set`, path); ids.add(id); };
   const EPS = 0.02;
-  const checkBody = (what: "MOB" | "CHARACTER", label: string, at: readonly number[], height: number, path: string) => {
+  const checkBody = (what: "MOB" | "CHARACTER", label: string, at: readonly number[], height: number, path: string, flies = false) => {
     const [x, y, z] = at;
     const bx = Math.floor(x), bz = Math.floor(z);
     const onTop = Math.abs(y - Math.round(y)) < EPS;
     const footY = onTop ? Math.round(y) : Math.floor(y);
     // on a full block: the block below the feet; part-way up a block (a slab, a step): that block itself, if it is a partial model
     const support = onTop ? solidAt(bx, footY - 1, bz) : resolved.get(blockAt(bx, footY, bz) ?? "")?.shape === "model";
-    if (!support) add("error", `FLOATING_${what}`, `${label} at ${JSON.stringify(at)} has no solid block under its feet (block ${JSON.stringify([bx, onTop ? footY - 1 : footY, bz])} is ${blockAt(bx, onTop ? footY - 1 : footY, bz) ?? "air"})`, path);
+    if (!support && !flies) add("error", `FLOATING_${what}`, `${label} at ${JSON.stringify(at)} has no solid block under its feet (block ${JSON.stringify([bx, onTop ? footY - 1 : footY, bz])} is ${blockAt(bx, onTop ? footY - 1 : footY, bz) ?? "air"})`, path);
     for (let yy = onTop ? footY : footY + 1; yy < y + height - EPS; yy++) {
       if (solidAt(bx, yy, bz)) { add("error", "INSIDE_BLOCK", `${label} at ${JSON.stringify(at)} is inside block "${blockAt(bx, yy, bz)}" at ${JSON.stringify([bx, yy, bz])} (height ${height})`, path); break; }
     }
@@ -309,7 +311,7 @@ export const validateVoxelSet = (input: McValidateInput): Issue[] => {
     if (typeof mob.lookAt === "string" && !set.mobs.some((x) => x.id === mob.lookAt) && !set.characters.some((x) => x.id === mob.lookAt))
       add("error", "UNKNOWN_LOOK_TARGET", `mob "${mob.id}" looks at "${mob.lookAt}", who is not placed in this set`, `${path}.lookAt`);
     const h = (cfg.heights[mob.mob] ?? cfg.heights.default) * (mob.baby ? 0.5 : 1);
-    checkBody("MOB", `mob "${mob.id}"`, mob.at, h, `${path}.at`);
+    checkBody("MOB", `mob "${mob.id}"`, mob.at, h, `${path}.at`, (cfg.flyers ?? []).includes(mob.mob));
   });
 
   set.characters.forEach((c, i) => {

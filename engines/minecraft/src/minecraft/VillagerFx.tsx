@@ -64,6 +64,9 @@ export type PortalSpec = {
   /** extra UV scroll in texture heights per second (default 0.15); opacity (default 0.78) */
   scroll?: number; opacity?: number;
   f0?: number; f1?: number;
+  /** a swirl (0..2, e.g. 1): the texture twists around the opening's centre, faster toward the middle, with a soft
+   *  pulsing glow (PortalSwirl shader) in place of the straight scroll */
+  swirl?: number;
 };
 export type ThrowSpec = {
   /** release frame; flight `len` frames (default 12) from `from` (world) to `to` (the landing point) */
@@ -255,8 +258,34 @@ const keyedEase = (keys: [number, number][], f: number) => {
 };
 
 // ---------------------------------------------------------------- R6 portal plane
+// the swirl: polar twist of the plane's uv around its centre (angle + swirl * (1 - r)^2 * 4 + time), the portal
+// texture tiled per block on the twisted uv (its animation frame picked from the strip), a purple glow that pulses
+// and is brightest in the middle; edges stay opaque like the game's portal
+const swirlVert = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const swirlFrag = /* glsl */ `
+uniform sampler2D map; uniform float hasMap; uniform float time; uniform float swirl; uniform vec2 size; uniform float frames;
+uniform float frame; uniform float opacity; uniform vec3 glow;
+varying vec2 vUv;
+void main() {
+  vec2 p = (vUv - 0.5) * size;                       // blocks from the centre
+  float r = length(p / (0.5 * size));                 // 0 centre .. ~1.4 corners
+  float a = atan(p.y, p.x) + swirl * pow(max(0.0, 1.0 - r * 0.7), 2.0) * 4.0 + time * 0.9 * swirl;
+  vec2 q = vec2(cos(a), sin(a)) * length(p) + 0.5 * size;
+  vec2 t = fract(q);
+  vec3 c = hasMap > 0.5 ? texture2D(map, vec2(t.x, (t.y + frame) / frames)).rgb : vec3(0.48, 0.18, 0.82);
+  float pulse = 0.85 + 0.15 * sin(time * 2.3) + 0.08 * sin(time * 5.1 + r * 6.0);
+  c = c * pulse + glow * (0.55 * pow(max(0.0, 1.0 - r), 1.6) + 0.12) * pulse;
+  gl_FragColor = vec4(c, opacity);
+}`;
 const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {
   const f = useMcFrame();
+  const swirlMat = useMemo(() => {
+    if (!s.swirl) return null;
+    const t = texOf(fx, "block/nether_portal");
+    return new THREE.ShaderMaterial({ vertexShader: swirlVert, fragmentShader: swirlFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      uniforms: { map: { value: t ?? null }, hasMap: { value: t ? 1 : 0 }, time: { value: 0 }, swirl: { value: s.swirl }, size: { value: new THREE.Vector2(s.w, s.h) },
+        frames: { value: fx.meta["block/nether_portal"]?.frames ?? 1 }, frame: { value: 0 }, opacity: { value: s.opacity ?? 0.85 }, glow: { value: new THREE.Color("#a040ff") } } });
+  }, [fx, s.swirl, s.w, s.h, s.opacity]);
   const mat = useMemo(() => {
     const t = texOf(fx, "block/nether_portal");
     if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
@@ -264,6 +293,13 @@ const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {
   }, [fx, s.opacity]);
   if (!live(s, f)) return null;
   const meta = fx.meta["block/nether_portal"], frames = meta?.frames ?? 1;
+  const ax0 = s.axis ?? "x";
+  const pos0: V3 = ax0 === "x" ? [s.at[0] + s.w / 2, s.at[1] + s.h / 2, s.at[2] + 0.5] : [s.at[0] + 0.5, s.at[1] + s.h / 2, s.at[2] + s.w / 2];
+  if (swirlMat) {
+    swirlMat.uniforms.time.value = f / 30;
+    swirlMat.uniforms.frame.value = frames - 1 - (Math.floor((f / 30) * 20) % frames);
+    return <mesh position={pos0} rotation={[0, ax0 === "x" ? 0 : Math.PI / 2, 0]} material={swirlMat} renderOrder={5}><planeGeometry args={[s.w, s.h]} /></mesh>;
+  }
   const t = mat.map;
   if (t) {
     const fr = Math.floor((f / 30) * 20) % frames;

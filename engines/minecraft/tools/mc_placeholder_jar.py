@@ -73,13 +73,16 @@ SKIN_SETS = {
     "wither_skeleton": {"skin": "#303030", "hair": "#303030", "shirt": "#262626", "sleeve": "#303030", "pants": "#262626", "shoe": "#1a1a1a", "eye": "#0a0a0a"},
     "piglin": {"skin": "#e8a0a0", "hair": "#e8a0a0", "shirt": "#8a6a30", "sleeve": "#e8a0a0", "pants": "#6a4a20", "shoe": "#3a2a10", "eye": "#f0f0f0"},
     "villager": {"skin": "#b88a6a", "hair": "#b88a6a", "shirt": "#6a4a30", "sleeve": "#6a4a30", "pants": "#5a3a20", "shoe": "#3a2a20", "eye": "#4a8a3a"},
+    "brute": {"skin": "#e8a0a0", "hair": "#e8a0a0", "shirt": "#2a2a2a", "sleeve": "#e8a0a0", "pants": "#3a3020", "shoe": "#1a1a10", "eye": "#f0f0f0"},
+    "blaze": {"skin": "#f2b21c", "hair": "#c86a10", "shirt": "#f5c84a", "sleeve": "#f5c84a", "pants": "#e89a20", "shoe": "#c86a10", "eye": "#202020"},
+    "dragon": {"skin": "#1c1a22", "hair": "#2a2632", "shirt": "#24202c", "sleeve": "#2c2836", "pants": "#1a1820", "shoe": "#121016", "eye": "#c050f0"},
     "plain": {"skin": "#b0b0b0", "hair": "#909090", "shirt": "#a0a0a0", "sleeve": "#a0a0a0", "pants": "#808080", "shoe": "#606060", "eye": "#202020"},
 }
 ENTITIES: dict[str, tuple[str, tuple[int, int]]] = {
     "player/wide/steve": ("steve", (64, 64)), "player/slim/alex": ("alex", (64, 64)),
     "zombie/zombie": ("zombie", (64, 64)), "skeleton/skeleton": ("skeleton", (64, 32)),
     "skeleton/wither_skeleton": ("wither_skeleton", (64, 32)), "piglin/piglin": ("piglin", (64, 64)),
-    "piglin/piglin_brute": ("piglin", (64, 64)), "piglin/zombified_piglin": ("piglin", (64, 64)),
+    "piglin/piglin_brute": ("brute", (64, 64)), "piglin/zombified_piglin": ("piglin", (64, 64)),
     "villager/villager": ("villager", (64, 64)), "villager/type/plains": ("villager", (64, 64)),
     "villager/profession/librarian": ("villager", (64, 64)), "zombie_villager/zombie_villager": ("zombie", (64, 64)),
     "zombie_villager/type/plains": ("zombie", (64, 64)), "zombie_villager/profession/librarian": ("zombie", (64, 64)),
@@ -87,8 +90,8 @@ ENTITIES: dict[str, tuple[str, tuple[int, int]]] = {
     "witch": ("plain", (64, 128)), "creeper/creeper": ("zombie", (64, 32)), "creeper/creeper_armor": ("plain", (64, 32)),
     "cow/cow_temperate": ("plain", (64, 64)), "pig/pig_temperate": ("piglin", (64, 64)), "sheep/sheep": ("plain", (64, 32)),
     "sheep/sheep_wool": ("plain", (64, 32)), "chicken/chicken_temperate": ("plain", (64, 32)),
-    "blaze": ("piglin", (64, 32)), "ghast/ghast": ("plain", (64, 32)), "ghast/ghast_shooting": ("plain", (64, 32)),
-    "ghast/happy_ghast": ("plain", (64, 64)), "enderdragon/dragon": ("wither_skeleton", (256, 256)),
+    "blaze": ("blaze", (64, 32)),
+    "ghast/happy_ghast": ("plain", (64, 64)), "enderdragon/dragon": ("dragon", (256, 256)),
     "phantom": ("plain", (64, 64)), "phantom_eyes": ("plain", (64, 64)), "illager/ravager": ("plain", (128, 128)),
     "illager/vex": ("plain", (32, 32)), "horse/horse_brown": ("plain", (64, 64)),
     "projectiles/arrow": ("plain", (32, 32)), "chest/normal": ("plain", (64, 64)), "bell/bell_body": ("plain", (32, 32)),
@@ -325,7 +328,8 @@ def skin(Image, kind: str, size: tuple[int, int]):
     """a skin coloured by body part on the player / humanoid layout (64x64 or 64x32), scaled for bigger textures"""
     w, h = size
     c = SKIN_SETS[kind]
-    im = Image.new("RGBA", size, (0, 0, 0, 0))
+    # the dragon's texture is not the humanoid layout: fill it all (wing skins, tail, legs) so every face has colour
+    im = Image.new("RGBA", size, tone(c["pants"], 1) if kind == "dragon" else (0, 0, 0, 0))
     sx, sy = w / 64, h / (64 if h >= 64 else 32)
 
     def rect(x0, y0, x1, y1, col, sp=0.12):
@@ -377,6 +381,38 @@ def armor_png(Image, tier: str, leggings: bool):
     rect(20, 16, 28, 20); rect(16, 20, 40, 32)             # chestplate body: shoulders (top face) and sides
     rect(44, 16, 48, 20); rect(40, 20, 56, 25)             # shoulder pads: the arm box's top face and top rows
     rect(0, 27, 16, 32, 0.85); rect(8, 16, 12, 20, 0.85)   # boots: the leg box's bottom rows and its sole
+    return im
+
+
+def ghast_png(Image, shooting: bool):
+    """the ghast's 16 px cube (64x32 layout): pale all round, a face on the front (texOffs 0,0: front at x 16..32,
+    y 16..32): shut eyes and a closed mouth, or open red eyes and an open mouth (the shooting face)"""
+    im = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    for y in range(32):
+        for x in range(64):
+            im.putpixel((x, y), tone("#e8e8e8", 0.93 + 0.1 * noise("ghast", x, y)))
+    dark, red = tone("#303030", 1), tone("#c02020", 1)
+    for x0 in (18, 26):
+        for x in range(x0, x0 + 4):
+            if shooting:
+                for y in (19, 20, 21):
+                    im.putpixel((x, y), red if y == 20 else dark)
+            else:
+                im.putpixel((x, 21), dark)
+    for x in range(21, 27):
+        for y in ((25, 26, 27, 28) if shooting else (26,)):
+            im.putpixel((x, y), dark)
+    return im
+
+
+def dragon_eyes_png(Image):
+    """the dragon's eyes layer (256x256, clear): two purple eyes on the upper head's front (texOffs 112,30, 16 px
+    cube: front at x 128..144, y 46..62)"""
+    im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    for x0 in (130, 138):
+        for x in range(x0, x0 + 4):
+            for y in (50, 51):
+                im.putpixel((x, y), tone("#e070ff", 1))
     return im
 
 
@@ -512,6 +548,9 @@ def main() -> int:
     for key, (kind, size) in ENTITIES.items():
         save_png(f"entity/{key}", skin(Image, kind, size))
     save_png("entity/shield/shield_base_nopattern", shield_png(Image))
+    save_png("entity/ghast/ghast", ghast_png(Image, False))
+    save_png("entity/ghast/ghast_shooting", ghast_png(Image, True))
+    save_png("entity/enderdragon/dragon_eyes", dragon_eyes_png(Image))
     for layer in ("humanoid", "humanoid_leggings"):
         for tier in ARMOR:
             save_png(f"entity/equipment/{layer}/{tier}", armor_png(Image, tier, layer == "humanoid_leggings"))

@@ -154,6 +154,40 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
 The gate follows the roll, the instant keys, the jolts and the slow motion. Its `CAM_SOLID` rule fails a camera inside a
 block. The demo's `McCamera` (16:9) shows them all.
 
+## The Nether
+
+Six more mobs (`src/minecraft/mobs/models.ts`, motion in `mobs/nether.ts`):
+
+- `piglin`, `piglin_brute`: the piglin model, with their weapon from `gear` (`golden_sword`, `golden_axe`, `crossbow`).
+- `wither_skeleton`: the skeleton, 1.2 x as big.
+- `blaze`: the head and twelve rods circling in three rings, drawn full bright.
+- `ghast`: the 4.5 x cube with nine swaying tentacles. A `charge` act opens its eyes and mouth (the shooting face).
+- `ender_dragon`: it flies. The wings beat, the legs trail back, five neck segments arc up to the head and twelve tail
+  segments wave behind. A `roar` act opens the jaw, and `glide` holds the wings out. The eyes glow.
+
+These mobs fly: key their height in the path (`at` y). The set check (`flyers` in `src/director/config/minecraft.json`)
+does not ask for a floor under them.
+
+Shot effects for a Nether scene:
+
+```json
+"portals": [{ "at": [-3, 1, 10], "w": 2, "h": 3, "swirl": 1 }],
+"particles": [{ "kind": "embers", "f": 0, "len": 180, "at": [8.5, 0, 8], "area": [5, 0.2, 4] },
+              { "kind": "ash", "f": 0, "len": 180, "at": [0, 3, 6], "area": [16, 8, 14] },
+              { "kind": "portal", "f": 0, "len": 180, "at": [-2, 2.5, 10.5], "area": [2, 3, 0.3] },
+              { "kind": "sparks", "f": 60, "at": [-0.6, 1.6, 1.4] },
+              { "kind": "dust", "f": 140, "at": [0, 0, 3] }],
+"shocks": [{ "f": 140, "at": [0, 0, 3], "radius": 6, "rings": "ground" }]
+```
+
+- `portals` with `swirl` (0..2): the portal texture twists around the opening's centre and glows.
+- `particles`: `sparks` and `dust` are bursts on `f` (`n` particles); `embers`, `ash` and `portal` emit over `f`..`f+len`
+  inside an `area` (`n` per second). `color`, `size` and `speed` change the look. All of them are seeded, so a frame
+  always renders the same.
+- `shocks` is the shockwave ring.
+
+The demo's `McNether` (16:9) shows the six mobs, the portal and the particles.
+
 ## How a short is built
 
 | Piece | File | Made by |
