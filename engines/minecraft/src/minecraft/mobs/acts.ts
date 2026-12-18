@@ -92,7 +92,9 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   | "perch" | "blink"
   // combat (mobs/combat.ts; any humanoid, the zombie too): sprint, swordDraw, swordSlash (combo + trail), swordBlock,
   // parry (sparks), jumpSlash (parabola + landing chop), dodgeRoll, knockback (red flash, thrown, falls), bowShoot (arrow)
-  | "sprint" | "swordDraw" | "swordSlash" | "swordBlock" | "parry" | "jumpSlash" | "dodgeRoll" | "knockback" | "bowShoot";
+  | "sprint" | "swordDraw" | "swordSlash" | "swordBlock" | "parry" | "jumpSlash" | "dodgeRoll" | "knockback" | "bowShoot"
+  // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw
+  | "glide";
 /** a full-body pose: arm / leg euler offsets (rad, model space ZYX) and joint bends (rad; elbows - = forearm forward,
  *  knees + = shin back), head [yaw, pitch]. Poses blend by weight (normalised when they overlap). */
 export type Joints = {

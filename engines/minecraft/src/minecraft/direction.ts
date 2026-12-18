@@ -124,6 +124,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   fires?: import("./Fire").FireSpec[];
   /** N3 lava embers: one bright drop popping out of the lava on f and arcing to `to` (a pop splash, sparks on landing) */
   embers?: import("./Fire").EmberSpec[];
+  /** shot particles (Particles.tsx): sparks / dust bursts, embers / ash / portal emitters */
+  particles?: import("./Particles").ParticleSpec[];
   /** N3 random small lava pops over a lake rectangle */
   lavapops?: import("./Fire").LavaPopSpec[];
   /** N4 storm (Weather.tsx): [frame, 0..1] keys (eased) blend the sky to overcast, low light, a grey grade and 3D rain */

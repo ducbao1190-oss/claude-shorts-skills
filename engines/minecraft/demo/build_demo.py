@@ -162,6 +162,64 @@ def arena():
     }
 
 
+def nether():
+    """a netherrack plaza (16:9 Nether test): a nether-brick wall with glowstone, a lava pool, an obsidian portal frame,
+    a piglin, a piglin brute, a wither skeleton, a blaze, a ghast and the ender dragon"""
+    pal = {"n": "netherrack", "nb": "nether_bricks", "o": "obsidian", "gs": "glowstone", "lv": "lava", "ss": "soul_sand", "m": "magma_block"}
+    ops = [{"op": "fill", "from": [-40, -4, -40], "to": [40, -2, 40], "block": "n"},
+           {"op": "fill", "from": [-40, -1, -40], "to": [40, -1, 40], "block": "n"},
+           {"op": "fill", "from": [-6, -1, -4], "to": [-3, -1, -1], "block": "ss"},
+           {"op": "fill", "from": [6, -1, 6], "to": [11, -1, 10], "block": "lv"},
+           {"op": "fill", "from": [5, -1, 5], "to": [5, -1, 11], "block": "m"},
+           {"op": "fill", "from": [-14, 0, 14], "to": [14, 3, 14], "block": "nb"},
+           # the portal frame: 4 wide, 5 high, an opening of 2 x 3 at x -3..-2, y 1..3, z 10
+           {"op": "fill", "from": [-4, 0, 10], "to": [-1, 0, 10], "block": "o"},
+           {"op": "fill", "from": [-4, 4, 10], "to": [-1, 4, 10], "block": "o"},
+           {"op": "fill", "from": [-4, 1, 10], "to": [-4, 3, 10], "block": "o"},
+           {"op": "fill", "from": [-1, 1, 10], "to": [-1, 3, 10], "block": "o"}]
+    for x in (-12, -6, 6, 12):
+        ops.append({"op": "block", "at": [x, 4, 14], "block": "gs"})
+    return {
+        "schemaVersion": "1.0.0", "kind": "VoxelSet", "id": "demo-nether", "theme": "village", "mcVersion": "any",
+        "palette": pal, "ops": ops, "sky": {"preset": "nether", "fogNear": 30, "fogFar": 90},
+        "mobs": [
+            {"id": "pig", "mob": "piglin", "at": [-2.5, 0, 1.0], "facing": 160, "action": "idle", "gear": {"heldItem": "golden_sword"}},
+            {"id": "brute", "mob": "piglin_brute", "at": [-0.4, 0, 2.2], "facing": 180, "action": "idle", "gear": {"heldItem": "golden_axe"}},
+            {"id": "wsk", "mob": "wither_skeleton", "at": [1.9, 0, 1.4], "facing": 200, "action": "idle", "gear": {"heldItem": "stone_sword"}},
+            {"id": "blaze", "mob": "blaze", "at": [4.6, 1.2, 3.0], "facing": 160, "action": "idle"},
+            {"id": "ghast", "mob": "ghast", "at": [-9.0, 7.0, 16.0], "facing": 160, "action": "idle"},
+            {"id": "dragon", "mob": "ender_dragon", "at": [-30.0, 16.0, 34.0], "facing": -90, "action": "idle"},
+        ],
+        "props": [], "characters": [],
+        "cameras": [{"id": "wide", "position": [0.0, 3.2, -9.0], "lookAt": [0.0, 2.5, 4.0], "fov": 50}],
+    }
+
+
+def short_nether():
+    """16:9 Nether: the plaza from the front, the blaze's rods circling, the ghast opening its mouth, the dragon
+    flying across the sky behind the wall, the portal swirling"""
+    END = 180
+    shots = {"N": {
+        "cam": [{"f": 0, "pos": [0.0, 3.0, -8.6], "look": [0.0, 2.8, 4.0], "fov": 52},
+                {"f": END, "pos": [0.8, 3.1, -8.0], "look": [0.2, 2.8, 4.0], "fov": 52}],
+        "mobs": {"blaze": [{"f": 0, "at": [4.6, 1.2, 3.0], "facing": 160}, {"f": 90, "at": [4.6, 1.6, 3.0], "facing": 170},
+                           {"f": END, "at": [4.6, 1.2, 3.0], "facing": 160}],
+                 "ghast": [{"f": 0, "at": [-9.0, 7.0, 16.0], "facing": 160}, {"f": END, "at": [-8.0, 7.6, 16.0], "facing": 150}],
+                 "dragon": [{"f": 0, "at": [-34.0, 15.0, 36.0], "facing": -90}, {"f": END, "at": [30.0, 17.0, 32.0], "facing": -95, "ease": "linear"}]},
+        "acts": {"ghast": [{"f": 100, "kind": "charge", "len": 24}], "dragon": [{"f": 120, "kind": "roar", "len": 30}],
+                 "brute": [{"f": 40, "kind": "swordUp", "len": 30}]},
+        "portals": [{"at": [-3, 1, 10], "w": 2, "h": 3, "swirl": 1}],
+        "particles": [{"kind": "embers", "f": -60, "len": 260, "at": [8.5, 0, 8.0], "area": [5, 0.2, 4]},
+                      {"kind": "embers", "f": -60, "len": 260, "at": [4.6, 1.4, 3.0], "area": [0.8, 1.2, 0.8], "n": 8},
+                      {"kind": "ash", "f": -150, "len": 340, "at": [0, 3, 6], "area": [16, 8, 14]},
+                      {"kind": "portal", "f": -40, "len": 240, "at": [-2.0, 2.5, 10.5], "area": [2, 3, 0.3]},
+                      {"kind": "sparks", "f": 60, "at": [-0.6, 1.6, 1.4]},
+                      {"kind": "dust", "f": 140, "at": [0.0, 0.0, 3.0], "n": 20}],
+        "shocks": [{"f": 140, "at": [0.0, 0.0, 3.0], "radius": 6, "rings": "ground"}],
+    }}
+    write_short(STAGE / "nether", shots, {"N": (0, END)}, END, "16:9", env="demo-nether")
+
+
 def short_faces():
     """16:9 face close-ups: the hero and the zombie side by side facing the lens, the six emotions in turn (24 f each,
     a 5 f blend), pupils darting on the last beat"""
@@ -326,12 +384,16 @@ def main():
     a = work / "demo-arena.voxel.json"
     a.write_text(json.dumps(arena(), indent=1), encoding="utf-8")
     node_stage(a, STAGE / "demo-arena")
+    nt = work / "demo-nether.voxel.json"
+    nt.write_text(json.dumps(nether(), indent=1), encoding="utf-8")
+    node_stage(nt, STAGE / "demo-nether")
     short()
     short_wide()
     short_faces()
     short_gear()
     short_combat()
     short_camera()
+    short_nether()
 
 
 if __name__ == "__main__":

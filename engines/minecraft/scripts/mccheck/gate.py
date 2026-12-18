@@ -92,7 +92,8 @@ GHOST = 7                     # override state: drawn hidden (cutaway, door): no
 
 CARD_H = 2.16
 WIDTH = {"player": 0.6, "zombie": 0.6, "skeleton": 0.6, "villager": 0.6, "witch": 0.6, "creeper": 0.6, "enderman": 0.6,
-         "cow": 0.9, "pig": 0.9, "sheep": 0.9, "horse": 1.4, "chicken": 0.4, "wolf": 0.6, "iron_golem": 1.4, "spider": 1.4}
+         "cow": 0.9, "pig": 0.9, "sheep": 0.9, "horse": 1.4, "chicken": 0.4, "wolf": 0.6, "iron_golem": 1.4, "spider": 1.4,
+         "piglin": 0.6, "piglin_brute": 0.6, "wither_skeleton": 0.7, "blaze": 0.6, "ghast": 4.0, "ender_dragon": 16.0}
 ZONE = (0.04, 0.84, 0.08, 0.75)
 DISSOLVE = 12
 

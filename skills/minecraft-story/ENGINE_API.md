@@ -6,7 +6,7 @@ later short), never patch src/ from a keying agent.
 ## Shot dict (direction.json `shots[sid]`)
 `cam` [{f, pos, look, fov, ease, cut?, roll?, focusMob?, focusPoint?}] (ease: inOut cubicOut easeInOut easeOut easeIn linear instant ...; roll = dutch degrees, + clockwise; focusMob / focusPoint turn the depth of field on for that shot) · `mobs`/`cast` {id: [PathKey {f, at, facing, look?, hidden?, scale?, ease}]} · `acts` {id: [Act]} · `emotion` {id: [{f, emotion, len?, k?, pupils?}]} (face rig: neutral angry determined shocked pain smirk) · `gear` {id: [{f, heldItem?, offhandItem?, armor?, enchantGlint?, emissive?, bowPull?}]} (weapons + armor; voxel.json mob `gear` = default) · `dissolve` · `dof` 0 always. Facing yaw: 0 = +z, -90 = +x, 90 = -x, 180 = -z.
 
-### ShotDirection (63)
+### ShotDirection (64)
 - `cam` CamKey[]
 - `shake` Shake[]
 - `timeScale` [number, number][] — slow motion: [frame, speed] keys in output frames (linear); every other key of the shot is in story frames
@@ -47,6 +47,7 @@ later short), never patch src/ from a keying agent.
 - `hud` HudSpec[] — an on-screen counter (altitude, speed ...): value keys counted linearly between
 - `fires` FireSpec[] — N3 fire on blocks (Fire.tsx): cells ignite in order (spread), flames on their open faces, light, embers, smok…
 - `embers` EmberSpec[] — N3 lava embers: one bright drop popping out of the lava on f and arcing to `to` (a pop splash, sparks on land…
+- `particles` ParticleSpec[] — shot particles (Particles.tsx): `sparks` / `dust` bursts on f, `embers` / `ash` / `portal` emitters over f..f+len in an `area`; a shockwave ring is `shocks`
 - `lavapops` LavaPopSpec[] — N3 random small lava pops over a lake rectangle
 - `storm` StormSpec — N4 storm (Weather.tsx): [frame, 0..1] keys (eased) blend the sky to overcast, low light, a grey grade and 3D …
 - `bolts` BoltSpec[] — N4 lightning: a jagged bolt to `to` on f, then a 2 f white flash, ~6 f of flicker light and a damped shake
@@ -166,7 +167,7 @@ later short), never patch src/ from a keying agent.
 - `difficulty` DifficultySpec — R3 the "Difficulty: Normal" -> "Hard" button: a 6 f roll + red pulse (VillagerHud.tsx)
 
 ## Act kinds (`acts[id]` = [{f, kind, len, target?, ...}])
-tap wave talk point headDrop nod doubleTake shrug lift reach pose punch place knock press idea frame hipsHands armsCrossed headGrab panicJump wipeBrow brushShoulder thumbsUp lookCam sit sigh fallBack hit bump giveUp spawn hurt poof glowing tag captain phase aim charge fire swing cast cross bite stun roar hold drink block clank bell totem throw bed sitUp jumpOut wool curl kick wriggle fists sneeze scream armsUp carry careTap stomp tumble peek mine windup rise windmill fall tuck lean snap far ghost strobe flap wings peck peckLunge land patChest lookHands footTest shuffle twitch pump palms bounce sitTap lookUp fist attack fpDown drag climb scramble hang balance crouchRun backWalk kneel sniff brushSand ride charged swordUp potion potionThrow present headShake handsBehindBack sprint swordDraw swordSlash swordBlock parry jumpSlash dodgeRoll knockback bowShoot
+tap wave talk point headDrop nod doubleTake shrug lift reach pose punch place knock press idea frame hipsHands armsCrossed headGrab panicJump wipeBrow brushShoulder thumbsUp lookCam sit sigh fallBack hit bump giveUp spawn hurt poof glowing tag captain phase aim charge fire swing cast cross bite stun roar hold drink block clank bell totem throw bed sitUp jumpOut wool curl kick wriggle fists sneeze scream armsUp carry careTap stomp tumble peek mine windup rise windmill fall tuck lean snap far ghost strobe flap wings peck peckLunge land patChest lookHands footTest shuffle twitch pump palms bounce sitTap lookUp fist attack fpDown drag climb scramble hang balance crouchRun backWalk kneel sniff brushSand ride charged swordUp potion potionThrow present headShake handsBehindBack sprint swordDraw swordSlash swordBlock parry jumpSlash dodgeRoll knockback bowShoot glide
 
 Act fields: f, kind, len, side, target, amt, joints, ein, eout, n, every, crouch, dist, hop, drop, text, item, from, to, height, color, size, px, carry, baby, baby2, skid, path, fs, slam, f2, block, spin, gap, rate, keep, skip, last, minPx, tagPx, screen, sat, quick, on, turn, turnAt, turnLen, slashes, trail, way, down, hit, shake (combat: mobs/combat.ts; jumpSlash / dodgeRoll / knockback moves stay after the act)
 
@@ -182,6 +183,7 @@ Act fields: f, kind, len, side, target, amt, joints, ein, eout, n, every, crouch
 - **mc-thunder** (projects/mc-thunder/FX.md): R3 zombified piglin (`"mob": "zombified_piglin"`); R4 charged creeper (act `charged`); R11 first-person hand items + crafting grid; Limits; F1 storm far view (`storm.far`) + F2 copper colour (`storm.…; F1 (round 3) witch splash potion (acts `potion`, `potionThr…; F2 (round 3) charged aura tone-down; F3 (round 3) bolts `from` + `glow` (+ seed, flash, shake)
 - **mc-tinted** (projects/mc-tinted/FX.md): Block `tinted_glass` (sets); POV item `block/tinted_glass`; B1b `present` (FP show-item: raise to centre, turn once); B2 `unlit` (the dark interior); B8 `actionBar`; `sunAim` (per-shot sun direction)
 - **mc-villager** (projects/mc-villager/FX.md): R0 / R10 texture check; R1 zombie villager (`"mob": "zombie_villager"`); R2 happy ghast (`ghasts`); R3 trade GUI (`tradeGui`) + difficulty button (`difficulty`); R4 minecart (`carts`) + rails (`railStrips`); R5 `headShake` act + `silhouettes`; R6 portal plane (`portals`), R7 throw (`throws`), R11 sun e…; `dream` grade; Pass 3 (keyer asks; proof `sheet_fx3.png`, shots `lead`, `h…; Open / known limits; B1 splash potion of Weakness in the hand (`hold` "item/spla…; R5 review 1 (orchestrator, 2026-12-01); R13 TOP-DOWN MAP hook (01a-01b): camera `up`, set `vl-map`,…; R13b — chickHud anchors that move (orchestrator, 2026-12-01)
+- **Nether** (engine README "The Nether"): mobs `piglin`, `piglin_brute`, `wither_skeleton`, `blaze`, `ghast` (act `charge` = the shooting face), `ender_dragon` (flies; acts `roar` jaw, `glide`); `portals` [{..., swirl: 1}]; `particles`; `shocks`
 
 ## mcshort (scripts/mcshort): the project library, never copy it into a project
 - `core`: the shared keying library for Minecraft-mode shorts (Jalur R of the minecraft-story skill).

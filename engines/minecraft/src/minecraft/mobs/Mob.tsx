@@ -24,6 +24,7 @@ import { chickState, ghostLook } from "./chick";
 import { buildThunder, piglinIdle, syncThunder } from "./thunder";
 import { BLOCK_DISPLAY, blockItem, isBlockItem } from "../props/BlockItem";
 import { phantomEyes, posePhantom } from "./phantom";
+import { buildNether, NETHER_RIGS, poseNether, syncNether } from "./nether";
 import { blinkLid, syncBlink } from "./blink";
 import { TORCH_KEY } from "../props/Torch";
 import { pxOfHeight, useFrameSize } from "../frame";
@@ -238,6 +239,8 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   if (model.idle === "piglin") piglinIdle(parts, pose);
   // no-sleep-town R1: the phantom's flap, tail and perch (mobs/phantom.ts)
   if (model.rig === "phantom") posePhantom(parts, pose);
+  // the Nether: blaze rods, ghast tentacles, the flying dragon (mobs/nether.ts)
+  if (NETHER_RIGS.has(model.rig)) poseNether(model, parts, pose);
 };
 
 /** a chicken's idle on the quadruped rig: a quick head bob, a peck at the ground now and then (seeded), a wing ruffle,
@@ -493,7 +496,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const hands = buildHands(model, b.parts, slots, tex[0]);
     // mc-thunder: the piglin's sword, the charged creeper's swirl shell
     const thunder = buildThunder(model, b.parts, slots);
-    return { ...b, digits, size, hands, thunder, skin0: tex[0], trail: { probe: undefined as TrailProbe | null | undefined, mesh: trailMesh() }, blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
+    const nether = buildNether(model, b.root, slots);
+    return { ...b, digits, size, hands, thunder, nether, skin0: tex[0], trail: { probe: undefined as TrailProbe | null | undefined, mesh: trailMesh() }, blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
   }, [model, skin, slots]);
   const fs = useFrameSize();                                       // picture size (9:16 or 16:9)
   const yawRad = (-facing * Math.PI) / 180;
@@ -684,7 +688,9 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
         // the vex's charging face
         if (built.hands.vexCharging && x.userData.slot === 0) { const want = charging ? built.hands.vexCharging : built.hands.vexBase; if (want && x.map !== want) { x.map = want; x.needsUpdate = true; } }
         // the game's hurt overlay: the skin keeps its pixels, pulled toward red (not a flat red fill)
-        x.emissive.setRGB(w + 0.07 * red, w, w); x.emissiveIntensity = 1;
+        // a full-bright mob (the blaze: the skin is its own emissive map) keeps its glow under the overlays
+        const gl = (x.userData.glow as number | undefined) ?? 0;
+        x.emissive.setRGB(w + 0.07 * red + gl, w + gl, w + gl); x.emissiveIntensity = 1;
         const base = (x.userData.baseColor ??= x.color.clone()) as THREE.Color;
         // sheep wool dyed (the wool slot multiplied by the dye colour)
         const dye = wool && x.userData.slot === built.hands.woolLayer ? wool : [1, 1, 1];
@@ -748,7 +754,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   // the ghost look (pale, see-through, front faces only)
   useLayoutEffect(() => { ghostLook(built.root, ck.ghost); });
   // mc-thunder R4: the charged swirl (scroll, pulse)
-  useLayoutEffect(() => { syncThunder(built.thunder, pose.acts, frame, pose.age); });
+  useLayoutEffect(() => { syncThunder(built.thunder, pose.acts, frame, pose.age); syncNether(built.nether, pose.acts, frame); });
   // no-sleep-town B1: eyes shut / heavy lids (a face texture swap in the head, mobs/blink.ts)
   useLayoutEffect(() => {
     // the face rig (emotion keys): built the first frame a face is asked for, then it also draws the blinks

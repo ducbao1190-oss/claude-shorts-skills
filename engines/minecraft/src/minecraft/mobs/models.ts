@@ -8,7 +8,7 @@ export type Cube = { uv: [number, number]; o: V3; s: V3; g?: number; mirror?: bo
 export type Part = { name: string; at?: V3; rot?: V3; cubes: Cube[]; kids?: Part[];
   /** a joint across the part at this pixel y (part space): the mesh bends there (elbow / knee), see Mob.tsx */
   bend?: number };
-export type Rig = "quadruped" | "humanoid" | "villager" | "horse" | "creeper" | "illager" | "ravager" | "vex" | "phantom";
+export type Rig = "quadruped" | "humanoid" | "villager" | "horse" | "creeper" | "illager" | "ravager" | "vex" | "phantom" | "blaze" | "ghast" | "dragon";
 export type MobModel = {
   /** texture size in pixels (UVs are divided by it) */
   tex: [number, number];
@@ -365,11 +365,85 @@ const PHANTOM: MobModel = {
   ],
 };
 
+// ---- the Nether (mobs/nether.ts poses the blaze, ghast and dragon)
+/** PiglinModel for the piglin and the piglin brute: the zombified piglin's geometry with its own skin, no forced sword
+ *  (a weapon comes from `gear`: the brute's golden axe, a piglin's golden sword or crossbow) */
+const PIGLIN: MobModel = { ...ZOMBIFIED_PIGLIN, defaultTexture: "entity/piglin/piglin", textures: (t) => t === "entity/piglin/piglin", slots: [] };
+const PIGLIN_BRUTE: MobModel = { ...ZOMBIFIED_PIGLIN, defaultTexture: "entity/piglin/piglin_brute", textures: (t) => t === "entity/piglin/piglin_brute", slots: [] };
+/** WitherSkeletonRenderer: the skeleton model scaled 1.2 */
+const WITHER_SKELETON: MobModel = { ...SKELETON, defaultTexture: "entity/skeleton/wither_skeleton", textures: (t) => t === "entity/skeleton/wither_skeleton", scale: 1.2 };
+
+/** BlazeModel (64x32): the head and twelve 2x8x2 rods in three rings (upper 4, middle 4, lower 4) that circle and bob
+ *  (nether.ts poseBlaze moves them every frame). The blaze is drawn full bright, like the game */
+const BLAZE: MobModel = {
+  tex: [64, 32], rig: "blaze", head: "head", defaultTexture: "entity/blaze", textures: (t) => t === "entity/blaze",
+  parts: [
+    { name: "head", cubes: [c(0, 0, [-4, -4, -4], [8, 8, 8])] },
+    ...Array.from({ length: 12 }, (_, i): Part => ({ name: `rod${i}`, cubes: [c(0, 16, [0, 0, 0], [2, 8, 2])] })),
+  ],
+};
+
+/** GhastModel (64x32): the 16 px cube body and nine 2 px tentacles under it, lengths 8..14 from the game's fixed
+ *  random seed (1660); GhastRenderer scales by 4.5. Slot 1 = the shooting face (the `charge` act opens the mouth) */
+const GHAST_TENTACLES = [8, 13, 9, 11, 11, 10, 12, 9, 12];
+const GHAST: MobModel = {
+  tex: [64, 32], rig: "ghast", head: "body", defaultTexture: "entity/ghast/ghast", textures: (t) => t === "entity/ghast/ghast",
+  scale: 4.5, slots: [{ tex: "entity/ghast/ghast_shooting" }],
+  parts: [
+    { name: "body", at: [0, 17.6, 0], cubes: [c(0, 0, [-8, -8, -8], [16, 16, 16])] },
+    ...GHAST_TENTACLES.map((len, i): Part => ({
+      name: `tentacle${i}`, at: [((i % 3) - (Math.floor(i / 3) % 2) * 0.5 + 0.25 - 1) * 5, 24.6, (Math.floor(i / 3) - 1) * 5],
+      cubes: [c(0, 0, [-1, 0, -1], [2, len, 2])] })),
+  ],
+};
+
+/** DragonModel (256x256): head (upper head, lip, nostrils, scales) with the jaw, five neck and twelve tail segments
+ *  (each a 10 px box with a back scale; nether.ts lays them along the neck / tail curve every frame), the body with
+ *  three back scales, two-piece wings (bone + a zero-thickness skin), and two-piece legs with feet. Slot 1 = the eyes
+ *  layer (entity/enderdragon/dragon_eyes), drawn glowing. Wings and legs are posed like the game's flying dragon */
+const seg = (name: string): Part => ({ name, cubes: [c(192, 104, [-5, -5, -5], [10, 10, 10]), c(48, 0, [-1, -9, -3], [2, 4, 6])] });
+const dragonHead = (layer?: number): Cube[] => {
+  const L = layer ? { layer, g: 0.02 } : {};
+  return [c(176, 44, [-6, -1, -24], [12, 5, 16], L), c(112, 30, [-8, -8, -10], [16, 16, 16], L),
+    ...(layer ? [] : [c(0, 0, [-5, -12, -4], [2, 4, 6], { mirror: true }), c(112, 0, [-5, -3, -22], [2, 2, 4], { mirror: true }),
+      c(0, 0, [3, -12, -4], [2, 4, 6]), c(112, 0, [3, -3, -22], [2, 2, 4])])];
+};
+const dragonWing = (side: 1 | -1): Part => {
+  const m = side > 0 ? { mirror: true } : {}, x = side > 0 ? 0 : -56, n = side > 0 ? "left" : "right";
+  return { name: `${n}_wing`, at: [12 * side, 5, 2], cubes: [c(112, 88, [x, -4, -4], [56, 8, 8], m), c(-56, 88, [x, 0, 2], [56, 0, 56], m)],
+    kids: [{ name: `${n}_wing_tip`, at: [56 * side, 0, 0], cubes: [c(112, 136, [x, -2, -2], [56, 4, 4], m), c(-56, 144, [x, 0, 2], [56, 0, 56], m)] }] };
+};
+const dragonLegs = (side: 1 | -1): Part[] => {
+  const n = side > 0 ? "left" : "right";
+  return [
+    { name: `${n}_front_leg`, at: [12 * side, 20, 2], cubes: [c(112, 104, [-4, -4, -4], [8, 24, 8])], kids: [
+      { name: `${n}_front_leg_tip`, at: [0, 20, -1], cubes: [c(226, 138, [-3, -1, -3], [6, 24, 6])], kids: [
+        { name: `${n}_front_foot`, at: [0, 23, 0], cubes: [c(144, 104, [-4, 0, -12], [8, 4, 16])] }] }] },
+    { name: `${n}_hind_leg`, at: [16 * side, 16, 42], cubes: [c(0, 0, [-8, -4, -8], [16, 32, 16])], kids: [
+      { name: `${n}_hind_leg_tip`, at: [0, 32, -4], cubes: [c(196, 0, [-6, -2, 0], [12, 32, 12])], kids: [
+        { name: `${n}_hind_foot`, at: [0, 31, 4], cubes: [c(112, 0, [-9, 0, -20], [18, 6, 24])] }] }] },
+  ];
+};
+const ENDER_DRAGON: MobModel = {
+  tex: [256, 256], rig: "dragon", head: "head", defaultTexture: "entity/enderdragon/dragon", textures: (t) => t === "entity/enderdragon/dragon",
+  slots: [{ tex: "entity/enderdragon/dragon_eyes" }],
+  parts: [
+    { name: "head", at: [0, 0, -64], cubes: [...dragonHead(), ...dragonHead(1)], kids: [
+      { name: "jaw", at: [0, 4, -8], cubes: [c(176, 65, [-6, 0, -16], [12, 4, 16])] }] },
+    ...Array.from({ length: 5 }, (_, i) => seg(`neck${i}`)),
+    { name: "body", at: [0, 4, 8], cubes: [c(0, 0, [-12, 0, -16], [24, 24, 64]), c(220, 53, [-1, -6, -10], [2, 6, 12]),
+      c(220, 53, [-1, -6, 10], [2, 6, 12]), c(220, 53, [-1, -6, 30], [2, 6, 12])] },
+    dragonWing(1), dragonWing(-1), ...dragonLegs(1), ...dragonLegs(-1),
+    ...Array.from({ length: 12 }, (_, i) => seg(`tail${i}`)),
+  ],
+};
+
 /** mob id -> model; player picks wide/slim from the texture path */
 export const MOB_MODELS: Record<string, MobModel> = {
   cow: COW, pig: PIG, sheep: SHEEP, horse: HORSE, creeper: CREEPER, zombie: ZOMBIE, skeleton: SKELETON, villager: VILLAGER, player: PLAYER_WIDE,
   witch: WITCH, chicken: CHICKEN, pillager: PILLAGER, vindicator: VINDICATOR, evoker: EVOKER, ravager: RAVAGER, vex: VEX,
   zombified_piglin: ZOMBIFIED_PIGLIN, zombie_villager: ZOMBIE_VILLAGER, phantom: PHANTOM,
+  piglin: PIGLIN, piglin_brute: PIGLIN_BRUTE, wither_skeleton: WITHER_SKELETON, blaze: BLAZE, ghast: GHAST, ender_dragon: ENDER_DRAGON,
 };
 /** the texture of a model slot by its key (undefined when the set was staged without it) */
 export const slotIndex = (model: MobModel, key: string) => (model.slots ?? []).findIndex((s) => s.tex === key);
