@@ -51,7 +51,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from check.motion import View, ang_diff, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
+from check.motion import View, ang_diff, story_frame, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
 from check.world import AIR, BURIED, CLEAR, PART, SOLID, grid  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -478,7 +478,11 @@ def frames_of(d, n, tail, step):
         for keys in (d.get(sect) or {}).values():
             for k in keys:
                 fs.add(k["f"])
-    return sorted(f for f in fs if 0 <= f < n + tail)
+    fs = sorted(f for f in fs if 0 <= f < n + tail)
+    if d.get("timeScale"):                         # slow motion: the story frames the shot actually shows
+        last = story_frame(d["timeScale"], n + tail - 1)
+        fs = sorted({round(story_frame(d["timeScale"], f)) for f in fs} | {f for f in fs if f <= last})
+    return fs
 
 
 def on_screen(V, at, h):
@@ -501,7 +505,7 @@ def lead_by_screen(d, figs, frames, setcam, n, seed):
             s = fig_state(fg, f, d, fid)
             c = cam_at(d, f, seed) if d.get("cam") else (moving_cam(setcam, f, n, seed) if setcam else None)
             if s and c:
-                sc += on_screen(View(*c), s["at"], s["h"])
+                sc += on_screen(View(*c, getattr(c, "roll", 0.0)), s["at"], s["h"])
         if sc > score:
             best, score = fid, sc
     return best
@@ -555,7 +559,7 @@ def check_shot(sid, shot, d, nxt, root, step):
     for fid, fg in figs.items():
         if fg["kind"] != "mob" or not fg["keys"] or tags.has("ignore", fid):
             continue
-        for f in range(0, n + tail):
+        for f in range(0, round(story_frame(d.get("timeScale"), n + tail - 1)) + 1):
             if tags.has("backstep", fid, f):
                 continue
             s0, s1, s = fig_state(fg, f - 0.5, d, fid), fig_state(fg, f + 0.5, d, fid), fig_state(fg, f, d, fid)
@@ -579,7 +583,7 @@ def check_shot(sid, shot, d, nxt, root, step):
             iss.add("FAIL", "NO_CAMERA", "-", f, "no direction camera and no set camera")
             break
         pos, look, fov = c
-        V = View(pos, look, fov)
+        V = View(pos, look, fov, getattr(c, "roll", 0.0))
         sc = Scene(g, ch, f)
         P0 = np.array([pos])
         # ---- 1 camera in solid / too close to a face

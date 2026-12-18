@@ -231,6 +231,37 @@ def short_combat():
     write_short(STAGE / "combat", shots, {"C": (0, END)}, END, "16:9", env="demo-arena")
 
 
+def short_camera():
+    """16:9 camera language on a duel: an eased push-in out of a dutch angle, an instant cut to an over-the-shoulder
+    with the lens focused on the hero (depth of field), an instant cut to a low tilted angle, a slow-motion jump slash
+    with the auto jolt on the landing, an ease-out pull back; cinematic grade, stronger bloom"""
+    END = 160                                                   # output frames; the story runs to ~131 (slow motion)
+    shots = {"K": {
+        "grade": "cinematic", "bloom": 1.3,
+        "timeScale": [[0, 1], [70, 1], [73, 0.3], [110, 0.3], [114, 1]],
+        "cam": [{"f": 0, "pos": [-0.6, 1.9, -8.5], "look": [0.0, 1.1, 0.5], "fov": 40, "roll": -8},
+                {"f": 30, "pos": [-0.2, 1.6, -4.6], "look": [0.0, 1.1, 0.5], "fov": 44, "roll": 0, "ease": "easeOut"},
+                {"f": 31, "pos": [3.4, 1.85, -1.9], "look": [-0.8, 1.45, 0.5], "fov": 34, "focusMob": "hero", "ease": "instant"},
+                {"f": 62, "pos": [3.1, 1.85, -2.1], "look": [-0.8, 1.45, 0.5], "fov": 32, "focusMob": "hero", "ease": "linear"},
+                {"f": 63, "pos": [0.2, 0.45, -3.0], "look": [0.2, 1.5, 0.6], "fov": 52, "roll": 9, "focusMob": "zom", "ease": "instant"},
+                {"f": 90, "pos": [0.2, 0.5, -3.3], "look": [0.4, 1.3, 0.6], "fov": 50, "roll": 6, "focusMob": "zom", "ease": "linear"},
+                {"f": 128, "pos": [0.0, 1.5, -6.0], "look": [0.6, 0.9, 0.6], "fov": 44, "roll": 0, "focusMob": "zom", "ease": "easeInOut"}],
+        "mobs": {"hero": [{"f": 0, "at": [-0.8, 0, 0.5], "facing": -90}],
+                 "zom": [{"f": 0, "at": [0.8, 0, 0.5], "facing": 90}]},
+        "gear": {"hero": [{"f": 0, "heldItem": "netherite_sword", "armor": "diamond", "enchantGlint": ["held"], "emissive": {"held": 0.6}}],
+                 "zom": [{"f": 0, "heldItem": "iron_sword", "armor": "chainmail"}]},
+        "emotion": {"hero": [{"f": 0, "emotion": "determined"}], "zom": [{"f": 0, "emotion": "angry"}, {"f": 86, "emotion": "pain", "len": 2}]},
+        "acts": {
+            "hero": [{"f": 14, "kind": "swordDraw", "len": 14},
+                     {"f": 40, "kind": "swordSlash", "n": 2, "every": 10, "target": [0.8, 1.4, 0.5]},
+                     {"f": 84, "kind": "jumpSlash", "len": 14, "height": 1.1}],
+            "zom": [{"f": 50, "kind": "parry", "len": 6},
+                    {"f": 85, "kind": "knockback", "target": [-0.8, 0, 0.5], "dist": 1.4}],
+        },
+    }}
+    write_short(STAGE / "camera", shots, {"K": (0, END)}, END, "16:9", env="demo-arena")
+
+
 def write_short(out: Path, shots: dict, cuts: dict, end: int, aspect: str, env: str = "demo-yard"):
     plan_shots = []
     for sid, (s, e) in cuts.items():
@@ -300,6 +331,7 @@ def main():
     short_faces()
     short_gear()
     short_combat()
+    short_camera()
 
 
 if __name__ == "__main__":

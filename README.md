@@ -55,7 +55,7 @@ Every frame is rendered on a home PC with three.js inside Remotion; no AI video 
 
 ## Minecraft engine
 
-[`engines/minecraft`](engines/minecraft) is the voxel renderer behind the Minecraft videos above: blocks, mobs, 70+ acting moves, a face rig (angry, shocked, pain ...), weapons and armor on any mob, sword/bow combat acts, cameras, water/lava, particles and the post look, drawn with three.js in Remotion. It renders 9:16 shorts (1080x1920) and 16:9 YouTube videos (1920x1080, 2560x1440 final), set per project. It comes with a set validator/stager, a numeric keying gate and a small demo.
+[`engines/minecraft`](engines/minecraft) is the voxel renderer behind the Minecraft videos above: blocks, mobs, 70+ acting moves, a face rig (angry, shocked, pain ...), weapons and armor on any mob, sword/bow combat acts, cinematic cameras (dutch angle, slow motion, focus pulls), cameras, water/lava, particles and the post look, drawn with three.js in Remotion. It renders 9:16 shorts (1080x1920) and 16:9 YouTube videos (1920x1080, 2560x1440 final), set per project. It comes with a set validator/stager, a numeric keying gate and a small demo.
 
 **It ships without any Minecraft textures.** You extract them from your own copy of Minecraft Java Edition (`python -I tools/mc_extract.py --jar <your .jar>`), and they stay on your PC. To try the engine without the game, `tools/mc_placeholder_jar.py` makes flat placeholder textures. Quick start and requirements are in [its README](engines/minecraft/README.md).
 

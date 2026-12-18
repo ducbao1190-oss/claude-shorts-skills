@@ -3,7 +3,9 @@
 // every component keeps its 30 fps timing and simply gets the in-between frames for free. Time math uses KEY_FPS,
 // never useVideoConfig().fps. Anything random per frame or stepped (flicker tables, spawn loops) must work on whole
 // key frames (Math.floor, integer loops, keyNoise) so it steps at the same moments at any output fps.
+import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
+import { storyFrame } from "./direction";
 
 /** the frame rate plan.json / direction.json are keyed in */
 export const KEY_FPS = 30;
@@ -15,8 +17,16 @@ export const useMcScale = () => useVideoConfig().fps / KEY_FPS;
 export const useMcFrame = () => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
-  return fps === KEY_FPS ? f : (f * KEY_FPS) / fps;
+  const warp = React.useContext(WarpCtx);
+  const k = fps === KEY_FPS ? f : (f * KEY_FPS) / fps;
+  return warp ? storyFrame(warp, k) : k;
 };
+
+/** slow motion for one shot (direction `timeScale` [frame, speed] keys): every useMcFrame() below it gets the story
+ *  frame instead of the output frame, so the camera, mobs, acts and effects all slow down together */
+const WarpCtx = React.createContext<[number, number][] | null>(null);
+export const TimeWarp: React.FC<{ keys?: [number, number][]; children: React.ReactNode }> = ({ keys, children }) =>
+  keys?.length ? React.createElement(WarpCtx.Provider, { value: keys }, children) : React.createElement(React.Fragment, null, children);
 
 /** a per-key-frame random value, blended smoothly between whole key frames (identical to r(frame) on whole frames) */
 export const keyNoise = (r: (k: number) => number, frame: number) => {
