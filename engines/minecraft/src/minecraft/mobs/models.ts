@@ -242,8 +242,9 @@ const illager = (): Part[] => [
   { name: "arms", at: [0, 3, -1], rot: [-0.75, 0, 0], cubes: [c(44, 22, [-8, -2, -2], [4, 8, 4]), c(44, 22, [4, -2, -2], [4, 8, 4], { mirror: true }), c(40, 38, [-4, 2, -2], [8, 4, 4])] },
   { name: "right_leg", at: [-2, 12, 0], cubes: [c(0, 22, [-2, 0, -2], [4, 12, 4])] },
   { name: "left_leg", at: [2, 12, 0], cubes: [c(0, 22, [-2, 0, -2], [4, 12, 4], { mirror: true })] },
-  { name: "right_arm", at: [-5, 2, 0], cubes: [c(40, 46, [-3, -2, -2], [4, 12, 4])] },
-  { name: "left_arm", at: [5, 2, 0], cubes: [c(40, 46, [-1, -2, -2], [4, 12, 4], { mirror: true })] },
+  // elbows (bend 4) for the combat acts; straight unless an act bends them
+  { name: "right_arm", at: [-5, 2, 0], cubes: [c(40, 46, [-3, -2, -2], [4, 12, 4])], bend: 4 },
+  { name: "left_arm", at: [5, 2, 0], cubes: [c(40, 46, [-1, -2, -2], [4, 12, 4], { mirror: true })], bend: 4 },
 ];
 /** the crossbow's sprites: standby, pulling 0-2, charged (Mob.tsx looks the slots up by key; a set staged before
  *  these existed simply draws no crossbow / banner) */

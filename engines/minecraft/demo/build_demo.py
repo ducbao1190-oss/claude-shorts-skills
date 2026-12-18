@@ -10,6 +10,8 @@ Writes (all git-ignored, they hold Mojang textures):
   public/mc-preview/demo/demo-yard/   the staged set (world.json + only the textures it uses)
   public/mc-preview/demo/cg-a-i0/     a small sky island (scripts/mccheck/check/plant_test.py uses it)
   public/mc-preview/demo/short/       plan.json + direction.json + a silent voice.wav (McShort needs one; swap in your VO)
+  public/mc-preview/demo/demo-arena/  a small stone arena (16:9 tests): a player, a zombie, a skeleton, a vindicator
+  public/mc-preview/demo/faces/       16:9 close-ups of the face rig, one emotion every 24 frames (McFaces)
   public/mc-preview/demo/short-wide/  the same yard framed for 16:9 (composition McDemoWide, 1920x1080): a two-shot,
                                       an over-the-shoulder, a name tag, a glow outline and a HUD counter
   public/mc-preview/_fx/              shared fx textures (scripts/mc_fx_textures.py)
@@ -136,11 +138,51 @@ def short():
     write_short(SHORT, shots, {"A": (A, B), "B": (B, END)}, END, "9:16")
 
 
-def write_short(out: Path, shots: dict, cuts: dict, end: int, aspect: str):
+def arena():
+    """a 21x21 stone-brick floor with a low wall, torches, a grass margin: the 16:9 test set for faces and combat"""
+    pal = {"g": "grass_block", "d": "dirt", "sb": "stone_bricks", "c": "cobblestone", "t": "torch", "l": "oak_log"}
+    ops = [{"op": "fill", "from": [-30, -3, -30], "to": [30, -2, 30], "block": "d"},
+           {"op": "fill", "from": [-30, -1, -30], "to": [30, -1, 30], "block": "g"},
+           {"op": "fill", "from": [-10, -1, -10], "to": [10, -1, 10], "block": "sb"},
+           {"op": "walls", "from": [-11, 0, -11], "to": [11, 0, 11], "block": "c"}]
+    for x, z in ((-11, -11), (11, -11), (-11, 11), (11, 11)):
+        ops.append({"op": "fill", "from": [x, 0, z], "to": [x, 2, z], "block": "l"})
+        ops.append({"op": "block", "at": [x, 3, z], "block": "t"})
+    return {
+        "schemaVersion": "1.0.0", "kind": "VoxelSet", "id": "demo-arena", "theme": "village", "mcVersion": "any",
+        "palette": pal, "ops": ops, "sky": {"preset": "day", "fogNear": 30, "fogFar": 80},
+        "mobs": [
+            {"id": "hero", "mob": "player", "variant": "wide/steve", "at": [-1.5, 0, 0.5], "facing": -90, "action": "idle"},
+            {"id": "zom", "mob": "zombie", "at": [2.5, 0, 0.5], "facing": 90, "action": "idle"},
+            {"id": "skel", "mob": "skeleton", "at": [2.5, 0, 4.5], "facing": 120, "action": "idle"},
+            {"id": "vind", "mob": "vindicator", "at": [-2.5, 0, 4.5], "facing": -120, "action": "idle"},
+        ],
+        "props": [], "characters": [],
+        "cameras": [{"id": "wide", "position": [0.5, 3.0, -9.0], "lookAt": [0.5, 1.0, 2.0], "fov": 40}],
+    }
+
+
+def short_faces():
+    """16:9 face close-ups: the hero and the zombie side by side facing the lens, the six emotions in turn (24 f each,
+    a 5 f blend), pupils darting on the last beat"""
+    emos = ["neutral", "angry", "determined", "shocked", "pain", "smirk"]
+    END = 24 * len(emos) + 24
+    keys = [{"f": 24 * i, "emotion": e} for i, e in enumerate(emos)] + [{"f": 24 * len(emos), "emotion": "determined", "pupils": [-1, 0]},
+                                                                          {"f": 24 * len(emos) + 12, "emotion": "determined", "pupils": [1, 0], "len": 3}]
+    shots = {"F": {
+        "cam": [{"f": 0, "pos": [0.55, 1.62, -2.6], "look": [0.55, 1.55, 0.5], "fov": 34}],
+        "mobs": {"hero": [{"f": 0, "at": [-0.3, 0, 0.5], "facing": 180, "look": [0.55, 1.62, -2.6]}],
+                 "zom": [{"f": 0, "at": [1.4, 0, 0.5], "facing": 180, "look": [0.55, 1.62, -2.6]}]},
+        "emotion": {"hero": keys, "zom": keys},
+    }}
+    write_short(STAGE / "faces", shots, {"F": (0, END)}, END, "16:9", env="demo-arena")
+
+
+def write_short(out: Path, shots: dict, cuts: dict, end: int, aspect: str, env: str = "demo-yard"):
     plan_shots = []
     for sid, (s, e) in cuts.items():
         plan_shots.append({"shotId": sid, "take": None, "startSec": s / FPS, "endSec": e / FPS, "startFrame": s, "endFrame": e,
-                           "environmentId": "demo-yard", "charactersPresent": [], "narrationText": "",
+                           "environmentId": env, "charactersPresent": [], "narrationText": "",
                            "cameraDirectives": [{"id": f"c{sid}", "startFrame": s, "endFrame": e, "action": "camera.hold", "anchor": None, "params": {}, "sourceRefs": []}],
                            "animationEvents": [], "continuityState": [], "skipped": []})
     plan = {"schemaVersion": "1.0.0", "kind": "AnimationPlan", "script": {"file": "", "sha256": ""}, "fps": FPS, "aspect": aspect,
@@ -197,8 +239,12 @@ def main():
     i = work / "cg-a-i0.voxel.json"
     i.write_text(json.dumps(island, indent=1), encoding="utf-8")
     node_stage(i, STAGE / "cg-a-i0")
+    a = work / "demo-arena.voxel.json"
+    a.write_text(json.dumps(arena(), indent=1), encoding="utf-8")
+    node_stage(a, STAGE / "demo-arena")
     short()
     short_wide()
+    short_faces()
 
 
 if __name__ == "__main__":

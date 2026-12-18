@@ -64,6 +64,11 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
    *  fallBack (f = the blast, lands sitting). Zombie: hit / bump (target = the face the hands land on at f), giveUp.
    *  e.g. {"f": 30, "kind": "punch", "target": [0.5, 0.05, -3], "n": 3, "crouch": 0.6} */
   acts?: Record<string, import("./mobs/acts").Act[]>;
+  /** the face rig per mob id (mobs/face.ts): brows, moving pupils, lids and mouth over the painted face, for heads with
+   *  the humanoid 8x8x8 face (player, zombie, skeleton). Keys blend in over `len` frames (default 5):
+   *  [{f: 0, emotion: "determined"}, {f: 40, emotion: "shocked", len: 3, pupils: [0.6, 0]}]; emotion = neutral (the
+   *  painted face) | angry | determined | shocked | pain | smirk; k = strength 0..1; pupils [x, y] -1..1 in the eye */
+  emotion?: Record<string, import("./mobs/face").EmotionKey[]>;
   /** the held item per mob id over time: [{f: 0, item: "dirt"}, {f: 40, item: null}, {f: 52, item: "pick"}]; without
    *  keys a mob holds the first prop with its heldBy */
   held?: Record<string, HeldKey[]>;

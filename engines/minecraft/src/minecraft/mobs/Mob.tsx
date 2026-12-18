@@ -25,6 +25,7 @@ import { phantomEyes, posePhantom } from "./phantom";
 import { blinkLid, syncBlink } from "./blink";
 import { TORCH_KEY } from "../props/Torch";
 import { pxOfHeight, useFrameSize } from "../frame";
+import { buildFaceRig, readFace, syncFaceRig, type FaceRig, type FaceState } from "./face";
 
 /** the joint of a bending part: mid turns half, low the full angle (about the part's x axis) */
 export type Bend = { mid: THREE.Bone; low: THREE.Bone; at: number };
@@ -105,7 +106,8 @@ export type MobPose = { age: number; action: MobAction; seed: number; look: THRE
   /** acting beats (tap, wave, talk ...) and the video frame they are keyed on */ acts?: Act[]; frame?: number;
   /** how much of the chicken's own idle peck / ruffle to keep (mc-chickenfall acts quiet it, default 1) */ idleK?: number;
   /** gaitSync: leg phase from the distance walked (replaces the time-based cycle) and the ground speed */ stride?: number; speed?: number;
-  /** dir.motion "vanilla": the game's straight-limbed swing and idle (types.ts ThunderFxDir.motion) */ vanilla?: boolean };
+  /** dir.motion "vanilla": the game's straight-limbed swing and idle (types.ts ThunderFxDir.motion) */ vanilla?: boolean;
+  /** the face rig this frame (direction.json `emotion`, mobs/face.ts); null / undefined = the painted face */ face?: FaceState | null };
 
 const clamp = (v: number, a: number) => Math.max(-a, Math.min(a, v));
 const isZombie = (model: MobModel) => model.rig === "humanoid" && model.defaultTexture.startsWith("entity/zombie");
@@ -459,7 +461,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const hands = buildHands(model, b.parts, slots, tex[0]);
     // mc-thunder: the piglin's sword, the charged creeper's swirl shell
     const thunder = buildThunder(model, b.parts, slots);
-    return { ...b, digits, size, hands, thunder, skin0: tex[0], blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null } };
+    return { ...b, digits, size, hands, thunder, skin0: tex[0], blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
   }, [model, skin, slots]);
   const fs = useFrameSize();                                       // picture size (9:16 or 16:9)
   const yawRad = (-facing * Math.PI) / 180;
@@ -714,6 +716,16 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   useLayoutEffect(() => { syncThunder(built.thunder, pose.acts, frame, pose.age); });
   // no-sleep-town B1: eyes shut / heavy lids (a face texture swap in the head, mobs/blink.ts)
   useLayoutEffect(() => {
+    // the face rig (emotion keys): built the first frame a face is asked for, then it also draws the blinks
+    const head = built.parts.get(model.head);
+    if ((pose.face || built.face.rig) && head) {
+      if (built.face.rig === undefined) { const L = readFace(model, built.skin0); built.face.rig = L ? buildFaceRig(head, L) : null; }
+      if (built.face.rig) {
+        syncFaceRig(built.face.rig, pose.face ?? null, blinkLid(pose.acts, frame));
+        if (built.blink.skins) syncBlink(head, built.skin0, 0, built.blink);
+        return;
+      }
+    }
     if (model.rig !== "humanoid" || model.tex[1] !== 64) return;
     const lid = blinkLid(pose.acts, frame);
     if (lid > 0 || built.blink.skins) syncBlink(built.parts.get(model.head), built.skin0, lid, built.blink);
