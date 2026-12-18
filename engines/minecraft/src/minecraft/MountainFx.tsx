@@ -21,6 +21,7 @@ import { contactBlock, crackMat } from "./Fluids";
 import { stepFx, type FxTex } from "./fxTextures";
 import { TextOne } from "./BlockText";
 import { backOut, c01, rnd, smooth, softDot, type V3 } from "./fxCommon";
+import { picFrame, pxOfHeight } from "./frame";
 
 // ------------------------------------------------------------------ gate, cells, waves (pure, used by McShort)
 export const hasMountainFx = (d: MountainFxDir | undefined) => !!(d && (d.mines?.length || d.steams?.length || d.lavaColumns?.length || d.melts?.length ||
@@ -553,13 +554,13 @@ const bentAt = (P: ReturnType<typeof poly>, j: number) => {
   const u = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), v = new THREE.Vector3(c[0] - b[0], c[1] - b[1], c[2] - b[2]).normalize();
   return u.dot(v) < 0.99;
 };
-/** mc-villager R13 `px`: the route's world width for a screen width of px picture pixels (of 1920 high) at point p
+/** mc-villager R13 `px`: the route's world width for a screen width of px authored px (frame.ts) at point p
  *  (its depth in front of this frame's directed camera); null = no camera keys */
 const pxWidth = (d: ShotDirection | undefined, frame: number, px: number) => {
   const c = d?.cam?.length ? camAt(d, frame) : null;
   if (!c) return null;
   const f = new THREE.Vector3(c.look[0] - c.pos[0], c.look[1] - c.pos[1], c.look[2] - c.pos[2]).normalize();
-  const t = Math.tan((c.fov * Math.PI) / 360) * 2 / 1920 * px;
+  const t = Math.tan((c.fov * Math.PI) / 360) * 2 * pxOfHeight(px, picFrame());
   return (p: V3) => Math.max(0.02, t * Math.max(0.3, (p[0] - c.pos[0]) * f.x + (p[1] - c.pos[1]) * f.y + (p[2] - c.pos[2]) * f.z));
 };
 const Trace: React.FC<{ s: TraceSpec; d?: ShotDirection }> = ({ s, d }) => {

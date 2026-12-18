@@ -21,6 +21,7 @@ import { softDot } from "./fxCommon";
 import { BANNER_TEX, ominousFlagTexture, selfLit } from "./ominousBanner";
 import type { ArrowSpec, BannerSpec, BellSpec, BoundsSpec, FaceRingSpec, FlowKey, OmenSpec, RaidFxDir, RaidLinkSpec, ShockSpec } from "./types";
 import { mcGlyph } from "./mcFont";
+import { PIC_W as W, PIC_H as H, picFrame } from "./frame";   // the picture size (9:16 or 16:9), live: read inside a render only
 
 
 const c01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -28,7 +29,6 @@ const sm = (v: number) => { const k = c01(v); return k * k * (3 - 2 * k); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const bump = (f: number, a: number, b: number) => (f < a || f > b ? 0 : Math.sin(((f - a) / (b - a)) * Math.PI));
-const W = 1080, H = 1920;
 
 // ------------------------------------------------------------------ textures (vanilla PNGs staged by scripts/mc_fx_textures.py)
 export const RAID_TEX_ROOT = "mc-preview/_fx/raid";
@@ -76,11 +76,11 @@ export const usesRaidFx = (shots: Record<string, RaidFxDir> | undefined) =>
 
 // ------------------------------------------------------------------ camera pose -> picture (for the DOM HUD)
 export type Pose = { pos: V3; look: V3; fov: number; /** mc-villager R13 screen-up (default +y) */ up?: V3 };
-const projCam = new THREE.PerspectiveCamera(50, W / H, 0.05, 400);
+const projCam = new THREE.PerspectiveCamera(50, 9 / 16, 0.05, 400);
 const pv = new THREE.Vector3(), fwdV = new THREE.Vector3();
-/** a world point in picture pixels (1080x1920) and its depth in front of the lens (<= 0: behind) */
+/** a world point in picture pixels (the composition's size) and its depth in front of the lens (<= 0: behind) */
 export const project = (pose: Pose, p: V3) => {
-  projCam.position.set(...pose.pos); projCam.fov = pose.fov; projCam.up.set(...(pose.up ?? ([0, 1, 0] as V3)));
+  projCam.position.set(...pose.pos); projCam.fov = pose.fov; projCam.aspect = W / H; projCam.up.set(...(pose.up ?? ([0, 1, 0] as V3)));
   projCam.lookAt(new THREE.Vector3(...pose.look)); projCam.updateMatrixWorld(); projCam.updateProjectionMatrix();
   projCam.getWorldDirection(fwdV);
   pv.set(...p);
@@ -161,8 +161,9 @@ export const flowAt = (keys: FlowKey[] | undefined, f: number, seed = 0) => {
 };
 
 // ------------------------------------------------------------------ HUD: boss bar, omen icons, red line (DOM)
-const S = 3.5, BW = 182, BAR_CX = 0.44 * W, BAR_TOP = 207;
-const BAR_LEFT = BAR_CX - (BW * S) / 2;
+// the boss bar: 3.5 px per GUI pixel, its centre at 44 % across (clear of the Shorts buttons), top 207 px (authored px,
+// scaled by the frame's u: frame.ts)
+const S0 = 3.5, BW = 182, BAR_CX_PC = 0.44, BAR_TOP0 = 207;
 /** the bar's rows (top to bottom): progress (red_progress) and background (red_background), our redraw */
 const PROG = ["#ff7a7a", "#f03434", "#e21f1f", "#c81616", "#8c0b0b"];
 const BACK = ["#7a2020", "#511010", "#470d0d", "#3e0b0b", "#280606"];
@@ -199,6 +200,7 @@ const BossBar: React.FC<{ d: RaidFxDir; f: number }> = ({ d, f }) => {
   const s = barState(d, f);
   const lab = useMemo(() => labelPixels(d.raidBar?.label ?? "Raid"), [d.raidBar?.label]);
   if (!s) return null;
+  const { u } = picFrame(), S = S0 * u, BAR_TOP = BAR_TOP0 * u, BAR_LEFT = BAR_CX_PC * W - (BW * S) / 2;
   const P = Math.round(BW * s.fill), lx = Math.round((BW - lab.w) / 2);
   const notch = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => Math.round((i * BW) / 10));
   return (

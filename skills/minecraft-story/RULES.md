@@ -61,4 +61,5 @@ B02 | ...
 
 ## Visual
 - Tiap karakter utama memakai skin dari `CAST.md`; ciri skin terbaca di close-up pertamanya.
-- 9:16 (1080×1920) untuk Shorts. Tanpa logo Mojang/Minecraft, brand asli, atau karakter/IP milik orang lain.
+- 9:16 (1080×1920) untuk Shorts (default). Video YouTube horizontal: `"aspect": "16:9"` di `anim/project.json`
+  (`new_project.py <slug> --aspect 16:9`): 1920×1080, final 2560×1440, safe zone Shorts tidak berlaku. Tanpa logo Mojang/Minecraft, brand asli, atau karakter/IP milik orang lain.

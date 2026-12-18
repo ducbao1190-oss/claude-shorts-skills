@@ -11,7 +11,7 @@ by an infra agent each time). Now a project's shots_lib.py is a thin file:
 Project config: projects/<slug>/anim/project.json (written by new_project.py):
     {"slug", "stage": "public/mc-preview/<slug>", "voice": "audio/vo.wav", "comp": "<Composition id>",
      "sections": {"1": ["01", "13"], ...}, "direction": {top-level direction.json fields, e.g. "imagineKeep"},
-     "skins": {"ruby": "ruby", ...}}
+     "skins": {"ruby": "ruby", ...}, "aspect": "9:16" (shorts, default) or "16:9" (YouTube, 1920x1080)}
 Timing: projects/<slug>/anim/shots.json (MC_LANG=<lang> -> shots.<lang>.json), canonical format
     {"fps": 30, "shots": [{"id": "01", "a": 0, "b": 59, "trans": "sd|xd|cut", "look": "...", "cam": "<named camera>",
                            "cues": [["word", globalFrame], ...]}]}
@@ -366,7 +366,7 @@ class Short:
                           "cameraDirectives": [{"id": f"{sid}-cam", "startFrame": a, "endFrame": b + 1, "action": act, "anchor": None, "params": {}, "sourceRefs": []}],
                           "animationEvents": [], "continuityState": [], "skipped": []})
         plan = {"schemaVersion": "1.0.0", "kind": "AnimationPlan", "script": {"file": f"projects/{CFG['slug']}/SCRIPT.md", "sha256": ""},
-                "fps": FPS, "generatedBy": {"backend": "skill", "model": "mcshort"}, "shots": shots}
+                "fps": FPS, "aspect": aspect(), "generatedBy": {"backend": "skill", "model": "mcshort"}, "shots": shots}
         (OUT / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
         top = {"atmo": {}, **CFG.get("direction", {}), "shots": {s: self.D[s] for s in ORDER}}
         (OUT / "direction.json").write_text(json.dumps(top, indent=1), encoding="utf-8")
@@ -378,7 +378,7 @@ class Short:
         return shots
 
 
-# ------------------------------------------------------------------ framing (pinhole 1080x1920, no smoothing)
+# ------------------------------------------------------------------ framing (pinhole at the project's aspect, no smoothing)
 EASE = {
     "linear": lambda t: t,
     "inOut": lambda t: 4 * t ** 3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2,
@@ -387,7 +387,26 @@ EASE = {
     "expoIn": lambda t: 0 if t <= 0 else 2 ** (10 * t - 10),
     "backOut": lambda t: 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2,
 }
-ZONE = (0.04, 0.84, 0.08, 0.75)      # Shorts safe zone: x 4-84 %, y 8-75 %
+ZONE = (0.04, 0.84, 0.08, 0.75)      # Shorts safe zone: x 4-84 %, y 8-75 % (9:16 only; 16:9 uses the whole frame)
+ZONE_WIDE = (0.0, 1.0, 0.0, 1.0)
+ASPECTS = {"9:16": (1080, 1920), "16:9": (1920, 1080)}
+
+
+def aspect():
+    """the project's picture aspect name (project.json \"aspect\", default 9:16)"""
+    a = CFG.get("aspect", "9:16")
+    if a not in ASPECTS:
+        raise SystemExit(f"project.json aspect {a!r}: use one of {', '.join(ASPECTS)}")
+    return a
+
+
+def wh_ratio():
+    w, h = ASPECTS[aspect()]
+    return w / h
+
+
+def zone():
+    return ZONE if aspect() == "9:16" else ZONE_WIDE
 CAPTION_Y = 0.715                    # AE captions line
 
 
@@ -424,7 +443,7 @@ def project(camk, f, p, half=0.0):
     if z <= 0.05:
         return None
     th = math.tan(math.radians(fov) / 2)
-    tw = th * 1080 / 1920
+    tw = th * wh_ratio()
     sx = sum(x * y for x, y in zip(d, rt)) / z / tw
     sy = sum(x * y for x, y in zip(d, up)) / z / th
     if half:
@@ -465,7 +484,8 @@ def check(S, sids, step=4):
                     continue
                 if bx is None:
                     print(f"  {sid} f{f:3d} {mid}: behind the camera"); bad += 1; continue
-                if bx[0] < ZONE[0] or bx[1] > ZONE[1] or bx[2] < ZONE[2] or bx[3] > ZONE[3]:
+                Z = zone()
+                if bx[0] < Z[0] or bx[1] > Z[1] or bx[2] < Z[2] or bx[3] > Z[3]:
                     print(f"  {sid} f{f:3d} {mid}: x {bx[0]:.2f}-{bx[1]:.2f} y {bx[2]:.2f}-{bx[3]:.2f}"); bad += 1
     print("framing check:", "OK" if not bad else f"{bad} out-of-zone samples")
     return bad

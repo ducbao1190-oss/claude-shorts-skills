@@ -4,11 +4,14 @@ Proves the whole chain on your machine: your extracted textures -> mc-stage -> M
   python demo/build_demo.py
   npx remotion still src/index.ts McDemo out/demo.png --frame=150
   npx remotion render src/index.ts McDemo out/demo.mp4
+  npx remotion still src/index.ts McDemoWide out/demo-wide.png --frame=60     (16:9)
 
 Writes (all git-ignored, they hold Mojang textures):
   public/mc-preview/demo/demo-yard/   the staged set (world.json + only the textures it uses)
   public/mc-preview/demo/cg-a-i0/     a small sky island (scripts/mccheck/check/plant_test.py uses it)
   public/mc-preview/demo/short/       plan.json + direction.json + a silent voice.wav (McShort needs one; swap in your VO)
+  public/mc-preview/demo/short-wide/  the same yard framed for 16:9 (composition McDemoWide, 1920x1080): a two-shot,
+                                      an over-the-shoulder, a name tag, a glow outline and a HUD counter
   public/mc-preview/_fx/              shared fx textures (scripts/mc_fx_textures.py)
 Needs your manifest first:  python -I tools/mc_extract.py --jar <your Minecraft client .jar>
 """
@@ -23,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "demo"
 STAGE = ROOT / "public/mc-preview/demo"
 SHORT = STAGE / "short"
+WIDE = STAGE / "short-wide"
 FPS = 30
 
 
@@ -129,21 +133,55 @@ def short():
                      "hero": [{"f": 36, "kind": "doubleTake", "len": 6}, {"f": 50, "kind": "point", "target": [0.5, 2.0, 6.0], "len": 14}]},
         },
     }
+    write_short(SHORT, shots, {"A": (A, B), "B": (B, END)}, END, "9:16")
+
+
+def write_short(out: Path, shots: dict, cuts: dict, end: int, aspect: str):
     plan_shots = []
-    for sid, (s, e) in {"A": (A, B), "B": (B, END)}.items():
+    for sid, (s, e) in cuts.items():
         plan_shots.append({"shotId": sid, "take": None, "startSec": s / FPS, "endSec": e / FPS, "startFrame": s, "endFrame": e,
                            "environmentId": "demo-yard", "charactersPresent": [], "narrationText": "",
                            "cameraDirectives": [{"id": f"c{sid}", "startFrame": s, "endFrame": e, "action": "camera.hold", "anchor": None, "params": {}, "sourceRefs": []}],
                            "animationEvents": [], "continuityState": [], "skipped": []})
-    plan = {"schemaVersion": "1.0.0", "kind": "AnimationPlan", "script": {"file": "", "sha256": ""}, "fps": FPS,
+    plan = {"schemaVersion": "1.0.0", "kind": "AnimationPlan", "script": {"file": "", "sha256": ""}, "fps": FPS, "aspect": aspect,
             "generatedBy": {"backend": "skill", "model": "demo"}, "shots": plan_shots}
-    SHORT.mkdir(parents=True, exist_ok=True)
-    (SHORT / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
-    (SHORT / "direction.json").write_text(json.dumps({"shots": shots}, indent=1), encoding="utf-8")
-    with wave.open(str(SHORT / "voice.wav"), "wb") as w:  # silent stand-in for the voice-over
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
+    (out / "direction.json").write_text(json.dumps({"shots": shots}, indent=1), encoding="utf-8")
+    with wave.open(str(out / "voice.wav"), "wb") as w:  # silent stand-in for the voice-over
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
-        w.writeframes(b"\0\0" * int(48000 * END / FPS))
-    print(f"wrote {SHORT.relative_to(ROOT).as_posix()}/ plan.json, direction.json, voice.wav ({END} frames)")
+        w.writeframes(b"\0\0" * int(48000 * end / FPS))
+    print(f"wrote {out.relative_to(ROOT).as_posix()}/ plan.json, direction.json, voice.wav ({end} frames, {aspect})")
+
+
+def short_wide():
+    """16:9: a side-on two-shot with both actors well inside the frame, then an over-the-shoulder; the name tag,
+    the glow outline and the HUD counter check that px sizes and % positions follow the landscape picture"""
+    A, B, END = 0, 105, 210
+    to_vil = yaw(3.5 - 0.5, -1.5 + 3.5)
+    to_hero = yaw(0.5 - 3.5, -3.5 + 1.5)
+    shots = {
+        "A": {  # two-shot from the side: the hero walks in from the left, the villager waits on the right
+            "cam": [{"f": 0, "pos": [-7.5, 1.7, -6.5], "look": [2.0, 1.0, -4.2], "fov": 38},
+                    {"f": B - A, "pos": [-6.8, 1.6, -4.4], "look": [2.0, 1.0, -2.6], "fov": 34}],
+            "mobs": {"hero": [{"f": 0, "at": [0.5, 0, -8.5], "facing": 0},
+                              {"f": 70, "at": [0.5, 0, -3.5], "facing": 0},
+                              {"f": 86, "at": [0.5, 0, -3.5], "facing": to_vil}],
+                     "vil": [{"f": 0, "at": [3.5, 0, -1.5], "facing": to_hero}]},
+            "acts": {"vil": [{"f": 0, "kind": "tag", "text": "Villager", "len": 999}, {"f": 72, "kind": "wave", "len": 16}],
+                     "hero": [{"f": 30, "kind": "glowing", "len": 50}]},
+            "hud": [{"label": "DISTANCE", "keys": [[0, 5], [70, 0]], "unit": "M", "x": 4, "y": 6}],
+        },
+        "B": {  # over the hero's shoulder onto the villager
+            "cam": [{"f": 0, "pos": [-1.6, 1.75, -6.6], "look": [3.2, 1.2, -1.6], "fov": 30},
+                    {"f": END - B, "pos": [-1.4, 1.75, -6.3], "look": [3.2, 1.2, -1.6], "fov": 30}],
+            "mobs": {"hero": [{"f": 0, "at": [0.5, 0, -3.5], "facing": to_vil}],
+                     "vil": [{"f": 0, "at": [3.5, 0, -1.5], "facing": to_hero}]},
+            "acts": {"vil": [{"f": 4, "kind": "talk", "len": 30}, {"f": 78, "kind": "nod"}],
+                     "hero": [{"f": 50, "kind": "point", "target": [0.5, 2.0, 6.0], "len": 14}]},
+        },
+    }
+    write_short(WIDE, shots, {"A": (A, B), "B": (B, END)}, END, "16:9")
 
 
 def main():
@@ -160,6 +198,7 @@ def main():
     i.write_text(json.dumps(island, indent=1), encoding="utf-8")
     node_stage(i, STAGE / "cg-a-i0")
     short()
+    short_wide()
 
 
 if __name__ == "__main__":

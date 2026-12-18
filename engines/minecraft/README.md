@@ -18,7 +18,7 @@ your PC (`mc-assets/` and `public/mc-preview/` are git-ignored). Don't commit or
   - macOS: `~/Library/Application Support/minecraft/versions/`
   - Linux: `~/.minecraft/versions/`
 - **Node 24+**: the CLI runs `.ts` files directly.
-- **Python 3.10+** with `Pillow` (texture extraction) and `numpy` (the keying gate): `pip install pillow numpy`.
+- **Python 3.10+** with `Pillow` (texture extraction), `numpy` and `scipy` (the keying gate): `pip install pillow numpy scipy`.
 - A GPU is strongly recommended. `remotion.config.ts` renders with ANGLE, which is about 20x faster than software GL.
 
 ## Quick start
@@ -40,8 +40,24 @@ npx remotion studio src/index.ts                                  # composition 
 npx remotion render src/index.ts McDemo out/demo.mp4
 ```
 
+No game at hand (a CI box, a quick look at the engine)? `python -I tools/mc_placeholder_jar.py` writes a placeholder
+"jar" of flat-colour textures drawn by the script, then `python -I tools/mc_extract.py --jar .cache/placeholder-jar
+--version placeholder` makes a manifest from it. Good for shapes, motion and framing, not for the look.
+
 If a frame is all black, the post-processing packages were upgraded: keep the exact versions in `package.json`
 (`@react-three/postprocessing` 3.0.4 with `n8ao` 1.10.3). Newer ones render black.
+
+## 9:16 shorts and 16:9 YouTube
+
+The picture size comes from `plan.json` `"aspect"`: `"9:16"` (1080x1920, the default) or `"16:9"` (1920x1080).
+`scripts/mcshort` writes it from `anim/project.json` (`new_project.py <slug> --aspect 16:9`), `McShort`'s
+`calculateMetadata` sizes the composition from it, and `render_final.mjs --scale 4/3` gives 1440x2560 or 2560x1440.
+The demo builds both: `McDemo` (9:16) and `McDemoWide` (16:9), plus `McPreviewWide` for a 16:9 still of a set.
+
+- Camera `fov` stays vertical (three.js), so the same fov shows much more to the sides in 16:9.
+- Sizes written in px (HUD text, outline widths, name tag `px`, `dof`, grain) are px of a frame whose short side is
+  1080 (`src/minecraft/frame.ts`): the same number gives the same pixel size in both aspects. % positions stay %.
+- The gate (`mcq.py gate`) projects with the plan's aspect. `SAFE_ZONE` (the Shorts buttons) applies to 9:16 only.
 
 ## How a short is built
 

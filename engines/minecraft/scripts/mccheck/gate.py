@@ -15,7 +15,7 @@ Rules (FAIL = exit 1; usage, tag names and limits: projects/itw-01/anim/check/RE
   FACING      moving > 0.05 m/frame with facing > 60 deg off the motion (unless "backstep")        FAIL (< 6 f: WARN)
   OUT_OF_SET  a figure outside the set's block bounds or with nothing under it                     FAIL
               the camera outside the bounds: FAIL without a backdrop, else WARN (over backdrop land / void)
-  SAFE_ZONE   figure box (feet to crown, shoulders +-0.32) outside x 4-84 %, y 8-75 %              WARN
+  SAFE_ZONE   figure box (feet to crown, shoulders +-0.32) outside x 4-84 %, y 8-75 % (9:16 only)  WARN
               (not for a figure with under half its box on screen, or a non-lead figure under 4 % high)
   HEAD_CUT    head box over the top / bottom edge (keyed figure) or a side edge (the lead)        FAIL
               (unless "exit"); other figures crossing a side edge, set extras: WARN
@@ -48,7 +48,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from check.motion import View, ang_diff, cam_at, hash_id, moving_cam, path_at, seg, yaw_of  # noqa: E402
+from check.motion import View, ang_diff, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
 from check.world import AIR, BURIED, CLEAR, PART, SOLID, grid  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -655,7 +655,9 @@ def check_shot(sid, shot, d, nxt, root, step):
                         continue
                     iss.add(sev, "HEAD_CUT", fid, f, f"head cut by the frame edge (head x {hx0:.2f}-{hx1:.2f}, y {head_p[1]:.2f}-{neck[1]:.2f})", 1)
                     continue
-            if (x0 < ZONE[0] or x1 > ZONE[1] or y0 < ZONE[2] or y1 > ZONE[3]) and (share < EDGE_SHARE or (fid != lead and y1 - y0 < SPECK)):
+            if View.W > View.H:                 # 16:9: no Shorts buttons over the picture, the frame edge is the limit
+                pass
+            elif (x0 < ZONE[0] or x1 > ZONE[1] or y0 < ZONE[2] or y1 > ZONE[3]) and (share < EDGE_SHARE or (fid != lead and y1 - y0 < SPECK)):
                 QUIET["edge"] += 1                           # mostly off frame (walking in / out) or a far speck of an extra
             elif x0 < ZONE[0] or x1 > ZONE[1] or y0 < ZONE[2] or y1 > ZONE[3]:
                 iss.add("WARN", "SAFE_ZONE", fid, f, f"box x {x0:.2f}-{x1:.2f} y {y0:.2f}-{y1:.2f} (zone x 0.04-0.84, y 0.08-0.75)",
@@ -734,6 +736,7 @@ def sid_list(args):
 def run(base, only=None, step=3, verbose=False, out=print):
     base = resolve_base(base)
     plan = json.loads((base / "plan.json").read_text(encoding="utf-8"))
+    set_aspect(plan.get("aspect", "9:16"))         # 16:9 YouTube or 9:16 shorts: the projection and the safe zone
     dpath = base / "direction.json"
     direction = json.loads(dpath.read_text(encoding="utf-8"))["shots"] if dpath.exists() else {}
     root = base.parent

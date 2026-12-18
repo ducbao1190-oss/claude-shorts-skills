@@ -238,7 +238,7 @@ class ShimmerEffect extends Effect {
   }
 }
 
-/** focus: the world point the camera frames this frame; cInf: blur (px at 1080x1920) of things at infinity;
+/** focus: the world point the camera frames this frame; cInf: blur (authored px, short side 1080: frame.ts) of things at infinity;
  *  imagine: the mc-raid imagined look this frame (amount, ghost); bare: only the imagined look (a shot with no
  *  directed camera gets none of the rest of the finish) */
 export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number; moon?: [number, number, number]; /** N4 storm 0..1: grey grade, grey haze */ storm?: number; imagine?: { k: number; ghost: number; /** itw-02 kept texture names (ImagineEffect.keepTex) */ keepTex?: string[] } | null; bare?: boolean;

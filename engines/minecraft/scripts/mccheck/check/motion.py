@@ -193,8 +193,24 @@ def ang_diff(a, b):
     return abs((a - b + 180) % 360 - 180)
 
 
+# the picture's aspect: "9:16" (shorts, the default) or "16:9" (YouTube); plan.json "aspect" says which
+ASPECTS = {"9:16": (1080, 1920), "16:9": (1920, 1080)}
+
+
+def aspect_size(name):
+    """(width, height) of an aspect name; unknown names fail loudly"""
+    if name not in ASPECTS:
+        raise SystemExit(f"unknown aspect {name!r}: use one of {', '.join(ASPECTS)}")
+    return ASPECTS[name]
+
+
+def set_aspect(name):
+    """make every View project onto this aspect (the gate calls it with plan.json's aspect)"""
+    View.W, View.H = aspect_size(name or "9:16")
+
+
 class View:
-    """a pinhole camera at 1080x1920: three.js PerspectiveCamera fov is VERTICAL, aspect 0.5625, up = +y"""
+    """a pinhole camera: three.js PerspectiveCamera fov is VERTICAL, aspect W / H (set_aspect), up = +y"""
     W, H = 1080, 1920
 
     def __init__(self, pos, look, fov):

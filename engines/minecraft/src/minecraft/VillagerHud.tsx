@@ -57,7 +57,7 @@ const stepKeys = (keys: [number, number][] | undefined, f: number, fb = 0) => { 
 
 // laid out 88 % wide, drawn at FIT about its centre so it spans x 6-84 % (the Shorts right margin; R5 review 1)
 const PANEL = { x: 1, w: 88 }, FIT = 78 / 88;   // % of width
-const SLOT = 118, ROW_H = 150, HEAD_H = 170, INV_H = 150, PAD = 26;   // px at 1080 wide
+const SLOT = 118, ROW_H = 150, HEAD_H = 170, INV_H = 150, PAD = 26;   // authored px (a frame whose short side is 1080)
 
 const bevel = (inset: boolean): React.CSSProperties => ({
   background: inset ? "#8B8B8B" : "#C6C6C6",
@@ -244,7 +244,7 @@ const Difficulty: React.FC<{ s: DifficultySpec; f: number; u: number; H: number;
 export const hasVillagerHud = (d: ShotDirection | undefined) => !!(d && (d.tradeGui || d.difficulty));
 export const VillagerHud: React.FC<{ d: ShotDirection; f: number }> = ({ d, f }) => {
   const { width: W, height: H } = useVideoConfig();
-  const u = W / 1080;
+  const u = Math.min(W, H) / 1080;   // authored px -> picture px (frame.ts: the short side is the reference)
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       {d.tradeGui && <TradeGui s={d.tradeGui} f={f} u={u} H={H} W={W} />}

@@ -1,16 +1,17 @@
 """mcshort.new_project: the per-project infra in one command (no Wave A agent writes infra any more).
 
-  python scripts/mcshort/new_project.py <slug> [--per 5] [--force]
+  python scripts/mcshort/new_project.py <slug> [--per 5] [--force] [--aspect 9:16|16:9]
 Needs projects/<slug>/SHOTLIST.md (rows | id | beat | a-b (n f) | @word(f) | where | trans | picture | cast | build |,
 checked by check_shotlist.py) or anim/shots.json,
 and audio/vo.wav + audio/words.json (per language: vo.<lang>.wav, words.<lang>.json, run with MC_LANG=<lang>).
 Writes (never overwrites without --force):
-  anim/project.json     slug, stage, comp ids, sections of <= --per shots (one keying agent each), skins {}
+  anim/project.json     slug, stage, comp ids, sections of <= --per shots (one keying agent each), skins {}, aspect
   anim/autokey.json     a camera entry per shot (named camera from the shot's camera note)
   anim/hooks.py         on_shot / post stubs (story-wide rules: cutaways, atmo, a cell changed for every later shot)
   anim/KEYING_BRIEF.md  the short brief every keying agent reads (fill the story part, keep it under ~1.5k tokens)
 and prints the Root.tsx compositions to paste.
 """
+import argparse
 import json
 import re
 import sys
@@ -52,10 +53,14 @@ def comp_id(slug):
 
 
 def main():
-    av = sys.argv[1:]
-    slug = av[0]
-    per = int(av[av.index("--per") + 1]) if "--per" in av else 5
-    force = "--force" in av
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("slug", help="the project folder name under projects/")
+    ap.add_argument("--per", type=int, default=5, help="shots per section (one keying agent each, default 5)")
+    ap.add_argument("--force", action="store_true", help="overwrite the files it writes")
+    ap.add_argument("--aspect", choices=sorted(core.ASPECTS), default=None,
+                    help="picture aspect: 9:16 (shorts, 1080x1920, default) or 16:9 (YouTube, 1920x1080); kept in project.json")
+    args = ap.parse_args()
+    slug, per, force = args.slug, args.per, args.force
     core.init(slug)
     a = core.P / "anim"
     a.mkdir(parents=True, exist_ok=True)
@@ -85,6 +90,9 @@ def main():
     old = a / "project.json"
     if old.exists() and not force:
         cfg = {**cfg, **json.loads(old.read_text(encoding="utf-8"))}
+    if args.aspect:
+        cfg["aspect"] = args.aspect
+    cfg.setdefault("aspect", "9:16")
     put("project.json", json.dumps(cfg, indent=1))
     put("hooks.py", HOOKS)
     put("KEYING_BRIEF.md", BRIEF.format(slug=slug))
@@ -97,9 +105,10 @@ def main():
     print(f"\n{len(core.ORDER)} shots, {core.TOTAL} f, {len(secs)} sections:",
           " ".join(f"{n}:{x}-{y}" for n, (x, y) in secs.items()))
     print("\nRoot.tsx (inside the Minecraft folder):")
+    w, h = core.ASPECTS[cfg["aspect"]]
     for cid_, n, fps, extra in ((cid, core.TOTAL, core.FPS, ""), (f"{cid}-60", core.TOTAL * 2, 60, ", outFps: 60")):
-        print(f'  <Composition id="{cid_}" component={{McShort}} durationInFrames={{{n}}} fps={{{fps}}} width={{1080}} '
-              f'height={{1920}} defaultProps={{{{ ...McShortDefaults, base: "mc-preview/{slug}/short", tail: 0{extra} }}}} '
+        print(f'  <Composition id="{cid_}" component={{McShort}} durationInFrames={{{n}}} fps={{{fps}}} width={{{w}}} '
+              f'height={{{h}}} defaultProps={{{{ ...McShortDefaults, base: "mc-preview/{slug}/short", tail: 0{extra} }}}} '
               f'calculateMetadata={{mcShortMetadata}} />')
 
 

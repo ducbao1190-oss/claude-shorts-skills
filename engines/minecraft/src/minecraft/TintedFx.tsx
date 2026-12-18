@@ -48,7 +48,7 @@ export type ActionBarSpec = {
   f1?: number; fade?: number;
   /** centre of the block in % of the picture (default x 44, y 49) */
   x?: number; y?: number;
-  /** screen px per font pixel at 1080 wide (default 6; scales with the width) */
+  /** screen px per font pixel on a frame whose short side is 1080 (default 6; scales with the short side) */
   px?: number;
   /** line pitch in font pixels (default 10 = 8 rows + shadow + 1) */
   pitch?: number;
@@ -176,13 +176,13 @@ export const UnlitBox: React.FC<{ spec: UnlitSpec; frame: number }> = ({ spec, f
 
 // ------------------------------------------------------------------------------------------------ B8 action bar
 export const ActionBar: React.FC<{ spec: ActionBarSpec; f: number }> = ({ spec, f }) => {
-  const { width } = useVideoConfig();
+  const { width, height } = useVideoConfig();
   if (f < spec.f0) return null;
   const fade = spec.fade ?? 6;
   const op = spec.f1 === undefined || f < spec.f1 ? 1 : Math.max(0, 1 - (f - spec.f1) / Math.max(1, fade));
   if (op <= 0) return null;
   const lines = Array.isArray(spec.text) ? spec.text : [spec.text];
-  const px = (spec.px ?? 6) * (width / 1080), pitch = (spec.pitch ?? 10) * px;
+  const px = (spec.px ?? 6) * (Math.min(width, height) / 1080), pitch = (spec.pitch ?? 10) * px;
   const h = (lines.length - 1) * pitch + 9 * px;
   return (
     <div style={{ position: "absolute", left: `${spec.x ?? 44}%`, top: `${spec.y ?? 49}%`, width: 0, height: 0, opacity: op, pointerEvents: "none" }}>

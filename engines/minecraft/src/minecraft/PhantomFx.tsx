@@ -242,7 +242,7 @@ export const PhantomFlock: React.FC<{ s: PhantomFlockSpec; fx: FxTex }> = ({ s, 
       ePos.needsUpdate = true; eAlive.needsUpdate = true;
       const u = (obj.pts.material as THREE.ShaderMaterial).uniforms;
       const dpr = gl.getPixelRatio();
-      u.pxScale.value = size.height * dpr; u.minPx.value = (s.eyePx ?? 3) * ((size.width * dpr) / 1080); u.k.value = s.eyeK ?? 1;
+      u.pxScale.value = size.height * dpr; u.minPx.value = (s.eyePx ?? 3) * ((Math.min(size.width, size.height) * dpr) / 1080); u.k.value = s.eyeK ?? 1;
     }
   });
   return <primitive object={obj.g} />;

@@ -23,8 +23,8 @@ import { backOut, c01, rnd, smooth, softDot, yawFwd, type V3 } from "./fxCommon"
 import { glintAt, starTex } from "./Glint";
 import { project, type Pose } from "./RaidFx";
 import type { ChickAnchor, ChickFxDir, ChickFxTop, CloudSpec } from "./types";
+import { PIC_W as W, PIC_H as H } from "./frame";   // the picture size (9:16 or 16:9), live: read inside a render only
 
-const W = 1080, H = 1920;
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 // ------------------------------------------------------------------ textures (staged by anim/build_fxtest.py)

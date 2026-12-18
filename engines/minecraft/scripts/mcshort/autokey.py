@@ -46,7 +46,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mcshort import core  # noqa: E402
-from mcshort.core import F, N, PLAYER, ZONE, cam, face, fig_box, lerp, named_cam, set_for, spot  # noqa: E402
+from mcshort.core import F, N, PLAYER, cam, face, fig_box, lerp, named_cam, set_for, spot  # noqa: E402
 from mcshort.motion import T, route, still  # noqa: E402
 
 SPEC = {}
@@ -307,7 +307,8 @@ def _boxes(ck, keys, heights, who, n):
 
 
 def _fits(bx):
-    return all(b is not None and b[0] >= ZONE[0] and b[1] <= ZONE[1] and b[2] >= ZONE[2] and b[3] <= ZONE[3] for b in bx)
+    Z = core.zone()
+    return all(b is not None and b[0] >= Z[0] and b[1] <= Z[1] and b[2] >= Z[2] and b[3] <= Z[3] for b in bx)
 
 
 def fit(sid, ck, keys, heights, who, cells):
@@ -324,7 +325,7 @@ def fit(sid, ck, keys, heights, who, cells):
             break
         cx = (min(b[0] for b in bx) + max(b[1] for b in bx)) / 2
         cy = (min(b[2] for b in bx) + max(b[3] for b in bx)) / 2
-        dx, dy = cx - 0.44, cy - 0.42
+        dx, dy = cx - (0.44 if core.aspect() == "9:16" else 0.5), cy - (0.42 if core.aspect() == "9:16" else 0.5)   # 9:16 aims left of the Shorts buttons
         if abs(dx) < 0.02 and abs(dy) < 0.02:
             break
         for k in ck:
@@ -333,9 +334,9 @@ def fit(sid, ck, keys, heights, who, cells):
             th = math.tan(math.radians(k["fov"]) / 2)
             rt = [-d[2], 0, d[0]]
             rn = math.sqrt(rt[0] ** 2 + rt[2] ** 2) or 1
-            k["look"] = [round(k["look"][0] + rt[0] / rn * dx * 2 * th * 1080 / 1920 * dist, 3),
+            k["look"] = [round(k["look"][0] + rt[0] / rn * dx * 2 * th * core.wh_ratio() * dist, 3),
                          round(k["look"][1] - dy * 2 * th * dist, 3),
-                         round(k["look"][2] + rt[2] / rn * dx * 2 * th * 1080 / 1920 * dist, 3)]
+                         round(k["look"][2] + rt[2] / rn * dx * 2 * th * core.wh_ratio() * dist, 3)]
         notes.append("re-aim")
     for i in range(12):                                  # dolly back
         if _fits(_boxes(ck, keys, heights, who, n)):
