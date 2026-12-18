@@ -7,6 +7,7 @@ src/director/config/minecraft.json, or env MC_MANIFEST. They are Mojang's: never
 
 Run:  python scripts/mc_fx_textures.py          (idempotent)
 """
+import argparse
 import json
 import os
 import shutil
@@ -52,7 +53,12 @@ KEYS = ([f"block/destroy_stage_{i}" for i in range(10)] + ["block/water_still", 
            "entity/villager/profession/librarian", "entity/zombie_villager/zombie_villager",
            "entity/zombie_villager/type/plains", "entity/zombie_villager/profession/librarian"]
         # wave A (no-sleep-town): the phantom flock (PhantomFx.tsx) + the held torch stand-by
-        + ["entity/phantom", "entity/phantom_eyes", "block/torch"])
+        + ["entity/phantom", "entity/phantom_eyes", "block/torch"]
+        # gear (mobs/gear.ts): weapons in the hand of any humanoid, the shield, the bow's draw, gold / chainmail armor
+        + [f"item/{t}_{k}" for t in ("wooden", "stone", "iron", "golden", "diamond", "netherite") for k in ("sword", "axe")]
+        + ["item/bow", "item/bow_pulling_0", "item/bow_pulling_1", "item/bow_pulling_2", "item/arrow", "item/trident",
+           "item/crossbow_standby", "item/mace", "entity/shield/shield_base_nopattern"]
+        + [f"entity/equipment/{k}/{t}" for k in ("humanoid", "humanoid_leggings") for t in ("gold", "chainmail")])
 
 # RaidFx.tsx RAID_TEX (arrows, bell, ominous banner layers)
 RAID_KEYS = ["entity/projectiles/arrow", "entity/bell/bell_body", "block/dark_oak_planks", "block/stone",
@@ -82,6 +88,7 @@ def manifest_path() -> Path:
 
 
 def main():
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     mp = manifest_path()
     if not mp.exists():
         raise SystemExit(f"no manifest at {mp}: run  python -I tools/mc_extract.py --jar <your Minecraft client .jar>")

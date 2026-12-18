@@ -13,6 +13,7 @@ import { headShakeYaw, zombieLurch } from "./villager";
 import { Puffs } from "./Puffs";
 import { raidState, poseRaid, lookAngles, type RaidDefaults, type RaidState, type RootPose } from "./raid";
 import { DISPLAY, displayed, handFrame, setDisplay, shieldItem, spriteItem } from "../props/HandItems";
+import { actHandKeys, syncGear, type GearState } from "./gear";
 import { headBanner, ominousBannerTexture } from "../props/Banner";
 import { glowOutline } from "../GlowOutline";
 import { itw2State, peekGlow } from "./itw2";
@@ -324,6 +325,8 @@ export type MobProps = {
   grip?: HeldGrip;
   /** held item pop-in scale (1 = normal) and tip (degrees, + = top forward) */
   heldPop?: number; tip?: number;
+  /** gear this frame: main / off-hand items on the hand bones (mobs/gear.ts) */
+  gear?: GearState | null;
   /** whole-body tilt in degrees [pitch (+ = lean forward, 90 = face down), roll (+ = to its left)] about the hips */
   tilt?: [number, number];
   /** N5 creeper fuse: body scale [width/depth, height] about the feet, and the white flash 0..1 over every material */
@@ -435,7 +438,7 @@ const eyeOf = (model: MobModel, at: THREE.Vector3, yawRad: number, s: number) =>
   return new THREE.Vector3(Math.sin(yawRad) * f * s, h * s, Math.cos(yawRad) * f * s).add(at);
 };
 
-export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, pose, onParts, held, grip, heldPop, tip, tilt, swell, white, raid }) => {
+export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, pose, onParts, held, grip, heldPop, tip, tilt, swell, white, raid, gear }) => {
   const built = useMemo(() => {
     const base = stackSkins(skin);
     const tex = [model.noRed ? recolourRed(base, model.noRed) : base, ...slots];
@@ -544,6 +547,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       if (item === "item/iron_axe") k = rs.armed ? 1 : 0;
       else if (model.rig === "vex") k = 1;
       else { const h = rs.hands[side as "r" | "l"]; k = h && h.key === item ? h.k : 0; }
+      // the gear already holds this item in that hand (a shield): the gear draws it
+      if (gear && (side === "r" ? gear.held : gear.offhand) === item) k = 0;
       e.pop.visible = k > 0.01; e.pop.scale.setScalar(Math.max(0.001, k));
       if (item.includes("shield")) setDisplay(e.disp, DISPLAY.shieldL, DISPLAY.shieldBlockL, Math.min(1, rs.block), e.left);
       // the totem held up turns its face to the front (a held sprite is side-on to the camera the game's way)
@@ -551,6 +556,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const glowK = item.includes("totem") ? 0.25 * rs.totem : item.includes("shield") ? 0.3 * rs.flash : 0;
       for (const m of e.mats) m.emissive.setScalar(glowK);
     }
+    syncGear(built.parts, model, gear, actHandKeys(rs.hands), rs.block, !!held);
     if (hs.banner) {
       hs.banner.obj.visible = rs.captain;
       // BannerRenderer's flag sway, plus a little drag from the walk

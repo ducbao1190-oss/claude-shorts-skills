@@ -69,6 +69,12 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
    *  [{f: 0, emotion: "determined"}, {f: 40, emotion: "shocked", len: 3, pupils: [0.6, 0]}]; emotion = neutral (the
    *  painted face) | angry | determined | shocked | pain | smirk; k = strength 0..1; pupils [x, y] -1..1 in the eye */
   emotion?: Record<string, import("./mobs/face").EmotionKey[]>;
+  /** gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it
+   *  names. [{f: 0, heldItem: "diamond_sword", offhandItem: "shield", armor: "netherite", enchantGlint: ["held"]},
+   *  {f: 90, heldItem: "bow", bowPull: 3}]; armor = leather | chainmail | iron | gold | diamond | netherite | none or
+   *  {tier, pieces, dye}; enchantGlint = true or ["held" | "offhand" | "armor"]; emissive 0..2 (one number or
+   *  {held, offhand}); bowPull 0..3. Works on any mob with arms (player, zombie, skeleton, piglin, illager) */
+  gear?: Record<string, import("./mobs/gear").GearKey[]>;
   /** the held item per mob id over time: [{f: 0, item: "dirt"}, {f: 40, item: null}, {f: 52, item: "pick"}]; without
    *  keys a mob holds the first prop with its heldBy */
   held?: Record<string, HeldKey[]>;

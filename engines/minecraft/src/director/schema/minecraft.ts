@@ -55,6 +55,19 @@ export const Sky = z.strictObject({
 /** facing in degrees about y: 0 = toward +z (south, Minecraft's yaw 0), 90 = toward -x (west) */
 const Facing = z.number().min(-360).max(360);
 
+const ItemId = z.string().regex(/^(minecraft:)?[a-z0-9_]+$/);
+const ArmorTier = z.enum(["leather", "chainmail", "iron", "gold", "diamond", "netherite", "none"]);
+/** a weapon / tool in the main hand, an off-hand item, worn armor, the enchant glint (mobs/gear.ts GearSpec) */
+export const Gear = z.strictObject({
+  heldItem: ItemId.nullable().optional(),
+  offhandItem: ItemId.nullable().optional(),
+  armor: z.union([ArmorTier, z.strictObject({ tier: ArmorTier, pieces: z.array(z.enum(["helmet", "chest", "legs", "boots"])).optional(), dye: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() })]).optional(),
+  enchantGlint: z.union([z.boolean(), z.array(z.enum(["held", "offhand", "armor"]))]).optional(),
+  glintColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  emissive: z.union([z.number().min(0).max(4), z.strictObject({ held: z.number().min(0).max(4).optional(), offhand: z.number().min(0).max(4).optional() })]).optional(),
+  bowPull: z.number().int().min(0).max(3).optional(),
+});
+
 export const MobPlacement = z.strictObject({
   /** instance id, unique in the set ("gerald") */
   id: Slug,
@@ -74,6 +87,8 @@ export const MobPlacement = z.strictObject({
   lookAt: z.union([Slug, Vec3]).optional(),
   /** a script character this mob plays (Gerald the zombie): the character id from characters.json */
   character: Slug.optional(),
+  /** the default gear (src/minecraft/mobs/gear.ts; direction.json `gear` keys change it over time) */
+  gear: Gear.optional(),
 });
 export type MobPlacement = z.infer<typeof MobPlacement>;
 

@@ -154,7 +154,7 @@ def arena():
         "mobs": [
             {"id": "hero", "mob": "player", "variant": "wide/steve", "at": [-1.5, 0, 0.5], "facing": -90, "action": "idle"},
             {"id": "zom", "mob": "zombie", "at": [2.5, 0, 0.5], "facing": 90, "action": "idle"},
-            {"id": "skel", "mob": "skeleton", "at": [2.5, 0, 4.5], "facing": 120, "action": "idle"},
+            {"id": "skel", "mob": "skeleton", "at": [2.5, 0, 4.5], "facing": 120, "action": "idle", "gear": {"heldItem": "bow"}},
             {"id": "vind", "mob": "vindicator", "at": [-2.5, 0, 4.5], "facing": -120, "action": "idle"},
         ],
         "props": [], "characters": [],
@@ -176,6 +176,29 @@ def short_faces():
         "emotion": {"hero": keys, "zom": keys},
     }}
     write_short(STAGE / "faces", shots, {"F": (0, END)}, END, "16:9", env="demo-arena")
+
+
+def short_gear():
+    """16:9 gear: the hero (diamond sword, shield, diamond armor) squares up to a zombie (iron sword, gold helmet and
+    chestplate); the shield comes up, the glint sweeps, the hero swaps to a glowing netherite sword; the skeleton
+    behind draws its bow (its bow comes from the voxel.json default)"""
+    END = 150
+    shots = {"G": {
+        "cam": [{"f": 0, "pos": [0.0, 1.7, -4.4], "look": [0.4, 1.1, 1.6], "fov": 44},
+                {"f": END, "pos": [0.4, 1.65, -4.0], "look": [0.4, 1.1, 1.6], "fov": 42}],
+        "mobs": {"hero": [{"f": 0, "at": [-0.6, 0, 0.5], "facing": -90}],
+                 "zom": [{"f": 0, "at": [1.6, 0, 0.5], "facing": 90}],
+                 "skel": [{"f": 0, "at": [3.6, 0, 3.6], "facing": 150}],
+                 "vind": [{"f": 0, "at": [-2.6, 0, 3.5], "facing": -140}]},
+        "gear": {"hero": [{"f": 0, "heldItem": "diamond_sword", "offhandItem": "shield", "armor": "diamond"},
+                          {"f": 40, "enchantGlint": ["held", "armor"]},
+                          {"f": 100, "heldItem": "netherite_sword", "emissive": {"held": 1.2}, "enchantGlint": ["held"]}],
+                 "zom": [{"f": 0, "heldItem": "iron_sword", "armor": {"tier": "gold", "pieces": ["helmet", "chest"]}}],
+                 "skel": [{"f": 60, "bowPull": 1}, {"f": 70, "bowPull": 2}, {"f": 80, "bowPull": 3}],
+                 "vind": [{"f": 0, "heldItem": "golden_axe"}]},
+        "acts": {"hero": [{"f": 60, "kind": "block", "len": 25}]},
+    }}
+    write_short(STAGE / "gear", shots, {"G": (0, END)}, END, "16:9", env="demo-arena")
 
 
 def write_short(out: Path, shots: dict, cuts: dict, end: int, aspect: str, env: str = "demo-yard"):
@@ -245,6 +268,7 @@ def main():
     short()
     short_wide()
     short_faces()
+    short_gear()
 
 
 if __name__ == "__main__":

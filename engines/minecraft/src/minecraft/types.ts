@@ -69,6 +69,8 @@ export type CompiledWorld = {
   mobs: {
     id: string; mob: string; variant?: string; baby?: boolean; at: [number, number, number]; facing: number;
     action: "idle" | "walk"; look: [number, number, number] | null; textures: string[]; slots: string[];
+    /** the default gear (voxel.json `gear`, mobs/gear.ts) */
+    gear?: import("./mobs/gear").GearSpec;
   }[];
   /** props: an item sprite (texture key, extruded) or a block model (positions empty: placed by the prop layer) */
   props: {

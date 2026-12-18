@@ -10,7 +10,7 @@ import { geometryOf, depthMaterial } from "./boxMesh";
 import type { Cube } from "./models";
 import type { Bend } from "./Mob";
 
-export type ArmorTier = "leather" | "iron" | "diamond" | "netherite";
+export type ArmorTier = "leather" | "chainmail" | "iron" | "gold" | "diamond" | "netherite";
 export type ArmorPiece = "helmet" | "chest" | "legs" | "boots";
 export const ARMOR_PIECES: ArmorPiece[] = ["helmet", "chest", "legs", "boots"];
 /** the armor on one mob this frame (McShort -> MobCue.armor) */
@@ -26,7 +26,7 @@ export type ArmorCue = {
   exactDye?: boolean;
 };
 
-const FLAT: Record<ArmorTier, string> = { leather: "#a06540", iron: "#d8d8d8", diamond: "#4fe0d8", netherite: "#4a4446" };
+const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446" };
 const c = (u: number, v: number, o: [number, number, number], s: [number, number, number], g: number, mirror = false): Cube => ({ uv: [u, v], o, s, g, mirror });
 
 /** the boxes per piece: [part name, cubes, outer layer?] (part space, px, y down as models.ts) */
