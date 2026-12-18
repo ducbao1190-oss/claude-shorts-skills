@@ -49,7 +49,7 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   trails?: { prop: string; color?: string; len?: number }[];
   /** G3 time-lapse: [frame, days elapsed] keys (linear between keys, so days pass at a steady rate); sun arcs, night falls, dawn */
   cycle?: [number, number][];
-  /** depth of field strength: blur (px at 1080x1920) of things at infinity; 0 = all sharp (default 9). Only used when
+  /** depth of field strength: blur (authored px: a frame whose short side is 1080, so 9:16 and 16:9 alike) of things at infinity; 0 = all sharp (default 9). Only used when
    *  the lens is turned on (inputProps { post: { lens: true } }); it is OFF by default since 2026-11-25 (user rule) */
   dof?: number;
   /** glowing eyes: tease = half-lit slit before they snap open on `open` */

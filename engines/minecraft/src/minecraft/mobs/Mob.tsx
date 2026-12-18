@@ -24,6 +24,7 @@ import { BLOCK_DISPLAY, blockItem, isBlockItem } from "../props/BlockItem";
 import { phantomEyes, posePhantom } from "./phantom";
 import { blinkLid, syncBlink } from "./blink";
 import { TORCH_KEY } from "../props/Torch";
+import { pxOfHeight, useFrameSize } from "../frame";
 
 /** the joint of a bending part: mid turns half, low the full angle (about the part's x axis) */
 export type Bend = { mid: THREE.Bone; low: THREE.Bone; at: number };
@@ -460,6 +461,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const thunder = buildThunder(model, b.parts, slots);
     return { ...b, digits, size, hands, thunder, skin0: tex[0], blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null } };
   }, [model, skin, slots]);
+  const fs = useFrameSize();                                       // picture size (9:16 or 16:9)
   const yawRad = (-facing * Math.PI) / 180;
   const atV = useMemo(() => new THREE.Vector3(...at), [at]);
   const outer = useRef<THREE.Group>(null);
@@ -553,7 +555,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const tt = pose.age / 100;
       hs.banner.flag.rotation.x = (-0.0125 + 0.01 * Math.cos(2 * Math.PI * tt)) * Math.PI + (pose.action !== "idle" ? 0.05 * Math.sin(pose.age * 0.37) : 0);
     }
-    glowOutline(built.root, rs.glow * (life ? (life.visible ? 1 : 0) : 1), rs.glowPx);
+    glowOutline(built.root, rs.glow * (life ? (life.visible ? 1 : 0) : 1), rs.glowPx, fs);
     peekGlow(built.root, i2.peek, i2.peekColor);
     // digits grow out of the fist with their act
     const dg = ac?.digits;
@@ -699,7 +701,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const nx = (2 * far.screen[0]) / 100 - 1, ny = 1 - (2 * far.screen[1]) / 100;
       T = cp.clone().addScaledVector(fwd, d).addScaledVector(right, nx * d * th * pc.aspect).addScaledVector(up, ny * d * th);
     }
-    const wpp = (2 * d * th) / 1920, hh = built.size.h * bs * ls;
+    const wpp = 2 * d * th * pxOfHeight(1, fs), hh = built.size.h * bs * ls;
     const sc = Math.max(1, far.minPx > 0 ? (far.minPx * wpp) / hh : 1), w = Math.min(1, far.w);
     const s1 = 1 + (sc - 1) * w;
     // X -> s1 * X + P, with the centre landing on C + w (T - C)

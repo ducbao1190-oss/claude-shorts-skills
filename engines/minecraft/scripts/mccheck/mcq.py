@@ -28,7 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gate  # noqa: E402
-from check.motion import View, cam_at, hash_id, moving_cam  # noqa: E402
+from check.motion import View, cam_at, hash_id, moving_cam, set_aspect  # noqa: E402
 from check.world import grid  # noqa: E402
 
 ROOT = gate.ROOT
@@ -58,6 +58,7 @@ def set_of(s):
 
 def load(base):
     plan = json.loads((base / "plan.json").read_text(encoding="utf-8"))
+    set_aspect(plan.get("aspect", "9:16"))
     dp = base / "direction.json"
     dirs = json.loads(dp.read_text(encoding="utf-8"))["shots"] if dp.exists() else {}
     return plan, dirs
@@ -184,7 +185,8 @@ def cmd_at(base, sid, frames):
                 scr = "off frame"
             else:
                 x0, x1, y0, y1, z = box
-                out = [n for n, bad in (("L", x0 < ZONE[0]), ("R", x1 > ZONE[1]), ("T", y0 < ZONE[2]), ("B", y1 > ZONE[3])) if bad]
+                Z = ZONE if View.H > View.W else (0.0, 1.0, 0.0, 1.0)   # the Shorts zone is 9:16 only
+                out = [n for n, bad in (("L", x0 < Z[0]), ("R", x1 > Z[1]), ("T", y0 < Z[2]), ("B", y1 > Z[3])) if bad]
                 scr = (f"screen x {100 * x0:.0f}-{100 * x1:.0f} y {100 * y0:.0f}-{100 * y1:.0f} % (h {100 * (y1 - y0):.0f} %, {z:.1f} m)"
                        f" {'SAFE' if not out else 'outside zone ' + ''.join(out)}{'  head hidden by block' if r['head_hidden'] is not None else ''}")
             fc = f"{r['facing']:.0f}" if r["facing"] is not None else "-"

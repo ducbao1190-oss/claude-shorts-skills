@@ -1,4 +1,4 @@
-// mc-chickenfall HUD (fx-hud): shared bits. The picture is 1080x1920 (the 2K render scales it by 4/3, so the default
+// mc-chickenfall HUD (fx-hud): shared bits. The picture was made for 1080x1920 (W/H below follow the composition) (the 2K render scales it by 4/3, so the default
 // sizes below are chosen to land on whole screen pixels there: 4.5 -> 6, 3 -> 4, 6 -> 8). Sprites are the vanilla GUI
 // PNGs staged flat in public/mc-preview/mc-chickenfall/hud/ by anim/build_hudtest.py, drawn with <Img> (Remotion waits
 // for them) and pixelated scaling; text is the vanilla font (mcFont.ts, from your own game's textures/font/ascii.png) as crisp SVG.
@@ -11,7 +11,9 @@ export type V3 = [number, number, number];
 export type Keys = [number, number][];
 export type ActorAt = (id: string, f: number) => V3 | null;
 
-export const W = 1080, H = 1920;
+// the picture size (9:16 or 16:9), live bindings: read inside a render only (frame.ts)
+import { PIC_W as W, PIC_H as H } from "../frame";
+export { W, H };
 export const HUD_DIR = "mc-preview/mc-chickenfall/hud";
 /** the Shorts safe zone (% of the picture) */
 export const SAFE = { x0: 4, x1: 84, y0: 8, y1: 75 };

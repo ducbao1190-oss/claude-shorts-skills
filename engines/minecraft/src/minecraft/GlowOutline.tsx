@@ -9,10 +9,10 @@
 // glowing mobs union cleanly (passes go by renderOrder across the whole scene). Proxies are made the first frame a
 // mob glows (held items and the banner included) and hidden when it stops.
 import * as THREE from "three";
+import { frameOf, type Frame } from "./frame";
 
-const W = 1080, H = 1920;
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7071, 0.7071], [-0.7071, 0.7071], [0.7071, -0.7071], [-0.7071, -0.7071]];
-type GlowState = { k: { value: number }; px: number; offs: { value: THREE.Vector2 }[]; proxies: THREE.Mesh[] };
+type GlowState = { k: { value: number }; px: number; fw: number; fh: number; offs: { value: THREE.Vector2 }[]; proxies: THREE.Mesh[] };
 
 const proxyMaterial = (src: THREE.MeshLambertMaterial, pass: 0 | 1 | 2, off: { value: THREE.Vector2 }, k: { value: number }) => {
   const m = new THREE.MeshBasicMaterial({
@@ -41,15 +41,20 @@ const eligible = (o: THREE.Object3D): o is THREE.Mesh => {
   return !Array.isArray(mat) && !!(mat as THREE.MeshLambertMaterial).isMeshLambertMaterial && !!mat.map;
 };
 
-/** set a mob's glow outline for this frame: k 0..1 (0 = none), ring width in pixels at 1080x1920 */
-export const glowOutline = (root: THREE.Object3D, k: number, px = 4) => {
+/** set a mob's glow outline for this frame: k 0..1 (0 = none), ring width in authored px (a pixel of a frame whose
+ *  short side is 1080, see frame.ts), the picture's size (default the 1080x1920 short) */
+export const glowOutline = (root: THREE.Object3D, k: number, px = 4, frame: Frame = frameOf(1080, 1920)) => {
   let st = root.userData.glow as GlowState | undefined;
   if (k <= 0.001) { if (st) for (const p of st.proxies) p.visible = false; return; }
   if (!st) {
-    st = { k: { value: 0 }, px: -1, offs: DIRS.map(() => ({ value: new THREE.Vector2() })), proxies: [] };
+    st = { k: { value: 0 }, px: -1, fw: 0, fh: 0, offs: DIRS.map(() => ({ value: new THREE.Vector2() })), proxies: [] };
     root.userData.glow = st;
   }
-  if (st.px !== px) { DIRS.forEach(([x, y], i) => st!.offs[i].value.set((x * px * 2) / W, (y * px * 2) / H)); st.px = px; }
+  if (st.px !== px || st.fw !== frame.W || st.fh !== frame.H) {
+    const p = px * frame.u;   // picture px; the offset is in clip space (2 = the whole width / height)
+    DIRS.forEach(([x, y], i) => st!.offs[i].value.set((x * p * 2) / frame.W, (y * p * 2) / frame.H));
+    st.px = px; st.fw = frame.W; st.fh = frame.H;
+  }
   st.k.value = Math.min(1, k);
   const zero = { value: new THREE.Vector2() };
   const fresh: THREE.Mesh[] = [];
