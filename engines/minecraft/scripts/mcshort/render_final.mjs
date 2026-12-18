@@ -1,11 +1,13 @@
 // mcshort: the 2K 60 fps final of a path R Minecraft short, in chunks that START on shot boundaries.
 //   node scripts/mcshort/render_final.mjs <slug> "<Upload Title>" [--base short] [--max 1200] [--conc 2] [--audio <wav>]
-//   [--scale 1.3333] [--only 3]
+//   [--scale 1.3333] [--only 3] [--scenes]
 // Why chunks: a 2K render loses the WebGL context when one chunk crosses several set switches (mc-joaquin shots 10, 21;
 // 1540-frame chunks died, <= 1250 lived). So: chunks of whole shots, at most --max frames (60 fps frames), concurrency 2.
 // A chunk that fails is split at its middle shot boundary and retried; a one-shot chunk is retried once at concurrency 1.
 // Chunks already rendered with the right frame count are kept (re-run = resume). Then concat -c copy + mux --audio
 // (default out/<slug>/final/stems/mix.wav, else the project voice) -> out/<slug>/final/<Upload Title>.mp4.
+// --scenes (long-form 16:9): no chunk crosses a scene (a project.json `section`, scripts/mcshort/scenes.py), so every
+// scene renders as its own part(s); the parts are joined the same way (concat -c copy).
 // Run it with Bash run_in_background. One render command at a time on the shared GPU.
 import path from "node:path";
 import fs from "node:fs";
@@ -20,7 +22,7 @@ const { renderMedia, selectComposition } = await import("@remotion/renderer");
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const [slug, title] = args;
-if (!slug || !title || title.startsWith("--")) throw new Error('usage: render_final.mjs <slug> "<Upload Title>" [--base short] [--max 1200] [--conc 2] [--audio wav]');
+if (!slug || !title || title.startsWith("--")) throw new Error('usage: render_final.mjs <slug> "<Upload Title>" [--base short] [--max 1200] [--conc 2] [--audio wav] [--scenes]');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const cfg = JSON.parse(fs.readFileSync(path.join(REPO, "projects", slug, "anim/project.json"), "utf8"));
 const base = opt("--base", "short");
@@ -50,15 +52,20 @@ const k = composition.fps / (plan.fps || 30);
 const starts = plan.shots.map((s) => Math.round(s.startFrame * k)).sort((a, b) => a - b);
 const END = composition.durationInFrames;
 
+// --scenes: the first frame of every section (scene); a chunk never runs past one
+const sceneStarts = new Set(args.includes("--scenes")
+  ? Object.values(cfg.sections || {}).map(([x]) => plan.shots.find((s) => s.shotId === x)).filter(Boolean).map((s) => Math.round(s.startFrame * k))
+  : []);
 // greedy chunks of whole shots, each <= MAX frames (a single longer shot is its own chunk)
 let chunks = [];
 for (let i = 0; i < starts.length;) {
   let j = i + 1;
-  while (j < starts.length && starts[j] - starts[i] <= MAX && (starts[j + 1] ?? END) - starts[i] <= MAX) j++;
+  while (j < starts.length && !sceneStarts.has(starts[j]) && starts[j] - starts[i] <= MAX && (starts[j + 1] ?? END) - starts[i] <= MAX) j++;
   chunks.push([starts[i], (starts[j] ?? END) - 1]);
   i = j;
 }
-log(`${new Date().toISOString()} ${slug} ${cfg.comp60} ${composition.width * scale}x${composition.height * scale} ${END} f, ${chunks.length} chunks: ${chunks.map((c) => c.join("-")).join(" ")}`);
+log(`${new Date().toISOString()} ${slug} ${cfg.comp60} ${composition.width * scale}x${composition.height * scale} ${END} f, ${chunks.length} chunks: ${chunks.map((c) => c.join("-")).join(" ")}`
+  + (sceneStarts.size ? ` (${sceneStarts.size} scenes)` : ""));
 if (DRY) process.exit(0);
 if (only) chunks = [chunks[Number(only) - 1]];
 

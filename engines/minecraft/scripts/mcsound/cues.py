@@ -2,7 +2,7 @@
 sound-designer writes a `## Cues` table in audio/SOUND_PLAN.md, this places every cue from the locked words and the
 built short's direction.json. Recorded sounds only (audio/mc_sfx, audio/sfx_raw); nothing is synthesized.
 
-    python scripts/mcsound/cues.py <slug> [--base short] [--check] [--plan FILE] [--out DIR] [--shots 05-09]
+    python scripts/mcsound/cues.py <slug> [--base short] [--check] [--plan FILE ...] [--out DIR] [--shots 05-09]
 
 --check : resolve every row (frames, events, sources) and print the table + coverage; writes nothing.
 Writes <out> (default projects/<slug>/audio/build/out): sfx_main.wav, sfx_boom.wav, sfx_cues.json,
@@ -24,7 +24,8 @@ at (one, a comma list, or a bed range a..b), each with an optional +N / -N frame
   06:bolts[0]      an event of the keyed shot: any list field of {f} (bolts, booms, crosses, bursts, fires ...);
                    [i] index, [*] every one, [max] the biggest wave, [creeper] first with kind/mob/style = creeper;
                    waves = middle frame (kind `wave`: every cell frame); doors = first open key;
-                   acts / acts.v1 = act frames ([panicJump] = by kind)
+                   acts / acts.v1 = act frames ([panicJump] = by kind); in a shot with `timeScale` (slow motion) an
+                   event's frame and its +N are story frames, placed where they play in the output
 sound: a cache/source name; `fam*` = round robin over fam1..famN (a bed: the whole family); `name_rev` = reversed;
        `-` = a silence row (coverage only).
 dB: loudest 50 ms in dBFS RMS (a bed: its RMS); `a~b` = random in range per cue.
@@ -38,9 +39,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "mcshort"))
+sys.path.insert(0, str(HERE.parent / "mccheck"))
 import numpy as np
 import core
 import track as TR
+from check.motion import video_frame
 
 KINDS = ("hit", "start", "whoosh", "bed", "wave")
 NUM = {"sp", "p", "lpf", "hpf", "d", "t0", "fin", "fout", "gap", "cap", "k"}
@@ -64,7 +67,7 @@ def read_table(path):
         if len(c) < 2 or c[0].lower() == "at" or set(c[0]) <= set("-: "):
             continue
         c += [""] * (5 - len(c))
-        rows.append({"line": n, "at": c[0], "sound": c[1], "db": c[2], "opts": c[3], "what": c[4]})
+        rows.append({"line": f"{Path(path).name}:{n}", "at": c[0], "sound": c[1], "db": c[2], "opts": c[3], "what": c[4]})
     if not rows:
         raise SystemExit(f"cues: no `## Cues` table rows in {path}")
     return rows
@@ -107,7 +110,7 @@ class Resolver:
         body, off = m.group(1), int(m.group(2).replace(" ", "")) if m.group(2) else 0
         if re.fullmatch(r"f\d+", body):
             return [int(body[1:]) + off]
-        m = re.fullmatch(r"(\d\d[A-Za-z]?)(?:(@.+)|:(.+))?", body)
+        m = re.fullmatch(r"([A-Za-z0-9]+?)(?:(@.+)|:(.+))?", body)
         if not m:
             raise CueError(f"bad at {spec!r}")
         sid = self.shot(m.group(1))
@@ -123,7 +126,8 @@ class Resolver:
             return [a + off]
         if re.fullmatch(r"\d+|end|mid", loc):
             return [a + core.F(sid, int(loc) if loc.isdigit() else loc) + off]
-        return [a + f + off for f in self.event(sid, loc, all_cells)]
+        ts = (self.D.get(sid) or {}).get("timeScale")   # slow motion: an event's frame (+N) is a story frame
+        return [a + (int(round(video_frame(ts, f + off))) if ts else f + off) for f in self.event(sid, loc, all_cells)]
 
     def event(self, sid, loc, all_cells):
         m = re.fullmatch(r"(\w+)(?:\.(\w+))?(?:\[([^\]]+)\])?", loc)
@@ -223,7 +227,7 @@ def plan_rows(rows, R, only):
                     raise CueError(f"no source {row['sound']!r} (audio/mc_sfx, audio/sfx_raw)")
             out.append((row, kind, o, flags, fr, sids))
         except CueError as e:
-            errs.append(f"line {row['line']} | {row['at']} | {row['sound']}: {e}")
+            errs.append(f"{row['line']} | {row['at']} | {row['sound']}: {e}")
     return out, errs
 
 
@@ -279,7 +283,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("slug")
     ap.add_argument("--base", default="short")
-    ap.add_argument("--plan")
+    ap.add_argument("--plan", action="append", help="cue table file(s), repeatable (default audio/SOUND_PLAN.md; "
+                    "add audio/AUTO_CUES.md from autocues.py with a second --plan)")
     ap.add_argument("--out")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--shots", default="", help="only rows that touch these shots (05-09, 05,07)")
@@ -287,7 +292,7 @@ def main():
     a = ap.parse_args()
     core.init(a.slug, a.base)
     P = core.P
-    plan = Path(a.plan) if a.plan else P / "audio" / "SOUND_PLAN.md"
+    plans = [Path(x) for x in a.plan] if a.plan else [P / "audio" / "SOUND_PLAN.md"]
     dj = core.OUT / "direction.json"
     D = json.loads(dj.read_text(encoding="utf-8")).get("shots", {}) if dj.exists() else {}
     if not D:
@@ -296,10 +301,9 @@ def main():
                  core.TOTAL / core.FPS, core.FPS)
     only = set()
     if a.shots:
-        sys.path.insert(0, str(HERE.parent / "mccheck"))
         import gate
         only = set(gate.sid_list([a.shots]))
-    items, errs = plan_rows(read_table(plan), Resolver(D), only)
+    items, errs = plan_rows([r for pl in plans for r in read_table(pl)], Resolver(D), only)
     miss = coverage(items, only)
     n_cue = sum(len(fr) if isinstance(fr, list) else 1 for _, k, _, _, fr, _ in items if k != "silence")
     if a.check:

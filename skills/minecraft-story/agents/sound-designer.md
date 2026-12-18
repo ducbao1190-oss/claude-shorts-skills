@@ -53,6 +53,11 @@ bukan mengubah arah itu.
    - `sound`: nama file tanpa ekstensi; `fam*` = bergilir fam1..N; `-` = diam yang disengaja.
    - `opts`: jenis dulu (`hit` default = transien DI frame, `start`, `whoosh`, `bed` dengan rentang `a..b`, `wave`),
      lalu `sp`, `p`, `lpf`, `fin`, `fout`, `d`, `bus=boom`, `dip` (musik turun di sini; ledakan dan petir besar).
+   - Suara aksi tarung dan kejadian shot (tebasan, tangkis, terpental, panah, `charge`, `roar`, booms, shocks, bolts)
+     TIDAK ditulis di sini: setelah keying `scripts/mcsound/autocues.py` menulisnya ke `audio/AUTO_CUES.md`. Tugasmu
+     untuk itu: sumbernya ada di `audio/mc_sfx/` (`entity_player_attack_sweep*`, `item_shield_block*`,
+     `damage_fallbig`, `random_bow`, `mob_<mob>_hurt*`, `mob_ghast_charge`, `mob_enderdragon_growl*`,
+     `random_explode*`; daftar lengkap = `RULES` di autocues.py).
    - Cek sendiri sebelum lapor: `python scripts/mcsound/cues.py <slug> --base storyboard --check` (kata dan sumber
      harus lolos; kejadian yang belum di-key boleh FAIL `no <field>` / `not in direction.json`: tulis sid-nya di laporan).
 
