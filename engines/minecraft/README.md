@@ -59,6 +59,21 @@ The demo builds both: `McDemo` (9:16) and `McDemoWide` (16:9), plus `McPreviewWi
   1080 (`src/minecraft/frame.ts`): the same number gives the same pixel size in both aspects. % positions stay %.
 - The gate (`mcq.py gate`) projects with the plan's aspect. `SAFE_ZONE` (the Shorts buttons) applies to 9:16 only.
 
+## Face rig (emotions)
+
+`direction.json` `emotion` per mob draws brows, pupils that move, lids and a mouth over the painted face
+(`src/minecraft/mobs/face.ts`). It reads the eye row, eye whites, pupils, skin and hair colours off the skin, so
+`neutral` is the painted face unchanged. Heads with the humanoid 8x8x8 face only: player, zombie, skeleton.
+
+```json
+"emotion": { "hero": [{ "f": 0, "emotion": "determined" },
+                      { "f": 40, "emotion": "shocked", "len": 3, "pupils": [0.6, 0] }] }
+```
+
+`emotion`: `neutral`, `angry`, `determined`, `shocked`, `pain`, `smirk`. `len` = blend frames from the key before
+(default 5), `k` = strength 0..1, `pupils` = [x, y] -1..1 inside the eye. A `blink` act closes the rig's lids.
+The demo's `McFaces` (16:9) shows all six on a player and a zombie in the `demo-arena` set.
+
 ## How a short is built
 
 | Piece | File | Made by |
@@ -66,7 +81,7 @@ The demo builds both: `McDemo` (9:16) and `McDemoWide` (16:9), plus `McPreviewWi
 | A set (the world) | `<set>.voxel.json`: palette + ops (`fill`, `hollow`, `walls`, `block`, `replace`), sky, mobs, props, named cameras | you / the `world` agent; schema in `src/director/schema/minecraft.ts` |
 | Staged set | `public/mc-preview/<story>/<set>/world.json` + only the textures that set uses | `npm run mc -- mc-stage <set>.voxel.json --out public/mc-preview/<story>/<set>` |
 | Timeline | `public/mc-preview/<story>/short/plan.json`: shots with frames and the set each one uses (30 fps) | your build script |
-| Direction | `.../short/direction.json`: per shot camera keys, mob keys (`at`, `facing`), acts (`wave`, `talk`, `point`, `nod`, ... 70+ kinds), effects | your build script / the keying agents |
+| Direction | `.../short/direction.json`: per shot camera keys, mob keys (`at`, `facing`), acts (`wave`, `talk`, `point`, `nod`, ... 70+ kinds), `emotion` keys (the face rig, below), effects | your build script / the keying agents |
 | Voice | `.../short/voice.wav` | your VO (McShort needs one; the demo writes a silent one) |
 | Composition | one `<Composition component={McShort} ...>` per story in `src/Root.tsx` | you |
 

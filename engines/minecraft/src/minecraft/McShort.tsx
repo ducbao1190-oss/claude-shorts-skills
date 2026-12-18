@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { AbsoluteFill, Audio, Easing, Freeze, Sequence, interpolate, staticFile, type CalculateMetadataFunction } from "remotion";
 import { KEY_FPS, useMcFrame, useMcScale } from "./mcTime";
 import { ASPECTS, useFrameSize, type Aspect } from "./frame";
+import { faceAt } from "./mobs/face";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { McPost } from "./McPost";
@@ -499,6 +500,9 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     const bt = dir?.boots?.[id];
     if (bt && cue.armor) cue.armor = { ...cue.armor, bootScale: bt.scale, flop: bt.flop, exactDye: true, bootHide: bt.leave && f >= bt.leave.f ? bt.leave.side : undefined };
     if (jq?.heldGlint) cue.heldGlint = jq.heldGlint;
+    // the face rig: brows, pupils, lids and mouth from the emotion keys (mobs/face.ts)
+    const emo = dir?.emotion?.[id];
+    if (emo?.length) cue.face = faceAt(emo, f);
     // itw-03 R1a: the back-house (BackHouse.ts), swayed by the path's own acceleration
     if (bhs) cue.backHouse = backHouseCue(bhs, f, (g) => pathAt(dir?.mobs?.[id], g));
     return cue;

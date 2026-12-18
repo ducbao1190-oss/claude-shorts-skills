@@ -4,9 +4,9 @@ Read this, not src/. One field's full type: `python scripts/mccheck/mcq.py keys 
 later short), never patch src/ from a keying agent.
 
 ## Shot dict (direction.json `shots[sid]`)
-`cam` [{f, pos, look, fov, ease, cut?}] · `mobs`/`cast` {id: [PathKey {f, at, facing, look?, hidden?, scale?, ease}]} · `acts` {id: [Act]} · `dissolve` · `dof` 0 always. Facing yaw: 0 = +z, -90 = +x, 90 = -x, 180 = -z.
+`cam` [{f, pos, look, fov, ease, cut?}] · `mobs`/`cast` {id: [PathKey {f, at, facing, look?, hidden?, scale?, ease}]} · `acts` {id: [Act]} · `emotion` {id: [{f, emotion, len?, k?, pupils?}]} (face rig: neutral angry determined shocked pain smirk) · `dissolve` · `dof` 0 always. Facing yaw: 0 = +z, -90 = +x, 90 = -x, 180 = -z.
 
-### ShotDirection (57)
+### ShotDirection (58)
 - `cam` CamKey[]
 - `shake` Shake[]
 - `dissolve` number — this shot's dissolve IN length in frames (overrides the default 12 when the plan dissolves into it); the shot…
@@ -26,6 +26,7 @@ later short), never patch src/ from a keying agent.
 - `eyes` { mob: string; open: number; tease?: nu… — glowing eyes: tease = half-lit slit before they snap open on `open`
 - `bursts` { f: number; at: V3; colors: string[]; … — block-break debris: n cubes thrown up from `at` on frame f, falling under gravity
 - `acts` Record<string, Act[]> — acting beats per mob id (mobs/acts.ts). Player: tap, wave, talk, point, headDrop, nod, doubleTake, shrug, lif…
+- `emotion` Record<string, EmotionKey[]> — the face rig per mob id (mobs/face.ts): brows, moving pupils, lids and mouth over the painted face, for heads…
 - `held` Record<string, HeldKey[]> — the held item per mob id over time: [{f: 0, item: "dirt"}, {f: 40, item: null}, {f: 52, item: "pick"}]; witho…
 - `tip` Record<string, [number, number][]> — a held item's tip angle per mob id: [frame, degrees] keys (eased), + = the top tips forward (a bucket pouring)
 - `blockfx` BlockFxSpec[]
