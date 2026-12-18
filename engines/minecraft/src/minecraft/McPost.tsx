@@ -9,7 +9,7 @@ import { useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { BlendFunction, BloomEffect, Effect, EffectAttribute } from "postprocessing";
 import { LensBlur, GrainEffect } from "../videos/court/lensblur";
-import { GradeEffect, GRADE_NIGHT, type GradeParams } from "../videos/alfatih/grade";
+import { GradeEffect, GRADE_DAY, GRADE_NIGHT, type GradeParams } from "../videos/alfatih/grade";
 import { FirstPersonEffect, type FpFrame } from "./FirstPerson";
 import type { AtmoSpec } from "./types";
 import { useMcFrame } from "./mcTime";
@@ -17,6 +17,13 @@ import { useMcFrame } from "./mcTime";
 const GRADE_MC_NIGHT: GradeParams = { ...GRADE_NIGHT, ky: [0.03, 0.14, 0.3, 0.57, 0.83, 0.95, 1], vig: [0.18, 0.45] };
 // N4 storm: desaturated and cool, flatter mids, highlights keep some colour (fire still reads orange), heavier vignette
 const GRADE_MC_STORM: GradeParams = { ky: [0.025, 0.12, 0.27, 0.52, 0.79, 0.93, 1], sat: [0.55, 0.6, 0.85], tintS: [0.03, -0.012], tintM: [0.018, -0.006], tintH: [0, 0.01], vig: [0.3, 0.4] };
+// "cinematic": an action-film look for 16:9 fights: firmer S-curve, teal-blue shadows, warm highlights (skin, fire,
+// sparks), mids a touch less saturated, a heavier vignette. Our own values, not taken from any LUT
+const GRADE_MC_CINEMATIC: GradeParams = { ky: [0.015, 0.1, 0.25, 0.53, 0.82, 0.95, 1], sat: [0.82, 0.98, 1.12], tintS: [0.035, -0.03], tintM: [0.004, -0.004], tintH: [-0.03, 0.022], vig: [0.32, 0.38] };
+// "day": GRADE_DAY with the Minecraft vignette (a sunlit fight keeps its colour)
+const GRADE_MC_DAY: GradeParams = { ...GRADE_DAY, vig: [0.14, 0.45] };
+const GRADES: Record<string, GradeParams> = { night: GRADE_MC_NIGHT, cinematic: GRADE_MC_CINEMATIC, day: GRADE_MC_DAY };
+export type PostLook = { grade?: "night" | "cinematic" | "day" | "none"; bloom?: number; vignette?: number };
 const ATMO_FOG = new THREE.Color("#1b2a4a"), ATMO_STORM = new THREE.Color("#5d6571");
 
 type Post = { lens: boolean; ao: boolean; bloom: boolean; grade: boolean; grain: boolean; atmo: boolean };
@@ -252,16 +259,26 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
   stormFar?: number;
   /** mc-thunder F2 0..1: the haze colour goes neutral storm grey sooner (at storm 0.6 it is still the navy night fog,
    *  which turns copper purple-maroon); the grade is untouched */
-  stormHue?: number }> = ({ focus, cInf = 9, moon, storm = 0, imagine, bare = false, fp, shimmer, atmo, stormFar = 0, stormHue = 0 }) => {
+  stormHue?: number;
+  /** the shot keys a lens focus (camera focusMob / focusPoint): depth of field on, unless inputProps post.lens is false */
+  lensAuto?: boolean;
+  /** per-shot grade / bloom / vignette (direction.ts ShotDirection) */
+  look?: PostLook }> = ({ focus, cInf = 9, moon, storm = 0, imagine, bare = false, fp, shimmer, atmo, stormFar = 0, stormHue = 0, lensAuto = false, look }) => {
   const frame = useCurrentFrame();
   const kf = useMcFrame();
   const { camera, scene } = useThree();
   const on0 = useMemo(toggles, []);
   const tn = useMemo(tune, []);
-  const on = bare ? { lens: false, ao: false, bloom: false, grade: false, grain: false, atmo: false } : on0;
+  const lensForced = (getInputProps() as { post?: Partial<Post> }).post?.lens;
+  const base = useMemo((): GradeParams => {
+    const g = GRADES[look?.grade ?? "night"] ?? GRADE_MC_NIGHT;
+    return look?.vignette !== undefined ? { ...g, vig: [Math.max(0, Math.min(1, look.vignette)), g.vig[1]] } : g;
+  }, [look?.grade, look?.vignette]);
+  const on = bare ? { lens: false, ao: false, bloom: false, grade: false, grain: false, atmo: false }
+    : { ...on0, lens: on0.lens || (lensAuto && lensForced !== false), bloom: on0.bloom && (look?.bloom ?? 1) > 0, grade: on0.grade && look?.grade !== "none" };
   const fx = useMemo(() => {
-    const grade = new GradeEffect(GRADE_MC_NIGHT, 1);
-    return { atmo: new AtmosphereEffect(), lens: new LensBlur({ maxCoC: 10, nearScale: 0.8 }), bloom: makeBloom(tn), grade, grain: new GrainEffect({ amount: 0.022, cellPx: 1.6 }), imagine: new ImagineEffect(), fp: new FirstPersonEffect(), shimmer: new ShimmerEffect(), stormK: 0 };
+    const grade = new GradeEffect(base, 1);
+    return { atmo: new AtmosphereEffect(), lens: new LensBlur({ maxCoC: 10, nearScale: 0.8 }), bloom: makeBloom(tn), grade, grain: new GrainEffect({ amount: 0.022, cellPx: 1.6 }), imagine: new ImagineEffect(), fp: new FirstPersonEffect(), shimmer: new ShimmerEffect(), stormK: 0, base };
   }, []);
   useLayoutEffect(() => {
     fx.imagine.scene = scene; fx.imagine.cam = camera;
@@ -276,7 +293,8 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
     if (shimmer) fx.shimmer.sync(camera, shimmer, kf / 30);
     if (moon) fx.atmo.moon = moon;
     // the storm: blend the grade (only touched when it changes) and thicken the haze to a rain grey
-    if (fx.stormK !== storm) { fx.grade.set(GRADE_MC_NIGHT, GRADE_MC_STORM, storm); fx.stormK = storm; }
+    if (fx.stormK !== storm || fx.base !== base) { fx.grade.set(base, GRADE_MC_STORM, storm); fx.stormK = storm; fx.base = base; }
+    fx.bloom.intensity = tn.bloomI * (look?.bloom ?? 1);
     const fogK = stormHue > 0 ? Math.min(1, storm * (1 + 0.7 * Math.min(1, stormHue))) : storm;
     (fx.atmo.uniforms.get("fogCol")!.value as THREE.Color).copy(ATMO_FOG).lerp(ATMO_STORM, fogK);
     // F1: a far camera keeps the storm grade, but the storm's extra haze thins (stormFar 0 = the old line exactly)

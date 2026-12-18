@@ -127,6 +127,33 @@ The moves of `jumpSlash`, `dodgeRoll` and `knockback` stay after the act, fixed 
 follows them, and its `OVERLAP` rule fails two standing bodies inside each other (tag `contact:<id>` for a hug or a
 grab). The demo's `McCombat` (16:9) shows them all.
 
+## Camera and look
+
+Camera keys (`cam`) and a few shot fields give the fight its film language (`src/minecraft/direction.ts`, `McPost.tsx`):
+
+```json
+"K": { "grade": "cinematic", "bloom": 1.3, "vignette": 0.35,
+       "timeScale": [[0, 1], [70, 1], [73, 0.3], [110, 0.3], [114, 1]],
+       "cam": [{ "f": 0,  "pos": [-0.6, 1.9, -8.5], "look": [0, 1.1, 0.5], "fov": 40, "roll": -8 },
+               { "f": 30, "pos": [-0.2, 1.6, -4.6], "look": [0, 1.1, 0.5], "fov": 44, "ease": "easeOut" },
+               { "f": 31, "pos": [3.4, 1.85, -1.9], "look": [-0.8, 1.45, 0.5], "fov": 34, "focusMob": "hero", "ease": "instant" }] }
+```
+
+- `ease` on a key shapes the move into it: `easeInOut` (default `inOut`), `easeOut`, `easeIn`, `linear`, or
+  `instant`, a hard jump on that key's frame (no smoothing across it, like `cut`).
+- `roll`: a dutch angle in degrees; + turns the picture clockwise.
+- `shake` [{f, amp, len}] shakes the camera. A `jumpSlash` landing, a `knockback` and a `parry` add their own jolt
+  (the act's `shake`: [amp, len] or `false`).
+- `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
+  so the camera, mobs, acts and effects slow down together.
+- `focusMob` (a mob id, its head) or `focusPoint` (a world point): where the lens focuses. A shot that uses either one
+  turns the depth of field on (`dof` = the blur strength, default 9). Shots without them stay sharp front to back.
+- `grade`: `night` (the default), `cinematic` (teal shadows, warm highlights, more contrast and vignette), `day`, `none`.
+  `bloom` scales the glow (0 = none), and `vignette` (0..1) overrides the grade's.
+
+The gate follows the roll, the instant keys, the jolts and the slow motion. Its `CAM_SOLID` rule fails a camera inside a
+block. The demo's `McCamera` (16:9) shows them all.
+
 ## How a short is built
 
 | Piece | File | Made by |

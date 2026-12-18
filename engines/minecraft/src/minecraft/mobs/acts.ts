@@ -189,6 +189,8 @@ export type Act = {
   /** jumpSlash / dodgeRoll / knockback: the whole move in world blocks [x, z], fixed at the act's frame (set by
    *  combat.ts withCombat from the facing / the attacker then, so a later turn does not swing it round) */
   move?: [number, number];
+  /** jumpSlash / knockback / parry: the camera jolt [amp, len] on f (default 0.14 / 0.1 / 0.05), false = none */
+  shake?: false | [number, number];
 };
 
 const sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

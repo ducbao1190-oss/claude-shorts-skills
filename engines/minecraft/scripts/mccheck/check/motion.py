@@ -15,7 +15,40 @@ EASE = {
     "expoOut": lambda t: 1.0 if t >= 1 else 1 - 2 ** (-10 * t),
     "expoIn": lambda t: 0.0 if t <= 0 else 2 ** (10 * t - 10),
     "backOut": lambda t: 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2,
+    "easeInOut": lambda t: 4 * t ** 3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2,
+    "easeOut": lambda t: 1 - (1 - t) ** 3,
+    "easeIn": lambda t: t ** 3,
+    "instant": lambda t: 1.0 if t >= 1 else 0.0,
 }
+
+# direction.ts COMBAT_SHAKE: the camera jolt [amp, len] of the combat acts that land a hit
+COMBAT_SHAKE = {"jumpSlash": (0.14, 8), "knockback": (0.1, 7), "parry": (0.05, 5)}
+
+
+def story_frame(keys, f):
+    """direction.ts storyFrame: the story frame at output frame f under `timeScale` [frame, speed] keys (slow motion)"""
+    if not keys:
+        return f
+    if f <= 0:
+        return f * keys[0][1]
+    ks = sorted(keys, key=lambda k: k[0])
+    t, prev, v = 0.0, 0.0, ks[0][1]
+    for kf, kv in ks:
+        if kf <= prev:
+            v = kv
+            continue
+        end, slope = min(kf, f), (kv - v) / (kf - prev)
+        if end > prev:
+            t += (v + v + slope * (end - prev)) / 2 * (end - prev)
+        if f <= kf:
+            return t
+        prev, v = kf, kv
+    return t + v * (f - prev)
+
+
+class Cam(tuple):
+    """cam_at's (pos, look, fov), plus .roll (degrees, the dutch angle)"""
+    roll = 0.0
 
 
 def lerp(a, b, k):
@@ -60,13 +93,14 @@ def _cam_raw(d, f):
     a, b, k, _ = seg(d["cam"], f)
     pos, look = lerp3(a["pos"], b["pos"], k), lerp3(a["look"], b["look"], k)
     fov = lerp(a["fov"], b["fov"], k)
+    roll = lerp(a.get("roll", 0), b.get("roll", 0), k)
     for s in d.get("shake") or []:
         if s["f"] <= f < s["f"] + s["len"]:
             e = (1 - (f - s["f"]) / s["len"]) ** 2 * s["amp"]
             look[0] += math.sin(f * 1.3) * e
             look[1] += math.cos(f * 1.7) * e
             look[2] += math.sin(f * 1.1 + 1) * e * 0.6
-    return pos, look, fov
+    return pos, look, fov, roll
 
 
 def fx_shakes(d):
@@ -79,6 +113,11 @@ def fx_shakes(d):
         if b.get("shake") is not False and b["f"] >= 0:
             amp, ln = b.get("shake") or [0.32, 10]
             out.append((b["f"], amp, ln))
+    for acts in (d.get("acts") or {}).values():
+        for a in acts:
+            if a.get("kind") in COMBAT_SHAKE and a.get("shake") is not False:
+                amp, ln = a.get("shake") or COMBAT_SHAKE[a["kind"]]
+                out.append((a["f"], amp, ln))
     return out
 
 
@@ -89,10 +128,11 @@ def cam_at(d, f, seed=0):
     """direction.ts camAt: keys eased, gaussian smoothing (never across a cut), handheld drift, fx shakes, rumble"""
     if not d.get("cam"):
         return None
+    is_cut = lambda k: k.get("cut") or k.get("ease") == "instant"
     for k in d["cam"]:
-        if k.get("cut") and k["f"] - 1 < f < k["f"]:
+        if is_cut(k) and k["f"] - 1 < f < k["f"]:
             f = k["f"] - 1
-    cuts = [k["f"] for k in d["cam"] if k.get("cut")]
+    cuts = [k["f"] for k in d["cam"] if is_cut(k)]
 
     def side(g):
         for c in cuts:
@@ -103,16 +143,17 @@ def cam_at(d, f, seed=0):
         return g
 
     R = math.ceil(CAM_SMOOTH * 2)
-    pos, look, fov, ws = [0.0] * 3, [0.0] * 3, 0.0, 0.0
+    pos, look, fov, roll, ws = [0.0] * 3, [0.0] * 3, 0.0, 0.0, 0.0
     for i in range(-R, R + 1):
         w = math.exp(-(i * i) / (2 * CAM_SMOOTH * CAM_SMOOTH))
-        p, l, fv = _cam_raw(d, side(f + i))
+        p, l, fv, rl = _cam_raw(d, side(f + i))
         for j in range(3):
             pos[j] += p[j] * w
             look[j] += l[j] * w
         fov += fv * w
+        roll += rl * w
         ws += w
-    pos, look, fov = [v / ws for v in pos], [v / ws for v in look], fov / ws
+    pos, look, fov, roll = [v / ws for v in pos], [v / ws for v in look], fov / ws, roll / ws
     pos[0] += math.sin(f / 23 + seed) * 0.015
     pos[1] += math.sin(f / 29 + seed * 1.7) * 0.012
     for f0, amp, ln in fx_shakes(d):
@@ -126,6 +167,7 @@ def cam_at(d, f, seed=0):
         look[2] += n(1.9, 3.3, 4.7) * e * 0.5
         pos[0] += n(1.7, 2.9, 4.4) * e * 0.12
         pos[1] += n(2.3, 3.1, 4.9) * e * 0.12
+        roll += n(1.3, 2.2, 3.9) * e * 4
     ru = keys_at(d["rumble"], f) if d.get("rumble") else 0
     if ru > 0:
         n = lambda a, b, c: (math.sin(f * a + seed) + 0.6 * math.sin(f * b + seed * 2.1) + 0.35 * math.sin(f * c + 1.3)) / 1.95
@@ -134,7 +176,9 @@ def cam_at(d, f, seed=0):
         look[2] += n(1.07, 2.53, 3.29) * ru * 0.6
         pos[0] += n(0.93, 1.87, 3.07) * ru * 0.25
         pos[1] += n(1.19, 2.39, 3.53) * ru * 0.25
-    return pos, look, fov
+    c = Cam((pos, look, fov))
+    c.roll = roll
+    return c
 
 
 def moving_cam(cam, f, n, seed):
@@ -213,7 +257,7 @@ class View:
     """a pinhole camera: three.js PerspectiveCamera fov is VERTICAL, aspect W / H (set_aspect), up = +y"""
     W, H = 1080, 1920
 
-    def __init__(self, pos, look, fov):
+    def __init__(self, pos, look, fov, roll=0.0):
         self.pos, self.fov = pos, fov
         fw = [look[i] - pos[i] for i in range(3)]
         n = math.sqrt(sum(v * v for v in fw)) or 1e-9
@@ -223,6 +267,10 @@ class View:
         self.rt = [1.0, 0.0, 0.0] if n < 1e-6 else [rt[0] / n, 0.0, rt[2] / n]
         f, r = self.fw, self.rt
         self.up = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]
+        if roll:                                   # dutch angle (direction.ts CamKey.roll): + turns the picture clockwise
+            c, s, r0, u0 = math.cos(math.radians(roll)), math.sin(math.radians(roll)), self.rt, self.up
+            self.rt = [c * r0[i] + s * u0[i] for i in range(3)]
+            self.up = [-s * r0[i] + c * u0[i] for i in range(3)]
         self.th = math.tan(math.radians(fov) / 2)
         self.tw = self.th * self.W / self.H
 

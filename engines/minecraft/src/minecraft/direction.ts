@@ -2,11 +2,19 @@
 // impact shakes, mob paths (walk while moving), cast moves (jumps on an arc), prop flights, dark volumes and glowing
 // eyes. Pure functions only, so a node check can evaluate the same camera the render uses.
 export type V3 = [number, number, number];
-export type EaseName = "linear" | "inOut" | "cubicOut" | "expoOut" | "backOut" | "expoIn";
+/** easeInOut = inOut, easeOut = cubicOut, easeIn = cubic in; instant = a hard jump to the key on its frame (on a camera
+ *  key it also stops the smoothing across that key, like `cut`) */
+export type EaseName = "linear" | "inOut" | "cubicOut" | "expoOut" | "backOut" | "expoIn" | "easeInOut" | "easeOut" | "easeIn" | "instant";
 export type CamKey = { f: number; pos: V3; look: V3; fov: number; ease?: EaseName; /** a hard cut lands on this key: no smoothing across it */ cut?: boolean; /** where the lens focuses (the lead subject); default the look point */ focus?: V3;
   /** mc-villager R13: the screen-up direction (world vector, default [0, 1, 0]); a straight-down map camera needs it
    *  (e.g. [1, 0, 0] = east at the top of the frame). Lerped between keys and normalized; no gimbal flip at top-down */
-  up?: V3 };
+  up?: V3;
+  /** dutch angle in degrees (eased like the key): + turns the picture clockwise (the horizon falls to the right) */
+  roll?: number;
+  /** the lens focuses on this mob (head height) from this key on: turns the depth of field on for the shot */
+  focusMob?: string;
+  /** the lens focuses on this world point (same as `focus`, and also turns the depth of field on for the shot) */
+  focusPoint?: V3 };
 export type Shake = { f: number; amp: number; len: number };
 export type PathKey = { f: number; at: V3; ease?: EaseName; arc?: number; facing?: number; look?: V3 | null; hidden?: boolean; rot?: V3;
   /** mobs: overall size (spawn pop), default 1 */
@@ -26,6 +34,16 @@ export type DirEvent = { startFrame: number; endFrame: number; action: string; p
  *  documented in types.ts (RaidFxDir) and projects/mc-raid/FX.md */
 export type ShotDirection = import("./types").RaidFxDir & import("./types").MountainFxDir & import("./types").ChickFxDir & import("./types").JoaquinFxDir & import("./types").Itw03FxDir & import("./types").Itw03MudDir & import("./types").Itw04FxDir & import("./types").ThunderFxDir & import("./types").TintedFxDir & import("./types").VillagerFxDir & import("./types").NoSleepFxDir & {
   cam?: CamKey[]; shake?: Shake[];
+  /** slow motion: [frame, speed] keys in output frames, linear between (1 normal, 0.2 = 5x slower); all other keys of
+   *  the shot are in story frames (storyFrame), so a hit keyed at f 60 lands when the slowed clock reaches 60 */
+  timeScale?: [number, number][];
+  /** the colour grade: "night" (default, the Minecraft night curve), "cinematic" (teal shadows, warm highlights, more
+   *  contrast and vignette), "day" (warm, saturated), "none" */
+  grade?: "night" | "cinematic" | "day" | "none";
+  /** bloom strength x (default 1; 0 = none) */
+  bloom?: number;
+  /** vignette strength 0..1 (overrides the grade's) */
+  vignette?: number;
   /** this shot's dissolve IN length in frames (overrides the default 12 when the plan dissolves into it); the shot
    *  before runs on for the same length. Short (~6) for two angles of the same character, so no ghost double. */
   dissolve?: number;
@@ -167,6 +185,10 @@ export const EASE: Record<EaseName, (t: number) => number> = {
   expoOut: (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
   expoIn: (t) => (t <= 0 ? 0 : Math.pow(2, 10 * t - 10)),
   backOut: (t) => { const s = 1.9; const u = t - 1; return 1 + (s + 1) * u * u * u + s * u * u; },
+  easeInOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  easeOut: (t) => 1 - Math.pow(1 - t, 3),
+  easeIn: (t) => t * t * t,
+  instant: (t) => (t >= 1 ? 1 : 0),
 };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -185,16 +207,23 @@ export const seg = <K extends { f: number; ease?: EaseName }>(keys: K[], f: numb
 /** the raw keyed camera (eased per segment) + impact shakes, before smoothing */
 const UP0: V3 = [0, 1, 0];
 const norm3 = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const camRaw = (d: ShotDirection, f: number): { pos: V3; look: V3; fov: number; focus: V3; up?: V3 } => {
+/** a mob's lens focus point at frame f (McShort: its path + head height); null = unknown id */
+export type FocusOf = (id: string, f: number) => V3 | null;
+export type CamPose = { pos: V3; look: V3; fov: number; focus: V3; up?: V3; roll: number };
+const keyFocus = (c: CamKey, f: number, focusOf?: FocusOf): V3 =>
+  c.focusPoint ?? c.focus ?? (c.focusMob && focusOf ? focusOf(c.focusMob, f) : null) ?? c.look;
+/** the shot turns the lens (depth of field) on itself: a camera key names focusMob / focusPoint */
+export const autoLens = (d: ShotDirection | undefined) => !!d?.cam?.some((c) => c.focusMob || c.focusPoint);
+const camRaw = (d: ShotDirection, f: number, focusOf?: FocusOf): CamPose => {
   const [a, b, k] = seg(d.cam!, f);
-  const pos = lerp3(a.pos, b.pos, k), look = lerp3(a.look, b.look, k), focus = lerp3(a.focus ?? a.look, b.focus ?? b.look, k);
-  const fov = lerp(a.fov, b.fov, k);
+  const pos = lerp3(a.pos, b.pos, k), look = lerp3(a.look, b.look, k), focus = lerp3(keyFocus(a, f, focusOf), keyFocus(b, f, focusOf), k);
+  const fov = lerp(a.fov, b.fov, k), roll = lerp(a.roll ?? 0, b.roll ?? 0, k);
   const up = a.up || b.up ? norm3(lerp3(a.up ?? UP0, b.up ?? UP0, k)) : undefined;
   for (const s of d.shake ?? []) if (f >= s.f && f < s.f + s.len) {
     const e = Math.pow(1 - (f - s.f) / s.len, 2) * s.amp;
     look[0] += Math.sin(f * 1.3) * e; look[1] += Math.cos(f * 1.7) * e; look[2] += Math.sin(f * 1.1 + 1) * e * 0.6;
   }
-  return up ? { pos, look, fov, focus, up } : { pos, look, fov, focus };
+  return up ? { pos, look, fov, focus, up, roll } : { pos, look, fov, focus, roll };
 };
 
 /** camera smoothing window: a gaussian over +-CAM_SMOOTH*2 frames, so a whip keeps its speed but never jerks
@@ -202,24 +231,25 @@ const camRaw = (d: ShotDirection, f: number): { pos: V3; look: V3; fov: number; 
 export const CAM_SMOOTH = 2.0;
 
 /** camera this frame: keys, smoothed in time, + a never-still handheld drift */
-export const camAt = (d: ShotDirection, f: number, seed = 0): { pos: V3; look: V3; fov: number; focus: V3; up?: V3 } | null => {
+export const camAt = (d: ShotDirection, f: number, seed = 0, focusOf?: FocusOf): CamPose | null => {
   if (!d.cam?.length) return null;
-  // a hard cut lands on a whole key frame: an in-between frame just before it still shows the old shot
-  for (const k of d.cam) if (k.cut && f > k.f - 1 && f < k.f) f = k.f - 1;
-  let out = camRaw(d, f);
+  // a hard cut (or an instant key) lands on a whole key frame: an in-between frame just before it still shows the old shot
+  const isCut = (k: CamKey) => k.cut || k.ease === "instant";
+  for (const k of d.cam) if (isCut(k) && f > k.f - 1 && f < k.f) f = k.f - 1;
+  let out = camRaw(d, f, focusOf);
   if (CAM_SMOOTH > 0) {
-    const pos: V3 = [0, 0, 0], look: V3 = [0, 0, 0], focus: V3 = [0, 0, 0]; let fov = 0, ws = 0;
+    const pos: V3 = [0, 0, 0], look: V3 = [0, 0, 0], focus: V3 = [0, 0, 0]; let fov = 0, roll = 0, ws = 0;
     const R = Math.ceil(CAM_SMOOTH * 2);
     // never smooth across a hard cut: clamp each sample to the side of the cut this frame is on
-    const cuts = d.cam.filter((k) => k.cut).map((k) => k.f);
+    const cuts = d.cam.filter(isCut).map((k) => k.f);
     const side = (g: number) => { for (const c of cuts) { if (f < c && g >= c) return c - 1; if (f >= c && g < c) return c; } return g; };
     for (let i = -R; i <= R; i++) {
-      const w = Math.exp(-(i * i) / (2 * CAM_SMOOTH * CAM_SMOOTH)), c = camRaw(d, side(f + i));
+      const w = Math.exp(-(i * i) / (2 * CAM_SMOOTH * CAM_SMOOTH)), c = camRaw(d, side(f + i), focusOf);
       for (let j = 0; j < 3; j++) { pos[j] += c.pos[j] * w; look[j] += c.look[j] * w; focus[j] += c.focus[j] * w; }
-      fov += c.fov * w; ws += w;
+      fov += c.fov * w; roll += c.roll * w; ws += w;
     }
     const up0 = out.up;
-    out = { pos: pos.map((v) => v / ws) as V3, look: look.map((v) => v / ws) as V3, fov: fov / ws, focus: focus.map((v) => v / ws) as V3 };
+    out = { pos: pos.map((v) => v / ws) as V3, look: look.map((v) => v / ws) as V3, fov: fov / ws, focus: focus.map((v) => v / ws) as V3, roll: roll / ws };
     if (up0) out.up = up0;   // R13: the up vector is not smoothed (keys hold it; a slerp-free lerp is enough)
   }
   // handheld: two slow sines, ~1.5 cm
@@ -232,6 +262,7 @@ export const camAt = (d: ShotDirection, f: number, seed = 0): { pos: V3; look: V
     const n = (a: number, b: number, c: number) => (Math.sin(u * a + f0) + 0.55 * Math.sin(u * b + f0 * 1.7) + 0.3 * Math.sin(u * c + 2.1)) / 1.85;
     out.look[0] += n(2.1, 3.7, 5.3) * e; out.look[1] += n(2.6, 4.1, 5.9) * e; out.look[2] += n(1.9, 3.3, 4.7) * e * 0.5;
     out.pos[0] += n(1.7, 2.9, 4.4) * e * 0.12; out.pos[1] += n(2.3, 3.1, 4.9) * e * 0.12;
+    out.roll += n(1.3, 2.2, 3.9) * e * 4;               // a little rotational kick (degrees), the hit reads as a jolt
   }
   // wind buffeting: fast, uneven (three sines per axis, never a clean wobble)
   const ru = d.rumble?.length ? keysAt(d.rumble, f) : 0;
@@ -360,7 +391,30 @@ export const fxShakes = (d: ShotDirection): [number, number, number][] => [
   // itw-02 R7 lava heave (and its small jolts before)
   ...(d.heaves ?? []).filter((h) => h.shake !== false).flatMap((h) => [[h.f, ...((h.shake || [0.28, 12]) as [number, number])] as [number, number, number],
     ...(h.jolts ?? []).map((j) => [j, 0.1, 6] as [number, number, number])]),
+  // combat impacts (mobs/combat.ts): a landing chop, a knockback hit, a parry clash; the act's `shake` = [amp, len] or false
+  ...Object.values(d.acts ?? {}).flatMap((l) => l.filter((a) => a.shake !== false && a.kind in COMBAT_SHAKE)
+    .map((a) => [a.f, ...((a.shake || COMBAT_SHAKE[a.kind]) as [number, number])] as [number, number, number])),
 ];
+/** the default camera jolt [amp, len] of the combat acts that land a hit */
+export const COMBAT_SHAKE: Record<string, [number, number]> = { jumpSlash: [0.14, 8], knockback: [0.1, 7], parry: [0.05, 5] };
+
+/** slow motion: the story frame the shot shows at output (key) frame f. `timeScale` keys [frame, speed] are in
+ *  output frames, linear between keys (1 = normal, 0.25 = quarter speed, 0 = frozen); everything keyed in the
+ *  direction (cameras, paths, acts, fx) runs on story frames. Exact integral of the piecewise-linear speed. */
+export const storyFrame = (keys: [number, number][] | undefined, f: number): number => {
+  if (!keys?.length) return f;
+  if (f <= 0) return f * keys[0][1];
+  const ks = [...keys].sort((a, b) => a[0] - b[0]);
+  let t = 0, prev = 0, v = ks[0][1];
+  for (const [kf, kv] of ks) {
+    if (kf <= prev) { v = kv; continue; }
+    const end = Math.min(kf, f), slope = (kv - v) / (kf - prev);
+    if (end > prev) { const vEnd = v + slope * (end - prev); t += ((v + vEnd) / 2) * (end - prev); }
+    if (f <= kf) return t;
+    prev = kf; v = kv;
+  }
+  return t + v * (f - prev);
+};
 /** a creeper's fuse this frame: swell [width, height], white flash, gone after the blast */
 export const boomCue = (d: ShotDirection | undefined, id: string, f: number): { swell?: [number, number]; white?: number; hidden?: boolean } | null => {
   const b = d?.booms?.find((x) => x.mob === id);

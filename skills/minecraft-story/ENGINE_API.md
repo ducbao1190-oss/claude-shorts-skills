@@ -4,11 +4,15 @@ Read this, not src/. One field's full type: `python scripts/mccheck/mcq.py keys 
 later short), never patch src/ from a keying agent.
 
 ## Shot dict (direction.json `shots[sid]`)
-`cam` [{f, pos, look, fov, ease, cut?}] · `mobs`/`cast` {id: [PathKey {f, at, facing, look?, hidden?, scale?, ease}]} · `acts` {id: [Act]} · `emotion` {id: [{f, emotion, len?, k?, pupils?}]} (face rig: neutral angry determined shocked pain smirk) · `gear` {id: [{f, heldItem?, offhandItem?, armor?, enchantGlint?, emissive?, bowPull?}]} (weapons + armor; voxel.json mob `gear` = default) · `dissolve` · `dof` 0 always. Facing yaw: 0 = +z, -90 = +x, 90 = -x, 180 = -z.
+`cam` [{f, pos, look, fov, ease, cut?, roll?, focusMob?, focusPoint?}] (ease: inOut cubicOut easeInOut easeOut easeIn linear instant ...; roll = dutch degrees, + clockwise; focusMob / focusPoint turn the depth of field on for that shot) · `mobs`/`cast` {id: [PathKey {f, at, facing, look?, hidden?, scale?, ease}]} · `acts` {id: [Act]} · `emotion` {id: [{f, emotion, len?, k?, pupils?}]} (face rig: neutral angry determined shocked pain smirk) · `gear` {id: [{f, heldItem?, offhandItem?, armor?, enchantGlint?, emissive?, bowPull?}]} (weapons + armor; voxel.json mob `gear` = default) · `dissolve` · `dof` 0 always. Facing yaw: 0 = +z, -90 = +x, 90 = -x, 180 = -z.
 
-### ShotDirection (59)
+### ShotDirection (63)
 - `cam` CamKey[]
 - `shake` Shake[]
+- `timeScale` [number, number][] — slow motion: [frame, speed] keys in output frames (linear); every other key of the shot is in story frames
+- `grade` "night" | "cinematic" | "day" | "none" — the colour grade (default night)
+- `bloom` number — bloom strength x (default 1, 0 = none)
+- `vignette` number — vignette strength 0..1 (overrides the grade's)
 - `dissolve` number — this shot's dissolve IN length in frames (overrides the default 12 when the plan dissolves into it); the shot…
 - `dream` [number, number][] — an imagined / hypothetical picture: keys [frame, 0..1] (eased) of a warm soft vignette, slight desaturation a…
 - `mobs` Record<string, PathKey[]>
@@ -164,7 +168,7 @@ later short), never patch src/ from a keying agent.
 ## Act kinds (`acts[id]` = [{f, kind, len, target?, ...}])
 tap wave talk point headDrop nod doubleTake shrug lift reach pose punch place knock press idea frame hipsHands armsCrossed headGrab panicJump wipeBrow brushShoulder thumbsUp lookCam sit sigh fallBack hit bump giveUp spawn hurt poof glowing tag captain phase aim charge fire swing cast cross bite stun roar hold drink block clank bell totem throw bed sitUp jumpOut wool curl kick wriggle fists sneeze scream armsUp carry careTap stomp tumble peek mine windup rise windmill fall tuck lean snap far ghost strobe flap wings peck peckLunge land patChest lookHands footTest shuffle twitch pump palms bounce sitTap lookUp fist attack fpDown drag climb scramble hang balance crouchRun backWalk kneel sniff brushSand ride charged swordUp potion potionThrow present headShake handsBehindBack sprint swordDraw swordSlash swordBlock parry jumpSlash dodgeRoll knockback bowShoot
 
-Act fields: f, kind, len, side, target, amt, joints, ein, eout, n, every, crouch, dist, hop, drop, text, item, from, to, height, color, size, px, carry, baby, baby2, skid, path, fs, slam, f2, block, spin, gap, rate, keep, skip, last, minPx, tagPx, screen, sat, quick, on, turn, turnAt, turnLen, slashes, trail, way, down, hit (combat: mobs/combat.ts; jumpSlash / dodgeRoll / knockback moves stay after the act)
+Act fields: f, kind, len, side, target, amt, joints, ein, eout, n, every, crouch, dist, hop, drop, text, item, from, to, height, color, size, px, carry, baby, baby2, skid, path, fs, slam, f2, block, spin, gap, rate, keep, skip, last, minPx, tagPx, screen, sat, quick, on, turn, turnAt, turnLen, slashes, trail, way, down, hit, shake (combat: mobs/combat.ts; jumpSlash / dodgeRoll / knockback moves stay after the act)
 
 ## FX already built (reuse: copy the example from that FX.md section, do not rebuild)
 - **itw-01** (projects/itw-01/FX.md): cracks (Crack.tsx); drips / trickles / sprays (Water.tsx); texts / signs (BlockText.tsx); books (Book.tsx) + set `tapper-book`; glints (Glint.tsx); crowds (Crowd.tsx); beams, sunDisc, curtains, fishLines, ripples (TapperFx.tsx); fxProps, held fx items, sizes (props/FxItems.ts, TapperFx.t…; flashback, whip, memories (screen effects)

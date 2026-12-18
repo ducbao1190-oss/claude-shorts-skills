@@ -137,7 +137,7 @@ def figure_rows(base, sid, f):
     if not c:
         raise SystemExit("no camera (no direction cam and no set camera)")
     pos, look, fov = c
-    V = View(pos, look, fov)
+    V = View(pos, look, fov, getattr(c, "roll", 0.0))
     sc = gate.Scene(g, gate.changes(d, root), f)
     figs = gate.figures(d, meta)
     rows = []
