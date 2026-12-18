@@ -472,8 +472,8 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     const held = heldAt(dir?.held?.[id], f), tip = dir?.tip?.[id], fl = flowAt(dir?.flows?.[id], f, hashId(id));
     const pov = povHides(dir, id, f), mark = markerHides(dir, id, f);
     const jq = joaquinMobCue(dir, id, f, shot.startFrame, fx);
-    const bhs = dir?.backHouses?.[id];
-    if (!p && !eye && !acts && !boom && !held && !tip && !fl && !pov && !mark && !jq && !bhs) return undefined;
+    const bhs = dir?.backHouses?.[id], emo = dir?.emotion?.[id];
+    if (!p && !eye && !acts && !boom && !held && !tip && !fl && !pov && !mark && !jq && !bhs && !emo?.length) return undefined;
     const cue: MobCue = p ? { at: p.at, facing: p.facing, walk: p.moving, aim: p.aim, hidden: p.hidden, ...(p.scale !== undefined ? { scale: p.scale } : {}), ...(p.look !== undefined ? { look: p.look } : {}), ...(p.tilt ? { tilt: p.tilt } : {}) } : {};
     // R13 a farm flow drives the body (path keys may still hide / scale it)
     if (fl) { cue.at = fl.at; cue.facing = fl.facing; cue.walk = fl.walk; }
@@ -501,7 +501,6 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     if (bt && cue.armor) cue.armor = { ...cue.armor, bootScale: bt.scale, flop: bt.flop, exactDye: true, bootHide: bt.leave && f >= bt.leave.f ? bt.leave.side : undefined };
     if (jq?.heldGlint) cue.heldGlint = jq.heldGlint;
     // the face rig: brows, pupils, lids and mouth from the emotion keys (mobs/face.ts)
-    const emo = dir?.emotion?.[id];
     if (emo?.length) cue.face = faceAt(emo, f);
     // itw-03 R1a: the back-house (BackHouse.ts), swayed by the path's own acceleration
     if (bhs) cue.backHouse = backHouseCue(bhs, f, (g) => pathAt(dir?.mobs?.[id], g));
