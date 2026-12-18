@@ -98,6 +98,35 @@ An act that puts its own item in a hand (`hold`, `block`, `drink`, `totem`) wins
 gear shield. The item textures come from `scripts/mc_fx_textures.py`. The demo's `McGear` (16:9) shows a sword and
 shield, gold and diamond armor, a glint, a glowing sword and a bow.
 
+## Combat acts
+
+Nine acts for any mob with arms (`src/minecraft/mobs/combat.ts`), keyed like the other acts in `acts`:
+
+```json
+"acts": { "hero": [{ "f": 12, "kind": "swordDraw", "len": 14 },
+                   { "f": 40, "kind": "swordSlash", "n": 3, "every": 10, "target": "zom", "slashes": ["right", "left", "down"] },
+                   { "f": 105, "kind": "jumpSlash", "height": 1 },
+                   { "f": 158, "kind": "dodgeRoll", "way": "right", "dist": 1.5 }],
+          "zom":  [{ "f": 60, "kind": "parry", "len": 6 },
+                   { "f": 106, "kind": "knockback", "target": "hero", "dist": 1.4 }],
+          "skel": [{ "f": 150, "kind": "bowShoot", "target": [-0.8, 1.3, 0.5], "ein": 16 }] }
+```
+
+- `sprint` (f..f+len): lean in, arms pumping. Pair it with a path `gait: "run"`.
+- `swordDraw` (f = the blade out): the hand reaches over the shoulder, the gear item pops in, then guard.
+- `swordSlash`: `n` hits every `every` frames; `slashes` = `right`, `left`, `down`, `up` per hit. Each strike draws a
+  blade trail (`trail`: `false`, or a colour).
+- `swordBlock`, `parry`: the blade across the face; `parry` adds a deflect kick and metal sparks.
+- `jumpSlash` (f = the landing chop): crouch, a parabola jump of `height` blocks, chop and landing dust; `dist` moves it forward.
+- `dodgeRoll` (f..f+len): a full roll toward `way` (`back`, `forward`, `left`, `right`), `dist` blocks.
+- `knockback` (f = the hit from `target`): red flash, thrown `dist` blocks away, onto its back (`down`), up after `len` + `eout`.
+- `bowShoot` (f = the release at `target`, a mob id or a point): the bow draws over `ein` frames and a 3D arrow flies;
+  `hit` = the mob it hits. A miss flies on and sticks in the floor.
+
+The moves of `jumpSlash`, `dodgeRoll` and `knockback` stay after the act, fixed in the world at the act's frame. The gate
+follows them, and its `OVERLAP` rule fails two standing bodies inside each other (tag `contact:<id>` for a hug or a
+grab). The demo's `McCombat` (16:9) shows them all.
+
 ## How a short is built
 
 | Piece | File | Made by |

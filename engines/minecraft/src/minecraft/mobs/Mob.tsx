@@ -14,6 +14,7 @@ import { Puffs } from "./Puffs";
 import { raidState, poseRaid, lookAngles, type RaidDefaults, type RaidState, type RootPose } from "./raid";
 import { DISPLAY, displayed, handFrame, setDisplay, shieldItem, spriteItem } from "../props/HandItems";
 import { actHandKeys, syncGear, type GearState } from "./gear";
+import { combatMotes, slashTrailAt } from "./combat";
 import { headBanner, ominousBannerTexture } from "../props/Banner";
 import { glowOutline } from "../GlowOutline";
 import { itw2State, peekGlow } from "./itw2";
@@ -193,11 +194,12 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   if (model.rig === "humanoid") {
     const bobZ = Math.cos(age * 0.09) * 0.05 + 0.05, bobX = Math.sin(age * 0.067) * 0.05;
     if (zombie) {
-      // arms forward (the acting adds the lunge wind-up / give-up drop on top)
-      rx("right_arm", -1.45 + bobX + (ac?.r[0] ?? 0)); rx("left_arm", -1.45 - bobX + (ac?.l[0] ?? 0));
+      // arms forward (the acting adds the lunge wind-up / give-up drop on top); a combat pose (arm weight) replaces them
+      const zr = 1 - Math.min(1, ac?.rW ?? 0), zl = 1 - Math.min(1, ac?.lW ?? 0);
+      rx("right_arm", (-1.45 + bobX) * zr + (ac?.r[0] ?? 0)); rx("left_arm", (-1.45 - bobX) * zl + (ac?.l[0] ?? 0));
       ry("right_arm", ac?.r[1] ?? 0); ry("left_arm", ac?.l[1] ?? 0);
-      rz("right_arm", bobZ + (ac?.r[2] ?? 0)); rz("left_arm", -bobZ + (ac?.l[2] ?? 0));
-      bend("right_arm", -0.05); bend("left_arm", -0.05);
+      rz("right_arm", bobZ * zr + (ac?.r[2] ?? 0)); rz("left_arm", -bobZ * zl + (ac?.l[2] ?? 0));
+      bend("right_arm", -0.05 * zr + (ac?.rE ?? 0)); bend("left_arm", -0.05 * zl + (ac?.lE ?? 0));
     } else {
       const k = pose.aim ?? 0;
       const rK = 1 - Math.min(1, ac?.rW ?? 0), lK = 1 - Math.min(1, ac?.lW ?? 0);
@@ -438,6 +440,33 @@ const eyeOf = (model: MobModel, at: THREE.Vector3, yawRad: number, s: number) =>
   return new THREE.Vector3(Math.sin(yawRad) * f * s, h * s, Math.cos(yawRad) * f * s).add(at);
 };
 
+/** the slash trail: a ribbon between the blade tip and mid-blade over the last strike frames (world space, additive) */
+const TRAIL_N = 24;
+type TrailProbe = { tip: THREE.Object3D; inner: THREE.Object3D };
+const trailMesh = () => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 2 * 3), 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 2 * 3), 3));
+  const idx: number[] = [];
+  for (let i = 0; i < TRAIL_N - 1; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
+  m.frustumCulled = false; m.visible = false; m.renderOrder = 26;
+  return m;
+};
+/** two points on the held blade (tip, mid-blade), on the right hand the game's handheld way */
+const trailProbeOf = (parts: Map<string, THREE.Group>): TrailProbe | null => {
+  const arm = parts.get("right_arm");
+  if (!arm) return null;
+  const b = arm.userData.bend as Bend | undefined, f = handFrame(false, b?.at ?? 0), g = new THREE.Group();
+  const tip = new THREE.Object3D(), inner = new THREE.Object3D();
+  tip.position.set(7.5, 7.5, 0); inner.position.set(0.5, 0.5, 0);
+  g.add(tip, inner);
+  f.add(displayed(g, DISPLAY.handheld, false));
+  (b?.low ?? arm).add(f);
+  return { tip, inner };
+};
+
 export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, pose, onParts, held, grip, heldPop, tip, tilt, swell, white, raid, gear }) => {
   const built = useMemo(() => {
     const base = stackSkins(skin);
@@ -464,7 +493,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const hands = buildHands(model, b.parts, slots, tex[0]);
     // mc-thunder: the piglin's sword, the charged creeper's swirl shell
     const thunder = buildThunder(model, b.parts, slots);
-    return { ...b, digits, size, hands, thunder, skin0: tex[0], blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
+    return { ...b, digits, size, hands, thunder, skin0: tex[0], trail: { probe: undefined as TrailProbe | null | undefined, mesh: trailMesh() }, blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
   }, [model, skin, slots]);
   const fs = useFrameSize();                                       // picture size (9:16 or 16:9)
   const yawRad = (-facing * Math.PI) / 180;
@@ -736,6 +765,52 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const lid = blinkLid(pose.acts, frame);
     if (lid > 0 || built.blink.skins) syncBlink(built.parts.get(model.head), built.skin0, lid, built.blink);
   });
+  // combat (mobs/combat.ts): parry sparks and landing dust, and the slash trail (the blade re-posed on the strike's
+  // earlier frames, the pose saved and put back, so any frame renders the same alone)
+  const cMotes = model.rig === "humanoid" ? combatMotes(pose.acts, frame, pose.seed) : [];
+  const trail = model.rig === "humanoid" ? slashTrailAt(pose.acts, frame) : null;
+  useLayoutEffect(() => {
+    const mesh = built.trail.mesh;
+    if (!trail || trail.alpha <= 0.01) { mesh.visible = false; return; }
+    if (built.trail.probe === undefined) built.trail.probe = trailProbeOf(built.parts);
+    const pr = built.trail.probe;
+    if (!pr) { mesh.visible = false; return; }
+    const saved: [THREE.Object3D, THREE.Euler, THREE.Vector3][] = [];
+    for (const g of built.parts.values()) {
+      saved.push([g, g.rotation.clone(), g.position.clone()]);
+      const b = g.userData.bend as Bend | undefined;
+      if (b) { saved.push([b.mid, b.mid.rotation.clone(), b.mid.position.clone()]); saved.push([b.low, b.low.rotation.clone(), b.low.position.clone()]); }
+    }
+    built.root.updateMatrix();
+    const n = Math.max(2, Math.min(TRAIL_N, Math.round((trail.s1 - trail.s0) * 4) + 1));
+    const P = mesh.geometry.getAttribute("position") as THREE.BufferAttribute, C = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
+    const col = new THREE.Color(trail.color), b0 = ac?.body, hipY = 0.75;
+    const cy = Math.cos(yawRad), sy = Math.sin(yawRad);
+    for (let i = 0; i < TRAIL_N; i++) {
+      const j = Math.min(i, n - 1), s = trail.s0 + ((trail.s1 - trail.s0) * j) / (n - 1);
+      const acS = mobActs(model, built.parts, atV, yawRad, pose.acts, s);
+      poseMob(model, built.parts, atV, yawRad, { ...pose, frame: s, age: pose.age - ((frame - s) * 20) / 30 }, acS, acS?.body.pitch ?? 0);
+      // the body as it was at s: this frame's placement moved by the acting body offsets' change
+      const d = { fwd: (acS?.body.fwd ?? 0) - (b0?.fwd ?? 0), lat: (acS?.body.lat ?? 0) - (b0?.lat ?? 0), dy: (acS?.body.dy ?? 0) - (b0?.dy ?? 0),
+        yaw: (acS?.body.yaw ?? 0) - (b0?.yaw ?? 0), pitch: (acS?.body.pitch ?? 0) - (b0?.pitch ?? 0), roll: (acS?.body.roll ?? 0) - (b0?.roll ?? 0) };
+      const outerM = new THREE.Matrix4().compose(new THREE.Vector3(pos[0] + sy * d.fwd + cy * d.lat, pos[1] + d.dy, pos[2] + cy * d.fwd - sy * d.lat),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawOut + d.yaw, 0)), new THREE.Vector3(...sc));
+      const tiltM = new THREE.Matrix4().makeTranslation(0, hipY, 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tp + d.pitch, bank, tr + d.roll)))
+        .multiply(new THREE.Matrix4().makeTranslation(0, -hipY, 0));
+      built.root.updateMatrixWorld(true);
+      const toLocal = built.root.matrixWorld.clone().invert(), toWorld = outerM.multiply(tiltM).multiply(built.root.matrix);
+      const tip = new THREE.Vector3().setFromMatrixPosition(pr.tip.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
+      const inn = new THREE.Vector3().setFromMatrixPosition(pr.inner.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
+      P.setXYZ(2 * i, tip.x, tip.y, tip.z); P.setXYZ(2 * i + 1, inn.x, inn.y, inn.z);
+      // newest samples brightest; the outer edge bright, fading to nothing at mid-blade
+      const v = trail.alpha * Math.pow(j / (n - 1), 0.8) * 0.9;
+      C.setXYZ(2 * i, col.r * v, col.g * v, col.b * v); C.setXYZ(2 * i + 1, col.r * v * 0.15, col.g * v * 0.15, col.b * v * 0.15);
+    }
+    P.needsUpdate = true; C.needsUpdate = true;
+    for (const [o, r, p] of saved) { o.rotation.copy(r); o.position.copy(p); }
+    built.root.updateMatrixWorld(true);
+    mesh.visible = true;
+  });
   return (
     <group ref={farG}>
       <group position={sqAt} scale={sq}><group position={[-sqAt[0], -sqAt[1], -sqAt[2]]}>
@@ -751,9 +826,10 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       {life && life.puffs.length > 0 && (
         <group position={[at[0] + ox, at[1], at[2] + oz]} rotation={[0, yawRad, 0]} scale={bs}><Puffs puffs={life.puffs} /></group>
       )}
-      {(rs.motes.length > 0 || i2.motes.length > 0) && (
-        <group position={pos} rotation={[0, yawOut, 0]} scale={bs}><Puffs puffs={i2.motes.length ? [...rs.motes, ...i2.motes] : rs.motes} /></group>
+      {(rs.motes.length > 0 || i2.motes.length > 0 || cMotes.length > 0) && (
+        <group position={pos} rotation={[0, yawOut, 0]} scale={bs}><Puffs puffs={i2.motes.length || cMotes.length ? [...rs.motes, ...i2.motes, ...cMotes] : rs.motes} /></group>
       )}
+      <primitive object={built.trail.mesh} />
       {rs.tag && shown && !raid?.pov && <NameTag text={rs.tag.text} size={rs.tag.size} opacity={Math.min(1, rs.tag.k)} at={tagAt}
         px={far && far.tagPx ? far.tagPx : undefined} gapPx={far && far.tagPx ? 8 : 0} />}
     </group>

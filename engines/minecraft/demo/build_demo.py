@@ -201,6 +201,36 @@ def short_gear():
     write_short(STAGE / "gear", shots, {"G": (0, END)}, END, "16:9", env="demo-arena")
 
 
+def short_combat():
+    """16:9 combat: the hero draws a diamond sword, a three-hit combo on the zombie (the zombie parries the last),
+    a jump slash knocks the zombie down, the skeleton's arrow makes the hero roll aside, then the hero sprints off"""
+    END = 215
+    to_hero = yaw(-0.8 - 2.2, 0.5 - 2.6)
+    shots = {"C": {
+        "cam": [{"f": 0, "pos": [0.0, 1.45, -5.2], "look": [0.2, 1.0, 0.8], "fov": 46},
+                {"f": END, "pos": [0.4, 1.5, -5.6], "look": [0.2, 1.0, 0.8], "fov": 46}],
+        "mobs": {"hero": [{"f": 0, "at": [-0.8, 0, 0.5], "facing": -90}, {"f": 178, "at": [-0.8, 0, 0.5], "facing": -90},
+                          {"f": 186, "at": [-0.8, 0, 0.5], "facing": 0},
+                          {"f": END, "at": [-0.8, 0, 6.5], "facing": 0, "gait": "run"}],
+                 "zom": [{"f": 0, "at": [0.8, 0, 0.5], "facing": 90}],
+                 "skel": [{"f": 0, "at": [2.2, 0, 2.6], "facing": to_hero}],
+                 "vind": [{"f": 0, "at": [-6.0, 0, 6.0], "facing": 0}]},
+        "gear": {"hero": [{"f": 0, "heldItem": "diamond_sword", "armor": "iron", "enchantGlint": ["held"]}],
+                 "zom": [{"f": 0, "heldItem": "iron_sword"}]},
+        "acts": {
+            "hero": [{"f": 12, "kind": "swordDraw", "len": 14},
+                     {"f": 40, "kind": "swordSlash", "n": 3, "every": 10, "target": [0.8, 1.4, 0.5]},
+                     {"f": 105, "kind": "jumpSlash", "len": 14, "height": 1.0},
+                     {"f": 158, "kind": "dodgeRoll", "way": "right", "dist": 1.5, "len": 14},
+                     {"f": 186, "kind": "sprint", "len": 40}],
+            "zom": [{"f": 60, "kind": "parry", "len": 6},
+                    {"f": 106, "kind": "knockback", "target": [-0.8, 0, 0.5], "dist": 1.4}],
+            "skel": [{"f": 150, "kind": "bowShoot", "target": [-0.8, 1.3, 0.5], "ein": 16}],
+        },
+    }}
+    write_short(STAGE / "combat", shots, {"C": (0, END)}, END, "16:9", env="demo-arena")
+
+
 def write_short(out: Path, shots: dict, cuts: dict, end: int, aspect: str, env: str = "demo-yard"):
     plan_shots = []
     for sid, (s, e) in cuts.items():
@@ -269,6 +299,7 @@ def main():
     short_wide()
     short_faces()
     short_gear()
+    short_combat()
 
 
 if __name__ == "__main__":

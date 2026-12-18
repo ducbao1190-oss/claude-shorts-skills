@@ -12,7 +12,8 @@ Rules (FAIL = exit 1; usage, tag names and limits: projects/itw-01/anim/check/RE
   WALL        >= 70 % of a 5x9 ray grid hits a solid block closer than 2.0 m (unless "block_ecu")  FAIL
   FLOAT/SUNK  feet more than 0.15 above / below the solid top under them (unless "airborne")       FAIL
   CLIP        the body box (0.8 x the mob's half width, knees to crown) inside a solid block       FAIL
-  FACING      moving > 0.05 m/frame with facing > 60 deg off the motion (unless "backstep")        FAIL (< 6 f: WARN)
+  FACING      moving > 0.05 m/frame with facing > 60 deg off the motion (unless "backstep"; not during a combat
+              jumpSlash / dodgeRoll / knockback, whose moves the gate also follows)               FAIL (< 6 f: WARN)
   OUT_OF_SET  a figure outside the set's block bounds or with nothing under it                     FAIL
               the camera outside the bounds: FAIL without a backdrop, else WARN (over backdrop land / void)
   SAFE_ZONE   figure box (feet to crown, shoulders +-0.32) outside x 4-84 %, y 8-75 % (9:16 only)  WARN
@@ -28,6 +29,8 @@ Rules (FAIL = exit 1; usage, tag names and limits: projects/itw-01/anim/check/RE
     COUNT     fewer than count.min figures on screen in > 25 % of the count frames                    FAIL
     OPEN      frame 0 shows no figure and no `see` point: FAIL with compose (unless "open": false), else WARN
               (the message gives the sky / near-wall share of a 5x9 ray grid: "opens on a wall + blank sky")
+  OVERLAP     two figures' bodies inside each other (feet closer than 0.75 x the two half widths, both upright;
+              a carried / riding figure, or the tag "contact:<id>", is exempt)                     FAIL
   EASE        an `ease` the renderer does not know (it would crash)                                FAIL
   COMPOSE_MISSING  one line when some shots have compose and others do not                       WARN
 
@@ -311,6 +314,71 @@ def carried_at(d, fid, f):
     return None
 
 
+def _sm(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def combat_move(a, at, facing):
+    """world move [x, z] of a jumpSlash / dodgeRoll / knockback (src/minecraft/mobs/combat.ts combatMove)"""
+    yaw = math.radians(-(facing or 0))
+    fw, lf = (math.sin(yaw), math.cos(yaw)), (math.cos(yaw), -math.sin(yaw))
+    k = a.get("kind")
+    if k == "jumpSlash":
+        dd = a.get("dist", 0)
+        return (fw[0] * dd, fw[1] * dd) if dd else None
+    if k == "dodgeRoll":
+        dd, w = a.get("dist", 2), a.get("way", "back")
+        v = fw if w == "forward" else (-fw[0], -fw[1]) if w == "back" else lf if w == "left" else (-lf[0], -lf[1])
+        return (v[0] * dd, v[1] * dd)
+    if k == "knockback":
+        dd, (dx, dz) = a.get("dist", 1.4), (-fw[0], -fw[1])
+        tg = a.get("target")
+        if tg:
+            ex, ez = at[0] - tg[0], at[2] - tg[2]
+            L = math.hypot(ex, ez)
+            if L > 1e-4:
+                dx, dz = ex / L, ez / L
+        return (dx * dd, dz * dd)
+    return None
+
+
+def combat_state(acts, f, at_of):
+    """the combat acts' displacement this frame (they stay after the act) and the airborne / lying flags.
+    at_of(f) = the figure's path state at frame f (for the facing / position the move is fixed at)"""
+    ox = oz = 0.0
+    air = lying = False
+    for a in acts or []:
+        k = a.get("kind")
+        if k not in ("jumpSlash", "dodgeRoll", "knockback"):
+            continue
+        t = f - a["f"]
+        if k == "jumpSlash":
+            L = a.get("len", 14)
+            u = _sm((t + L) / L)
+            air = air or -L <= t <= 0
+        elif k == "dodgeRoll":
+            L = a.get("len", 14)
+            u = _sm(t / L) if t >= 0 else 0.0
+            air = air or 0 <= t <= L
+        else:
+            if t < 0:
+                continue
+            q = max(0.0, min(1.0, t / 10))
+            u = 1 - (1 - q) ** 2
+            air = air or t < 10
+            if a.get("down", True) and 10 <= t < 10 + a.get("len", 20) + a.get("eout", 14):
+                lying = True
+        if u <= 0:
+            continue
+        p0 = at_of(a["f"])
+        mv = combat_move(a, p0["at"], p0.get("facing")) if p0 else None
+        if mv:
+            ox += mv[0] * u
+            oz += mv[1] * u
+    return ox, oz, air, lying
+
+
 def fig_state(fg, f, d, fid):
     """position / facing / flags of a figure this frame, or None when it is not drawn"""
     fl = (d.get("flows") or {}).get(fid)
@@ -353,6 +421,20 @@ def fig_state(fg, f, d, fid):
     for b in d.get("booms") or []:
         if b.get("mob") == fid and f >= b["f"]:
             return None
+    # combat acts (mobs/combat.ts): the jump / roll / knockback moves, airborne and lying on the floor
+    def at_of(g):
+        if fl:
+            return flow_at(fl, g)
+        if fg["keys"]:
+            return path_at(fg["keys"], g)
+        return {"at": list(fg["static"]["at"]), "facing": fg["static"].get("facing")} if fg["static"] else None
+    ox, oz, c_air, c_lie = combat_state(fg.get("acts"), f, at_of)
+    if ox or oz:
+        p["at"] = [p["at"][0] + ox, p["at"][1], p["at"][2] + oz]
+    p["airborne"] = p["airborne"] or c_air
+    p["combat"] = c_air                                  # thrown / rolling / jumping: not walking, FACING skips it
+    lying = lying or c_lie
+    p["held"] = bool(held) or any(a.get("kind") == "ride" and a["f"] <= f < a["f"] + a.get("len", 10 ** 9) for a in fg.get("acts") or [])
     p["lying"] = lying
     p["glowing"] = any(a.get("kind") == "glowing" and a["f"] <= f < a["f"] + a.get("len", 10 ** 9) for a in fg.get("acts") or [])
     # renderer: TapperFx sizes[id] multiplies the key scale; Mob baby = 0.5 (applied in figures())
@@ -477,7 +559,7 @@ def check_shot(sid, shot, d, nxt, root, step):
             if tags.has("backstep", fid, f):
                 continue
             s0, s1, s = fig_state(fg, f - 0.5, d, fid), fig_state(fg, f + 0.5, d, fid), fig_state(fg, f, d, fid)
-            if not (s0 and s1 and s) or s["lying"] or s.get("facing") is None:
+            if not (s0 and s1 and s) or s["lying"] or s.get("combat") or s.get("facing") is None:
                 continue
             dx, dz = s1["at"][0] - s0["at"][0], s1["at"][2] - s0["at"][2]
             sp = math.hypot(dx, dz)
@@ -569,6 +651,23 @@ def check_shot(sid, shot, d, nxt, root, step):
                     elif ts[int(np.argmax(hb))] < 4.0:
                         near += 1
             open_shares = (sky / 45, near / 45)
+        # ---- figures inside each other (OVERLAP)
+        ups = []
+        for fid, fg in figs.items():
+            if tags.has("ignore", fid, f):
+                continue
+            st = fig_state(fg, f, d, fid)
+            if st and not st["lying"] and not st["held"] and fg["kind"] == "mob":
+                ups.append((fid, fg, st))
+        for i in range(len(ups)):
+            for j in range(i + 1, len(ups)):
+                (ia, fa, sa), (ib, fb, sb) = ups[i], ups[j]
+                if tags.has("contact", ia, f) or tags.has("contact", ib, f):
+                    continue
+                gap = math.hypot(sa["at"][0] - sb["at"][0], sa["at"][2] - sb["at"][2])
+                lim = 0.75 * (fa["hw"] + fb["hw"])
+                if gap < lim and abs(sa["at"][1] - sb["at"][1]) < 0.8 * min(sa["h"], sb["h"]):
+                    iss.add("FAIL", "OVERLAP", f"{ia}+{ib}", f, f"bodies inside each other: feet {gap:.2f} m apart (< {lim:.2f})", (lim - gap) / lim)
         # ---- figures
         for fid, fg in figs.items():
             if tags.has("ignore", fid, f):

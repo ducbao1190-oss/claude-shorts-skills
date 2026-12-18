@@ -16,6 +16,7 @@
 // legs are posed against world vertical (a lean does not swing the feet off the floor).
 import * as THREE from "three";
 import { fallWeights } from "./chick";
+import { COMBAT_KINDS, combatPose } from "./combat";
 
 export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "doubleTake" | "shrug" | "lift" | "reach" | "pose"
   | "punch" | "place" | "knock" | "press" | "idea" | "frame" | "hipsHands" | "armsCrossed" | "headGrab" | "panicJump"
@@ -88,7 +89,10 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   // blink = player / humanoid (B1): eyes shut by a face texture swap in the head (mobs/blink.ts): no `every` = lids at
   // `amt` (1 shut, default; 0.5 heavy lids: the whites covered) for `len` (default 3 = a quick blink), `ein` / `eout` step
   // through heavy lids; `every` n = a 3 f blink every n frames over `len`, lids at `amt` (default 0 = open) between
-  | "perch" | "blink";
+  | "perch" | "blink"
+  // combat (mobs/combat.ts; any humanoid, the zombie too): sprint, swordDraw, swordSlash (combo + trail), swordBlock,
+  // parry (sparks), jumpSlash (parabola + landing chop), dodgeRoll, knockback (red flash, thrown, falls), bowShoot (arrow)
+  | "sprint" | "swordDraw" | "swordSlash" | "swordBlock" | "parry" | "jumpSlash" | "dodgeRoll" | "knockback" | "bowShoot";
 /** a full-body pose: arm / leg euler offsets (rad, model space ZYX) and joint bends (rad; elbows - = forearm forward,
  *  knees + = shin back), head [yaw, pitch]. Poses blend by weight (normalised when they overlap). */
 export type Joints = {
@@ -171,6 +175,20 @@ export type Act = {
   /** present: the item's yaw turn in deg (default 90; + = its front turns to the right), its start frame (default
    *  f + 4) and length in frames (default 24) */
   turn?: number; turnAt?: number; turnLen?: number;
+  // ---- combat (mobs/combat.ts)
+  /** swordSlash: the direction of each hit (default right, left, down, right ...) */
+  slashes?: ("right" | "left" | "down" | "up")[];
+  /** swordSlash / jumpSlash: the blade trail (default on, pale blue-white): false = none, or a colour "#rrggbb" */
+  trail?: boolean | string;
+  /** dodgeRoll: which way it rolls (default "back") */
+  way?: "back" | "forward" | "left" | "right";
+  /** knockback: ends on its back (default true) or only staggers */
+  down?: boolean;
+  /** bowShoot: the mob id the arrow hits (it gets a hurt flash and a shove of `dist`, default 0.35) */
+  hit?: string;
+  /** jumpSlash / dodgeRoll / knockback: the whole move in world blocks [x, z], fixed at the act's frame (set by
+   *  combat.ts withCombat from the facing / the attacker then, so a later turn does not swing it round) */
+  move?: [number, number];
 };
 
 const sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
@@ -1201,6 +1219,11 @@ export const actOffsets = (acts: Act[] | undefined, frame: number, at: THREE.Vec
     const neck = new THREE.Vector3(0, 1.5, 0).applyMatrix4(M);
     const d = tgt.clone().sub(neck).applyMatrix4(new THREE.Matrix4().extractRotation(M).invert());
     o.look = { yaw: Math.atan2(d.x, d.z), pitch: -Math.atan2(d.y, Math.hypot(d.x, d.z)), w: Math.min(1, w) * 0.85 };
+  }
+  // combat (mobs/combat.ts): every humanoid, the zombie too; over the other acts
+  for (const a of sorted) {
+    if (!COMBAT_KINDS.has(a.kind)) continue;
+    combatPose(a, frame, { set, body, o, at, yawRad, aim: (side, tgt) => aimReach(M, shoulderW(side), tgt) });
   }
   // an item in the hand: the ITEM pose on top (the idle swing kept)
   if (holdK.r > 0) { o.r[0] += -0.31 * holdK.r; o.rE += -0.12 * holdK.r; }
