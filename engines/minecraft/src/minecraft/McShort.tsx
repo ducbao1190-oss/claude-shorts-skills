@@ -10,6 +10,7 @@ import { KEY_FPS, useMcFrame, useMcScale } from "./mcTime";
 import { ASPECTS, useFrameSize, type Aspect } from "./frame";
 import { faceAt } from "./mobs/face";
 import { gearAt } from "./mobs/gear";
+import { bowPullAt, drawPopAt, withCombat } from "./mobs/combat";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { McPost } from "./McPost";
@@ -412,7 +413,12 @@ const Burst: React.FC<{ f: number; at: [number, number, number]; colors: string[
 const MOB_BODY: Record<string, { hw: number; h: number }> = { zombie: { hw: 0.5, h: 2.0 }, player: { hw: 0.5, h: 2.0 }, skeleton: { hw: 0.5, h: 2.0 }, witch: { hw: 0.47, h: 2.4 }, creeper: { hw: 0.4, h: 1.7 },
   pillager: { hw: 0.5, h: 2.0 }, vindicator: { hw: 0.5, h: 2.0 }, evoker: { hw: 0.5, h: 2.0 }, ravager: { hw: 1.0, h: 2.2 }, vex: { hw: 0.3, h: 0.8 } };
 
-const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn: number; dir?: ShotDirection; worlds?: WorldMap; fx?: FxTex; rt?: RaidTex; /** itw-02 direction-wide fog default */ atmoAll?: import("./types").AtmoSpec | false; /** itw-02 direction-wide imagineKeep */ keepTexAll?: string[]; /** mc-chickenfall: the direction's top fields, its textures */ chickTop?: Direction | null; ct?: ChickTex }> = ({ shot, lw, fps, fadeIn, dir, worlds = {}, fx = NO_FX, rt = NO_RAID, atmoAll, keepTexAll, chickTop, ct = NO_CHICK }) => {
+const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn: number; dir?: ShotDirection; worlds?: WorldMap; fx?: FxTex; rt?: RaidTex; /** itw-02 direction-wide fog default */ atmoAll?: import("./types").AtmoSpec | false; /** itw-02 direction-wide imagineKeep */ keepTexAll?: string[]; /** mc-chickenfall: the direction's top fields, its textures */ chickTop?: Direction | null; ct?: ChickTex }> = ({ shot, lw, fps, fadeIn, dir: dir0, worlds = {}, fx = NO_FX, rt = NO_RAID, atmoAll, keepTexAll, chickTop, ct = NO_CHICK }) => {
+  // combat (mobs/combat.ts): a knockback adds its red hurt flash, a bowShoot its flying arrow (RaidFx arrows)
+  const dir = React.useMemo(() => withCombat(dir0, (id, f) => {
+    const p = pathAt(dir0?.mobs?.[id], f), m = lw.world.mobs.find((x) => x.id === id);
+    return p ? { at: p.at as [number, number, number], facing: p.facing ?? m?.facing ?? 0 } : m ? { at: m.at, facing: m.facing } : null;
+  }), [dir0, lw]);
   const frame = useMcFrame();
   const scale = useMcScale();
   const { W, H } = useFrameSize();                                 // 9:16 or 16:9, from the composition
@@ -499,7 +505,11 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     // mc-joaquin R1: armor + enchant glint (JoaquinFx.tsx, mobs/armor.ts)
     if (jq?.armor) cue.armor = jq.armor;
     // gear (mobs/gear.ts): the hand items, and its armor unless a joaquin armor key already dresses the mob
-    if (gr?.state) cue.gear = gr.state;
+    if (gr?.state) {
+      // combat (mobs/combat.ts): a swordDraw pops the blade in, a bowShoot draws the bow through its pulling stages
+      const pop = drawPopAt(acts, f), pull = bowPullAt(acts, f);
+      cue.gear = pop === undefined && pull === undefined ? gr.state : { ...gr.state, ...(pop !== undefined ? { pop } : {}), ...(pull !== undefined ? { bowPull: pull } : {}) };
+    }
     if (gr?.armor && !cue.armor) cue.armor = { ...gr.armor, tex: fx.tex };
     // itw-04 R6: boot scale, heel flop, a boot left behind (mobs/armor.ts)
     const bt = dir?.boots?.[id];
@@ -596,7 +606,7 @@ const Worlds: React.FC<{ root: string; sets: string[]; children: (w: Record<stri
 export const McShort: React.FC<McShortProps> = ({ base, plan, tail, direction }) => {
   const scale = useMcScale();                                     // output frames per key frame
   const fx = useFxTextures();
-  const rt = useRaidTextures(usesRaidFx(direction?.shots));
+  const rt = useRaidTextures(usesRaidFx(direction?.shots) || Object.values(direction?.shots ?? {}).some((d) => Object.values(d.acts ?? {}).some((l) => l.some((a) => a.kind === "bowShoot"))));
   const ct = useChickTextures(usesChickFx(direction), direction?.chickTex);
   const font = useMcFont();                                        // the game font, from your own jar (mcFont.ts)
   if (!plan || !font) return <AbsoluteFill style={{ background: "#000" }} />;

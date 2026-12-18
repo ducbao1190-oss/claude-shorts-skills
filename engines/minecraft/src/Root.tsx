@@ -16,6 +16,7 @@ export const Root: React.FC = () => (
     <Composition id="McDemo" component={McShort} durationInFrames={300} fps={30} width={1080} height={1920} defaultProps={{ ...McShortDefaults, base: "mc-preview/demo/short", tail: 0 }} calculateMetadata={mcShortMetadata} />
     <Composition id="McFaces" component={McShort} durationInFrames={300} fps={30} width={1920} height={1080} defaultProps={{ ...McShortDefaults, base: "mc-preview/demo/faces", tail: 0 }} calculateMetadata={mcShortMetadata} />
     <Composition id="McGear" component={McShort} durationInFrames={150} fps={30} width={1920} height={1080} defaultProps={{ ...McShortDefaults, base: "mc-preview/demo/gear", tail: 0 }} calculateMetadata={mcShortMetadata} />
+    <Composition id="McCombat" component={McShort} durationInFrames={215} fps={30} width={1920} height={1080} defaultProps={{ ...McShortDefaults, base: "mc-preview/demo/combat", tail: 0 }} calculateMetadata={mcShortMetadata} />
     <Composition id="McDemoWide" component={McShort} durationInFrames={300} fps={30} width={1920} height={1080} defaultProps={{ ...McShortDefaults, base: "mc-preview/demo/short-wide", tail: 0 }} calculateMetadata={mcShortMetadata} />
   </>
 );

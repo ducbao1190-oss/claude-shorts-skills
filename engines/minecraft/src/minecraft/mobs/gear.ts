@@ -36,6 +36,8 @@ export type GearState = {
   held: string | null; offhand: string | null;
   glint: { held: number; offhand: number }; glintColor: string; phase: number;
   emissive: { held: number; offhand: number }; bowPull: number;
+  /** the main-hand item's pop-in scale (a swordDraw act; 1 = in the hand) */
+  pop?: number;
   tex: Record<string, THREE.Texture>;
 };
 
@@ -146,6 +148,7 @@ export const syncGear = (parts: Map<string, THREE.Group>, model: MobModel, gear:
     it.pop.visible = on;
     if (!on || !gear) continue;
     const hand = side === "r" ? "held" : "offhand";
+    it.pop.scale.setScalar(hand === "held" ? gear.pop ?? 1 : 1);
     if (it.kind === "shield") setDisplay(it.disp, displayOf("shield", it.left), it.left ? DISPLAY.shieldBlockL : SHIELD_BLOCK_R, Math.min(1, block), it.left);
     if (it.frames) it.frames.forEach((o: THREE.Object3D, i: number) => { o.visible = i === gear.bowPull; });
     for (const m of it.mats) m.emissive.setScalar(gear.emissive[hand]);
