@@ -93,20 +93,23 @@ ENTITIES: dict[str, tuple[str, tuple[int, int]]] = {
     "illager/vex": ("plain", (32, 32)), "horse/horse_brown": ("plain", (64, 64)),
     "projectiles/arrow": ("plain", (32, 32)), "chest/normal": ("plain", (64, 64)), "bell/bell_body": ("plain", (32, 32)),
     "banner/banner_base": ("plain", (64, 64)), "minecart/minecart": ("plain", (64, 32)),
-    "beacon/beacon_beam": ("plain", (16, 16)), "shield/shield_base_nopattern": ("plain", (64, 64)),
+    "beacon/beacon_beam": ("plain", (16, 16)),
     "equipment/happy_ghast_body/brown_harness": ("plain", (64, 64)),
     **{f"banner/{p}": ("plain", (64, 64)) for p in ("base", "rhombus", "stripe_bottom", "stripe_center", "border",
                                                     "stripe_middle", "half_horizontal", "circle")},
-    **{f"equipment/{k}/{t}": ("plain", (64, 32)) for k in ("humanoid", "humanoid_leggings")
-       for t in ("leather", "leather_overlay", "iron", "diamond", "netherite", "gold", "chainmail")},
 }
+# armor layers (64x32, drawn by armor_png on the humanoid armor layout): tier -> colour
+ARMOR = {"leather": "#c8c8c8", "leather_overlay": "#000000", "chainmail": "#8a8a8a", "iron": "#d8d8d8", "gold": "#f5d23a",
+         "diamond": "#4fe0d8", "netherite": "#4a4446"}
 # items: id -> (sprite, colour); sprite: sword | axe | bow | trident | stick | ingot | gem | round | bucket | book
 ITEMS: dict[str, tuple[str, str]] = {
     "wooden_sword": ("sword", "#a2834f"), "stone_sword": ("sword", "#8a8a8a"), "iron_sword": ("sword", "#e0e0e0"),
     "golden_sword": ("sword", "#f5d23a"), "diamond_sword": ("sword", "#62ece0"), "netherite_sword": ("sword", "#4a4048"),
     "iron_axe": ("axe", "#e0e0e0"), "golden_axe": ("axe", "#f5d23a"), "diamond_axe": ("axe", "#62ece0"),
     "netherite_axe": ("axe", "#4a4048"), "iron_pickaxe": ("axe", "#e0e0e0"), "diamond_pickaxe": ("axe", "#62ece0"),
-    "bow": ("bow", "#8a6a3a"), "crossbow": ("bow", "#6a5030"), "trident": ("trident", "#5ab0a0"), "arrow": ("stick", "#c0c0c0"),
+    "bow": ("bow", "#8a6a3a"), "bow_pulling_0": ("bow", "#8a6a3a"), "bow_pulling_1": ("bow", "#8a6a3a"),
+    "bow_pulling_2": ("bow", "#8a6a3a"), "crossbow": ("bow", "#6a5030"), "crossbow_standby": ("bow", "#6a5030"),
+    "wooden_axe": ("axe", "#a2834f"), "stone_axe": ("axe", "#8a8a8a"), "mace": ("axe", "#9a9aa8"), "trident": ("trident", "#5ab0a0"), "arrow": ("stick", "#c0c0c0"),
     "stick": ("stick", "#8a6a3a"), "iron_ingot": ("ingot", "#d8d8d8"), "gold_ingot": ("ingot", "#f5d23a"),
     "copper_ingot": ("ingot", "#c07040"), "emerald": ("gem", "#20c060"), "diamond": ("gem", "#62ece0"),
     "redstone": ("round", "#c01010"), "egg": ("round", "#e8d8b8"), "brown_egg": ("round", "#a87850"),
@@ -348,6 +351,48 @@ def skin(Image, kind: str, size: tuple[int, int]):
     return im
 
 
+def armor_png(Image, tier: str, leggings: bool):
+    """an armor layer on the humanoid armor layout: helmet with an open face, chestplate with shoulder pads, boots
+    (outer layer), or the leggings' waist and legs (inner layer); the leather overlay is only a thin trim"""
+    im = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    col = ARMOR[tier]
+    if tier == "leather_overlay":
+        return im
+
+    def rect(x0, y0, x1, y1, k=1.0):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if tier == "chainmail" and (x + y) % 3 == 0:
+                    continue
+                im.putpixel((x, y), tone(col, k * (0.88 + 0.24 * noise(tier, x, y))))
+    # box layout (u, v, w, h, d): top face at (u+d, v), bottom face at (u+d+w, v), sides in the rows v+d .. v+d+h
+    if leggings:
+        rect(16, 20, 40, 24, 0.95); rect(16, 26, 40, 32)   # the body box's sides: the waist band, the hips
+        rect(4, 16, 8, 20); rect(0, 20, 16, 30)            # the legs: top face, sides down to the boot tops
+        return im
+    rect(8, 0, 16, 8); rect(0, 8, 32, 16)                  # helmet: top face and sides (no bottom face)
+    for y in range(10, 16):                                # an open face: only the brow band and the cheek edges
+        for x in range(9, 15):
+            im.putpixel((x, y), (0, 0, 0, 0))
+    rect(20, 16, 28, 20); rect(16, 20, 40, 32)             # chestplate body: shoulders (top face) and sides
+    rect(44, 16, 48, 20); rect(40, 20, 56, 25)             # shoulder pads: the arm box's top face and top rows
+    rect(0, 27, 16, 32, 0.85); rect(8, 16, 12, 20, 0.85)   # boots: the leg box's bottom rows and its sole
+    return im
+
+
+def shield_png(Image):
+    """the shield's 64x64 skin: an oak plate with an iron rim (box 12x22x1 at uv 0,0) and a dark handle (uv 26,0)"""
+    im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    for y in range(0, 24):
+        for x in range(0, 26):
+            rim = x in (0, 1, 12, 13, 14, 25) or y in (0, 1, 22, 23)
+            im.putpixel((x, y), tone("#9a9aa0" if rim else "#a0783f", 0.9 + 0.2 * noise("shield", x, y)))
+    for y in range(0, 12):
+        for x in range(26, 42):
+            im.putpixel((x, y), tone("#5a3f22", 0.9 + 0.2 * noise("handle", x, y)))
+    return im
+
+
 def item_sprite(Image, iid: str, kind: str, col: str):
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     hilt, dark = tone("#6b4a2a", 1), tone(col, 0.6)
@@ -374,8 +419,18 @@ def item_sprite(Image, iid: str, kind: str, col: str):
         for t in range(24):
             a = math.pi * (0.15 + 0.7 * t / 23)
             p(int(8 + 7 * math.cos(a - math.pi / 4)), int(8 - 7 * math.sin(a - math.pi / 4)), tone(col, 1))
-        for i in range(2, 14):
-            p(i, 15 - i, tone("#e0e0e0", 1))
+        n = int(iid[-1]) + 1 if "pulling" in iid else 0
+        if not n:
+            for i in range(2, 14):
+                p(i, 15 - i, tone("#e0e0e0", 1))
+        else:  # the string drawn back to a nock point, an arrow on it
+            mx, my = 7.5 - 1.3 * n, 7.5 + 1.3 * n
+            for ex, ey in ((2, 13), (13, 2)):
+                for t in range(12):
+                    u = t / 11
+                    p(round(ex + (mx - ex) * u), round(ey + (my - ey) * u), tone("#e0e0e0", 1))
+            for i in range(10):
+                p(round(mx) + i, round(my) - i, tone("#c0c0c0", 1))
     elif kind == "trident":
         for i in range(0, 13):
             p(i, 15 - i, tone(col, 1))
@@ -456,6 +511,10 @@ def main() -> int:
 
     for key, (kind, size) in ENTITIES.items():
         save_png(f"entity/{key}", skin(Image, kind, size))
+    save_png("entity/shield/shield_base_nopattern", shield_png(Image))
+    for layer in ("humanoid", "humanoid_leggings"):
+        for tier in ARMOR:
+            save_png(f"entity/equipment/{layer}/{tier}", armor_png(Image, tier, layer == "humanoid_leggings"))
     mob_ids = {"player", "zombie", "skeleton", "wither_skeleton", "piglin", "piglin_brute", "zombified_piglin", "villager",
                "zombie_villager", "pillager", "vindicator", "evoker", "witch", "creeper", "cow", "pig", "sheep", "chicken",
                "blaze", "ghast", "happy_ghast", "ender_dragon", "phantom", "ravager", "vex", "horse", "arrow", "minecart"}

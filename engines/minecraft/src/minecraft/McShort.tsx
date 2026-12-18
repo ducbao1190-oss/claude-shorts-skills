@@ -9,6 +9,7 @@ import { AbsoluteFill, Audio, Easing, Freeze, Sequence, interpolate, staticFile,
 import { KEY_FPS, useMcFrame, useMcScale } from "./mcTime";
 import { ASPECTS, useFrameSize, type Aspect } from "./frame";
 import { faceAt } from "./mobs/face";
+import { gearAt } from "./mobs/gear";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { McPost } from "./McPost";
@@ -473,7 +474,8 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     const pov = povHides(dir, id, f), mark = markerHides(dir, id, f);
     const jq = joaquinMobCue(dir, id, f, shot.startFrame, fx);
     const bhs = dir?.backHouses?.[id], emo = dir?.emotion?.[id];
-    if (!p && !eye && !acts && !boom && !held && !tip && !fl && !pov && !mark && !jq && !bhs && !emo?.length) return undefined;
+    const gr = gearAt(lw.world.mobs.find((m) => m.id === id)?.gear, dir?.gear?.[id], f, shot.startFrame + f, fx.tex);
+    if (!p && !eye && !acts && !boom && !held && !tip && !fl && !pov && !mark && !jq && !bhs && !emo?.length && !gr) return undefined;
     const cue: MobCue = p ? { at: p.at, facing: p.facing, walk: p.moving, aim: p.aim, hidden: p.hidden, ...(p.scale !== undefined ? { scale: p.scale } : {}), ...(p.look !== undefined ? { look: p.look } : {}), ...(p.tilt ? { tilt: p.tilt } : {}) } : {};
     // R13 a farm flow drives the body (path keys may still hide / scale it)
     if (fl) { cue.at = fl.at; cue.facing = fl.facing; cue.walk = fl.walk; }
@@ -496,6 +498,9 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     if (mark) cue.hidden = true;
     // mc-joaquin R1: armor + enchant glint (JoaquinFx.tsx, mobs/armor.ts)
     if (jq?.armor) cue.armor = jq.armor;
+    // gear (mobs/gear.ts): the hand items, and its armor unless a joaquin armor key already dresses the mob
+    if (gr?.state) cue.gear = gr.state;
+    if (gr?.armor && !cue.armor) cue.armor = { ...gr.armor, tex: fx.tex };
     // itw-04 R6: boot scale, heel flop, a boot left behind (mobs/armor.ts)
     const bt = dir?.boots?.[id];
     if (bt && cue.armor) cue.armor = { ...cue.armor, bootScale: bt.scale, flop: bt.flop, exactDye: true, bootHide: bt.leave && f >= bt.leave.f ? bt.leave.side : undefined };

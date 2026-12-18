@@ -74,6 +74,30 @@ The demo builds both: `McDemo` (9:16) and `McDemoWide` (16:9), plus `McPreviewWi
 (default 5), `k` = strength 0..1, `pupils` = [x, y] -1..1 inside the eye. A `blink` act closes the rig's lids.
 The demo's `McFaces` (16:9) shows all six on a player and a zombie in the `demo-arena` set.
 
+## Weapons and armor (gear)
+
+`gear` gives any mob with arms (player, zombie, skeleton, piglin, illager) an item in each hand and worn armor
+(`src/minecraft/mobs/gear.ts`). Put a default on the mob in `voxel.json`, and change it over time in `direction.json`.
+Each key changes only the fields it names; the others carry on from the key before.
+
+```json
+"gear": { "hero": [{ "f": 0, "heldItem": "diamond_sword", "offhandItem": "shield", "armor": "diamond" },
+                   { "f": 40, "enchantGlint": ["held", "armor"] },
+                   { "f": 100, "heldItem": "netherite_sword", "emissive": { "held": 1.2 } }] }
+```
+
+- `heldItem`, `offhandItem`: an item id (`diamond_sword`, `iron_sword`, `netherite_sword`, `golden_axe`, `bow`,
+  `trident`, `shield`, ...), or `null` for an empty hand. The item is the game's sprite, extruded 1 px. It hangs on the
+  hand at the end of the forearm bone, so it follows a bent elbow.
+- `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
+- `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
+- `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
+- `bowPull`: 0..3, the bow drawn back.
+
+An act that puts its own item in a hand (`hold`, `block`, `drink`, `totem`) wins on that side. A `block` act raises a
+gear shield. The item textures come from `scripts/mc_fx_textures.py`. The demo's `McGear` (16:9) shows a sword and
+shield, gold and diamond armor, a glint, a glowing sword and a bow.
+
 ## How a short is built
 
 | Piece | File | Made by |
@@ -81,7 +105,7 @@ The demo's `McFaces` (16:9) shows all six on a player and a zombie in the `demo-
 | A set (the world) | `<set>.voxel.json`: palette + ops (`fill`, `hollow`, `walls`, `block`, `replace`), sky, mobs, props, named cameras | you / the `world` agent; schema in `src/director/schema/minecraft.ts` |
 | Staged set | `public/mc-preview/<story>/<set>/world.json` + only the textures that set uses | `npm run mc -- mc-stage <set>.voxel.json --out public/mc-preview/<story>/<set>` |
 | Timeline | `public/mc-preview/<story>/short/plan.json`: shots with frames and the set each one uses (30 fps) | your build script |
-| Direction | `.../short/direction.json`: per shot camera keys, mob keys (`at`, `facing`), acts (`wave`, `talk`, `point`, `nod`, ... 70+ kinds), `emotion` keys (the face rig, below), effects | your build script / the keying agents |
+| Direction | `.../short/direction.json`: per shot camera keys, mob keys (`at`, `facing`), acts (`wave`, `talk`, `point`, `nod`, ... 70+ kinds), `emotion` keys (the face rig, below), `gear` keys (weapons and armor), effects | your build script / the keying agents |
 | Voice | `.../short/voice.wav` | your VO (McShort needs one; the demo writes a silent one) |
 | Composition | one `<Composition component={McShort} ...>` per story in `src/Root.tsx` | you |
 
