@@ -1,3 +1,9 @@
+# Perubahan 2026-12-18: suara otomatis, mix musik, mode panjang 16:9
+
+- **SFX otomatis**: `scripts/mcsound/autocues.py <slug>` menulis `audio/AUTO_CUES.md` (tabel `## Cues`) dari aksi dan kejadian yang di-key; `cues.py` menerima `--plan` berulang dan menaruh cue di shot slow motion (`timeScale`) pada frame tayangnya.
+- **Mix**: `scripts/mcsound/mix.py <slug>` (musik user di-duck di bawah VO dengan sidechain, dip di cue `dip`, playlist + `--loop`, -14 LUFS, ≤ -1 dBTP, stems ke `out/<slug>/final/stems/`). Menggantikan salinan `mix.py` per short.
+- **Mode panjang 16:9 (3–12 menit)**: `scripts/mcshort/scenes.py <slug> --write` (adegan 30–60 dtk = section), `render_final.mjs --scenes` (part per adegan, disambung ffmpeg concat).
+
 # Perubahan 2026-12-01 (malam): rombak — satu sutradara + storyboard bergambar
 
 - **Alur baru S0–S8**, dipimpin satu sutradara (sesi utama). Hanya dua gate, disebut dengan kata: **GATE STORYBOARD** (S5) dan **GATE DRAFT** (S7). Sesi pre / build / finish + STATE.md + OWNER tetap.

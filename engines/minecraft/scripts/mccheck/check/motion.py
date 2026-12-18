@@ -46,6 +46,19 @@ def story_frame(keys, f):
     return t + v * (f - prev)
 
 
+def video_frame(keys, s):
+    """the inverse of story_frame: the output frame where story frame s plays (a sound cue on a slow-motion act)"""
+    if not keys or s <= 0:
+        return s if not keys else s / max(sorted(keys, key=lambda k: k[0])[0][1], 1e-6)
+    lo, hi = 0.0, 1.0
+    while story_frame(keys, hi) < s and hi < 1e6:   # a speed-0 tail never reaches s
+        hi *= 2
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if story_frame(keys, mid) < s else (lo, mid)
+    return hi
+
+
 class Cam(tuple):
     """cam_at's (pos, look, fov), plus .roll (degrees, the dutch angle)"""
     roll = 0.0

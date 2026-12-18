@@ -1,6 +1,6 @@
 ---
 name: minecraft-story
-description: Bikin video cerita Minecraft format "In this world / In this town" (fiktif, vertikal) yang dirender penuh di Remotion + three.js tanpa membuka game. Satu sutradara (sesi utama) memimpin - script dari user dikunci apa adanya (atau ditulis sekali dari ide) → cast + VO terkunci → shotlist → dunia W0 → STORYBOARD bergambar (gate) → keying per section paralel + rencana suara → draft (gate) → final 2K 60 fps + stems + captions + paket publish. Durasi = durasi VO. Pakai saat user minta video cerita Minecraft "in this world/town".
+description: Bikin video cerita Minecraft format "In this world / In this town" (fiktif; Shorts vertikal 9:16, atau YouTube 16:9 sampai 12 menit dalam adegan 30-60 dtk) yang dirender penuh di Remotion + three.js tanpa membuka game. Satu sutradara (sesi utama) memimpin - script dari user dikunci apa adanya (atau ditulis sekali dari ide) → cast + VO terkunci → shotlist → dunia W0 → STORYBOARD bergambar (gate) → keying per section paralel + rencana suara → draft (gate) → final 2K 60 fps + stems + captions + paket publish. Durasi = durasi VO. Pakai saat user minta video cerita Minecraft "in this world/town".
 ---
 
 # Minecraft Story — satu sutradara, storyboard dulu
@@ -53,7 +53,20 @@ paket jangan di-upgrade), tekstur `python -I tools/mc_extract.py --jar <versions
 1. Script: sudah ada (tempel / path) atau ditulis dari ide (+ script referensi kalau ada → `refs/`).
 2. Skin: path PNG per karakter (nama file = id aktor = slug nama, mis. `ruby`, `kid1`).
 3. Sumber VO: suara user (`audio/vo.wav`) atau ElevenLabs (minta OK sebelum memakai kredit).
+4. Format: Shorts 9:16 (default) atau YouTube 16:9; 16:9 lebih dari 3 menit = **mode panjang** (di bawah). Musik
+   (BGM): file milik user atau berlisensi untuk upload, path-nya.
 Tulis `STATE.md`. Yang sudah dijawab di prompt tidak ditanya lagi.
+
+## Mode panjang 16:9 (3–12 menit)
+Alur sama S1–S8; yang berbeda:
+- S4 langkah 1: `new_project.py <slug> --aspect 16:9`, lalu `python scripts/mcshort/scenes.py <slug> --write`:
+  `sections` = adegan 30–60 dtk (shot utuh, sekitar 45 dtk). Satu adegan = satu section = satu kartu sekuens, satu
+  mc-keyer, satu GATE section (S5 f). Shot diubah → jalankan lagi (tanpa `--write` hanya laporan).
+- Keyer dikirim per gelombang (≤ 6 section dalam satu pesan); STATE mencatat section yang selesai.
+- Suara S7: `autocues.py` wajib (aksi tarung banyak), musik playlist `mix.py --music a --music b --loop`.
+- S8: `render_final.mjs <slug> "<Judul>" --scenes`: tiap adegan dirender jadi part sendiri (resume per part),
+  lalu disambung ffmpeg concat + mux `stems/mix.wav`.
+- Tidak ada `SAFE_ZONE` Shorts; caption green-screen tetap ikut kalau user minta.
 
 ## S1 — Script
 - **Dari user = TERKUNCI.** Simpan apa adanya ke `SCRIPT.md` (format RULES.md; boleh menambah `Bxx | ` di depan
@@ -191,28 +204,35 @@ Akhiri sesi "pre".
    baris sheet dengan kartunya (bukan sekadar gate PASS). Shot meleset → mc-keyer baru untuk section itu dengan
    daftar perbaikan saja.
 2. Suara.
-   - **SFX = `python scripts/mcsound/cues.py <slug> --check`** (sejak 2026-12-02; tidak menyalin `sfx_build.py` lagi).
+   - **SFX otomatis dulu: `python scripts/mcsound/autocues.py <slug>`** → `audio/AUTO_CUES.md`: satu baris per suara
+     dari aksi yang di-key (tebasan per pukulan, tangkis, lompat-tebas, terpental + suara sakit mob, panah, `charge`
+     ghast, `roar` naga, booms/shocks/bolts dengan `dip`). Sumber yang tidak ada di `mc_sfx/` dilewati dan didaftar
+     di bawah tabel: salin sumbernya (sound-designer) lalu jalankan lagi. Jangan menulis ulang baris itu di
+     SOUND_PLAN; SOUND_PLAN tetap untuk kata, bed, diam, dan yang tidak bisa ditebak dari aksi.
+   - **SFX = `python scripts/mcsound/cues.py <slug> --plan projects/<slug>/audio/SOUND_PLAN.md --plan
+     projects/<slug>/audio/AUTO_CUES.md --check`** (sejak 2026-12-02; tidak menyalin `sfx_build.py` lagi).
      Ini membaca tabel `## Cues` SOUND_PLAN dan menaruh tiap cue dari words.json dan direction.json short ini
      (`06:bolts[0]`, `04:doors[0]+3`, `12:acts.ruby[panicJump]`, `07:waves[max]`). `--check` mencetak frame tiap baris,
      shot tanpa cue, dan FAIL per baris untuk kata, kejadian, atau sumber yang tidak ada. FAIL → perbaiki barisnya
      (kejadian pindah atau dihapus di keying) atau sound-designer `shots <sid>`. 0 FAIL → jalankan tanpa `--check` →
      `audio/build/out/sfx_main.wav`, `sfx_boom.wav`, `sfx_cues.json`, `thunder_frames.json` (baris `dip`).
      Gambar berubah setelah ini → jalankan lagi saja, frame ikut direction yang baru.
-   - Skor + mix masih per short (`score_<slug>.py`, `mix.py`, `dsp.py`/`inst_vsco.py` dari short terakhir yang mirip):
-     - [ ] `grep -n "<slug-lama>" audio/build/*.py` → semua path ke slug ini (`frames.py` DIRECTION, `mix.py` STEMS2,
-       judul `MIX.md`).
-     - [ ] Skor ditulis ulang dari peta musik SOUND_PLAN, bukan dipakai apa adanya.
-     - [ ] Sumber musik ada di `audio/music/` + `SOURCE.md`.
-   - Mix sementara (HARD LIMITS 16); jumlah cue di `MIX.md` = baris `sfx_cues.json`.
-3. Draft 30 fps: `node scripts/render_draft.mjs <Comp> out/<slug>/draft/<slug>_draft1.mp4 projects/<slug>/audio/mix.wav`
+   - **Mix = `python scripts/mcsound/mix.py <slug>`** (musik dari `audio/music/` urut nama, atau `--music <file>`
+     berulang = playlist, `--loop` untuk video panjang): musik `--music-lu` -8 LU di bawah VO, di-duck 9 dB saat VO
+     bicara (sidechain dari level VO), turun 7 dB di cue `dip`, master -14 LUFS, true peak ≤ -1 dBTP →
+     `out/<slug>/final/stems/` `vo / sfx / music / mix_no_music / mix` + `mix_report.json` (HARD LIMITS 16).
+     - [ ] Sumber musik ada di `audio/music/` + `SOURCE.md` (milik user / berlisensi; tidak diunduh atau dibuat).
+     - [ ] Skor per short lama (`score_<slug>.py`) hanya kalau user minta musik orisinal; tulis ke `audio/music/`.
+   - Draft memakai `out/<slug>/final/stems/mix.wav`; jumlah cue di laporan = baris `sfx_cues.json`.
+3. Draft 30 fps: `node scripts/render_draft.mjs <Comp> out/<slug>/draft/<slug>_draft1.mp4 out/<slug>/final/stems/mix.wav`
    lewat Bash `run_in_background` (`<Comp>` = composition dari S4 langkah 1; tidak ada → tempel dulu, jangan numpang). Gerak yang perlu video: periksa klip pendek shot itu saja.
 4. **GATE DRAFT:** draft + daftar SFX (user mendengar langsung) + yang masih terbuka + biaya sejauh ini
    (`token_report.py since`). STATE.md diperbarui sebelum draft ditunjukkan. Revisi → pemilik section
    (agent baru dengan daftar perbaikan), merge ulang, draft ulang. Akhiri sesi "build".
 
 ## S8 — Final + paket
-1. `node scripts/mcshort/render_final.mjs <slug> "<Judul upload>"` (cek dulu `--dry`), Bash `run_in_background`:
-   2K 60 fps per chunk, mux `stems/mix.wav`. File di `out/<slug>/final/` bernama judul upload, plus `stems/`.
+1. `node scripts/mcshort/render_final.mjs <slug> "<Judul upload>"` (cek dulu `--dry`; mode panjang + `--scenes`),
+   Bash `run_in_background`: 2K 60 fps per chunk, mux `stems/mix.wav`. File di `out/<slug>/final/` bernama judul upload, plus `stems/`.
 2. Caption green-screen: skill `captions` dengan `--fps 60`.
 3. `packager-qa` (Haiku): PUBLISH.md, captions.srt, QA.md.
 4. `token_report.py since <mulai short>` → STATE.md dan ke user.

@@ -23,7 +23,8 @@ Batas ini tidak dilanggar demi selera. Semua hal lain (gerak, ukuran shot, panja
 14. Tanpa depth of field (lens McPost mati).
 15. Botak, kecuali cerita butuh rambut.
 16. Suara: VO mengalir tanpa jeda panjang; SFX dari sound Minecraft atau rekaman CC0, bukan sintetis; mix -14 LUFS,
-    true peak ≤ -1 dBTP, musik di-duck di bawah VO; stems `vo / sfx / music / mix_no_music / mix`.
+    true peak ≤ -1 dBTP, musik di-duck di bawah VO (`scripts/mcsound/mix.py`); stems `vo / sfx / music / mix_no_music /
+    mix`. Musik (BGM) dari user atau berlisensi, tidak diunduh atau dibuat diam-diam.
 17. Kirim: keys 30 fps, final 60 fps; nama file final = judul upload (aman untuk Windows); caption green-screen
     (skill `captions`, `--fps 60`) selalu ikut. ElevenLabs atau layanan berbayar lain: minta OK dulu.
 

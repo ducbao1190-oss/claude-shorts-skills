@@ -188,6 +188,49 @@ Shot effects for a Nether scene:
 
 The demo's `McNether` (16:9) shows the six mobs, the portal and the particles.
 
+## Sound, music and long-form
+
+**Auto SFX.** `python scripts/mcsound/autocues.py <slug>` reads the keyed shots (`direction.json`) and writes
+`audio/AUTO_CUES.md`. This is a `## Cues` table with one row per sound, each timed on its act. A slash combo gets a sweep on every strike
+(and a hit where no parry meets it). A parry gets a shield clank and a ring. A jump slash gets the chop, a crit and a landing thud.
+A knockback gets the hit, the mob's hurt voice and the fall when it lands. A bow gets a draw and a release. The ghast
+`charge` and the dragon `roar` get their own sounds, and booms, shocks and bolts get explosions or thunder that dip the music. Portals hum. The
+sounds are the game's recordings from your own install (`tools/mc_extract.py --sounds`, copied to `audio/mc_sfx/` with
+`/` -> `_`), named the way `cues.py` reads them (`entity_player_attack_sweep*`). Rows whose sound you don't have are
+left out and listed. `--map rules.json` changes the rules of any act kind. `cues.py` then places them together with
+your hand-written plan:
+
+```
+python scripts/mcsound/cues.py <slug> --plan projects/<slug>/audio/SOUND_PLAN.md --plan projects/<slug>/audio/AUTO_CUES.md
+```
+
+In a slow-motion shot (`timeScale`), `cues.py` reads an event's frame (and its `+N`) as a story frame and puts the sound
+where that moment plays.
+
+**Music and mix.** `python scripts/mcsound/mix.py <slug> --music <your track> [--music <next>] [--loop]` mixes the
+voice, the SFX stems and your music:
+
+- The music sits `--music-lu` (-8) LU under the voice.
+- It ducks a further `--duck` (9) dB while the voice speaks: a sidechain on the voice's level, 70 ms attack and 450 ms release.
+- It dips `--dip` (7) dB on every `dip` cue.
+- Several files play as a playlist with crossfades, and `--loop` repeats it to the end.
+- The whole mix is mastered to -14 LUFS with a true peak of -1 dBTP or less.
+
+It writes `vo / sfx / music / mix_no_music / mix` (+ `mix_report.json`) to `out/<slug>/final/stems/`, where
+`render_final.mjs` picks up `mix.wav`. It measures in blocks, so a 12-minute mix runs in about a minute. Bring
+music you may use. Nothing here makes or downloads any.
+
+**Long-form 16:9 (3-12 min).** Split the video into scenes of 30-60 s, render them, and join them:
+
+1. `python scripts/mcshort/new_project.py <slug> --aspect 16:9`
+2. `python scripts/mcshort/scenes.py <slug> --write`. This writes the scenes to project.json `sections`: whole shots,
+   every scene 30-60 s when the shots allow, each near 45 s. Without `--write` it only reports. A scene is a section,
+   so each one gets its own keying agent and its own storyboard gate.
+3. Key, check and mix as for a short.
+4. `node scripts/mcshort/render_final.mjs <slug> "<Title>" --scenes`. No render chunk crosses a scene, so each scene
+   is rendered as its own part or parts. ffmpeg then joins the parts (concat, `-c copy`) and muxes `stems/mix.wav`.
+   A re-run keeps the parts that are already done.
+
 ## How a short is built
 
 | Piece | File | Made by |
@@ -216,8 +259,11 @@ For a whole short, the `minecraft-story` skill keeps each story in `projects/<sl
 | Build one or more sections (+ the gate) | `python scripts/mcshort/build.py <slug> [2,3] [--base key-2]` |
 | Key stills + contact sheet | `python scripts/mcshort/keys.py frames <slug> <base>`, `node scripts/mcshort/render_key.mjs <slug> <base>`, `python scripts/mcshort/keys.py sheet <slug> <base>` |
 | Storyboard board | `python scripts/mcshort/keys.py board <slug>` then `boardsheet` |
+| SFX rows from the keyed acts and events (`audio/AUTO_CUES.md`) | `python scripts/mcsound/autocues.py <slug>` |
 | SFX from the `## Cues` table in `audio/SOUND_PLAN.md` | `python scripts/mcsound/cues.py <slug> --check`, then without `--check` |
-| Final 2K 60 fps in shot-aligned chunks | `node scripts/mcshort/render_final.mjs <slug> "<Upload Title>"` |
+| Mix: voice + SFX + your music (ducked), -14 LUFS, stems | `python scripts/mcsound/mix.py <slug> --music <file>` |
+| Long-form: scenes of 30-60 s as sections | `python scripts/mcshort/scenes.py <slug> [--write]` |
+| Final 2K 60 fps in shot-aligned chunks | `node scripts/mcshort/render_final.mjs <slug> "<Upload Title>" [--scenes]` |
 | Field and act reference for keying agents | `python scripts/mcshort/catalog.py --out <file>` |
 
 Sound sources are recorded files you supply in `projects/<slug>/audio/mc_sfx/` and `audio/sfx_raw/` (for game
@@ -261,7 +307,7 @@ src/director/             voxel-set schema, validator and stager (mc.ts is the C
 src/videos/court|alfatih  post effects McPost uses (lens blur, grain, colour grade)
 tools/mc_extract.py       texture + block model extractor (your jar -> mc-assets/manifest.json)
 scripts/                  fx texture stager, mccheck (gate, queries, set check), mcshort (project build, keys, final
-                          render), mcsound (SFX from the cue table), lib/bundle.mjs (bundle that cleans its temp copy)
+                          render, scenes), mcsound (auto cues, SFX from the cue table, mix), lib/bundle.mjs (bundle cleanup)
 demo/                     build_demo.py + a small sky island set (cg-a-i0) the gate's plant test uses
 ```
 
@@ -283,5 +329,6 @@ dan `npx remotion render src/index.ts McDemo out/demo.mp4`. Kalau gambarnya hita
 tertulis di `package.json`.
 
 Untuk satu short utuh, skill `minecraft-story` menyimpan cerita di `projects/<slug>/` dan membangunnya dengan
-`scripts/mcshort` (build per section, still kunci, storyboard, render final 2K 60 fps) serta `scripts/mcsound` (SFX dari
-tabel `## Cues`). Skin pemain sendiri: `mc-assets/custom/skins/wide/<nama>.png`.
+`scripts/mcshort` (build per section, still kunci, storyboard, render final 2K 60 fps, `scenes.py` untuk video panjang
+16:9 dalam adegan 30-60 dtk + `render_final.mjs --scenes`) serta `scripts/mcsound` (`autocues.py`: SFX otomatis dari
+aksi; `cues.py`: SFX dari tabel `## Cues`; `mix.py`: musik di-duck di bawah VO, -14 LUFS, stems). Skin pemain sendiri: `mc-assets/custom/skins/wide/<nama>.png`.
