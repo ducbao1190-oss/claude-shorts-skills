@@ -440,6 +440,19 @@ def fig_state(fg, f, d, fid):
     p["glowing"] = any(a.get("kind") == "glowing" and a["f"] <= f < a["f"] + a.get("len", 10 ** 9) for a in fg.get("acts") or [])
     # renderer: TapperFx sizes[id] multiplies the key scale; Mob baby = 0.5 (applied in figures())
     p["h"] = fg["h"] * (p["scale"] if p.get("scale") is not None else 1) * ((d.get("sizes") or {}).get(fid) or 1)
+    # sit (mobs/acts.ts): the bottom drops 0.625 of a 1.8 body to the floor (down over ein, up over eout after len)
+    seat = 0.0
+    for a in fg.get("acts") or []:
+        if a.get("kind") != "sit":
+            continue
+        t, ein = f - a["f"], a.get("ein", 14)
+        if t < -ein:
+            continue
+        k = 1.0 if t >= 0 else (t + ein) / max(1, ein)
+        if a.get("eout") is not None and a.get("len"):
+            k *= 1 - min(1.0, max(0.0, (t - a["len"]) / max(1, a["eout"])))
+        seat = max(seat, k)
+    p["h"] *= 1 - 0.625 / 1.8 * seat
     return p
 
 
