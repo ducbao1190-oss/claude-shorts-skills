@@ -37,6 +37,10 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** slow motion: [frame, speed] keys in output frames, linear between (1 normal, 0.2 = 5x slower); all other keys of
    *  the shot are in story frames (storyFrame), so a hit keyed at f 60 lands when the slowed clock reaches 60 */
   timeScale?: [number, number][];
+  /** hit-stop: the picture freezes for a few frames on every hit (sword contacts, parries, landing chops, knockbacks),
+   *  the frame jolts and flashes, then the action goes on; true = the default lengths (see Act.hitstop), a number =
+   *  that many frames on every hit. Merged into timeScale (effTimeScale), so the shot's later story frames run late */
+  hitstop?: boolean | number;
   /** the colour grade: "night" (default, the Minecraft night curve), "cinematic" (teal shadows, warm highlights, more
    *  contrast and vignette), "day" (warm, saturated), "none" */
   grade?: "night" | "cinematic" | "day" | "none";
@@ -417,6 +421,76 @@ export const storyFrame = (keys: [number, number][] | undefined, f: number): num
   }
   return t + v * (f - prev);
 };
+/** the inverse of storyFrame: the first output frame that shows story frame s (a frozen stretch: its start) */
+export const videoFrame = (keys: [number, number][] | undefined, s: number): number => {
+  if (!keys?.length) return s;
+  if (s <= 0) return s / Math.max([...keys].sort((a, b) => a[0] - b[0])[0][1], 1e-6);
+  let lo = 0, hi = 1;
+  while (storyFrame(keys, hi) < s && hi < 1e6) hi *= 2;
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (storyFrame(keys, mid) < s) lo = mid; else hi = mid; }
+  return hi;
+};
+
+/** the default freeze (frames) of a hit under `hitstop`, per act kind */
+export const HITSTOP: Record<string, number> = { swordSlash: 2, parry: 3, knockback: 3, jumpSlash: 4 };
+/** the hits that freeze the picture in a shot with `hitstop`: [story frame, frames], sorted; hits 1 f apart merge */
+export const hitstopHits = (d: ShotDirection | undefined): [number, number][] => {
+  if (!d?.hitstop) return [];
+  const all: [number, number][] = [];
+  for (const list of Object.values(d.acts ?? {})) for (const a of list) {
+    const k = HITSTOP[a.kind];
+    if (k === undefined || a.hitstop === false) continue;
+    const L = typeof a.hitstop === "number" ? a.hitstop : typeof d.hitstop === "number" ? d.hitstop : k;
+    if (a.kind === "swordSlash") {
+      if (!a.target && !a.hit) continue;                 // a slash at the air does not land
+      const n = a.n ?? a.slashes?.length ?? 1, P = a.every ?? 10;
+      for (let i = 0; i < n; i++) all.push([a.f + i * P, L]);
+    } else all.push([a.f, L]);
+  }
+  all.sort((x, y) => x[0] - y[0]);
+  const out: [number, number][] = [];
+  for (const h of all) {
+    const last = out[out.length - 1];
+    if (last && h[0] - last[0] <= 1) last[1] = Math.max(last[1], h[1]);
+    else out.push([...h]);
+  }
+  return out;
+};
+/** the shot's timeScale with the hit-stop freezes put in: at each hit's output frame the speed steps to 0 for its
+ *  frames, then back; the later keys move late by the frozen frames (keys on one frame = a step, see storyFrame) */
+export const effTimeScale = (d: ShotDirection | undefined): [number, number][] | undefined => {
+  const hits = hitstopHits(d), base = d?.timeScale?.length ? [...d.timeScale].sort((a, b) => a[0] - b[0]) : undefined;
+  if (!hits.length) return base;
+  const speed = (o: number) => {                        // the base speed at output frame o
+    if (!base) return 1;
+    if (o <= base[0][0]) return base[0][1];
+    for (let i = 1; i < base.length; i++) if (o <= base[i][0]) {
+      const [f0, v0] = base[i - 1], [f1, v1] = base[i];
+      return f1 > f0 ? v0 + ((v1 - v0) * (o - f0)) / (f1 - f0) : v1;
+    }
+    return base[base.length - 1][1];
+  };
+  const stops = hits.map(([s, L]) => [videoFrame(base, s), L] as [number, number]);
+  const out: [number, number][] = [];
+  let shift = 0, j = 0;
+  const flush = (upTo: number) => { for (; base && j < base.length && base[j][0] <= upTo; j++) out.push([base[j][0] + shift, base[j][1]]); };
+  for (const [o, L] of stops) {
+    flush(o);
+    const v = speed(o);
+    out.push([o + shift, v], [o + shift, 0], [o + shift + L, 0], [o + shift + L, v]);
+    shift += L;
+  }
+  flush(Infinity);
+  return out;
+};
+/** the frozen stretches [start, frames] in output (key) frames of a shot's effective timeScale (the hit jolts) */
+export const freezeWindows = (keys: [number, number][] | undefined): [number, number][] => {
+  const out: [number, number][] = [];
+  if (!keys) return out;
+  for (let i = 0; i + 1 < keys.length; i++) if (keys[i][1] === 0 && keys[i + 1][1] === 0 && keys[i + 1][0] > keys[i][0]) out.push([keys[i][0], keys[i + 1][0] - keys[i][0]]);
+  return out;
+};
+
 /** a creeper's fuse this frame: swell [width, height], white flash, gone after the blast */
 export const boomCue = (d: ShotDirection | undefined, id: string, f: number): { swell?: [number, number]; white?: number; hidden?: boolean } | null => {
   const b = d?.booms?.find((x) => x.mob === id);

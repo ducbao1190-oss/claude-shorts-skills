@@ -93,6 +93,9 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   // combat (mobs/combat.ts; any humanoid, the zombie too): sprint, swordDraw, swordSlash (combo + trail), swordBlock,
   // parry (sparks), jumpSlash (parabola + landing chop), dodgeRoll, knockback (red flash, thrown, falls), bowShoot (arrow)
   | "sprint" | "swordDraw" | "swordSlash" | "swordBlock" | "parry" | "jumpSlash" | "dodgeRoll" | "knockback" | "bowShoot"
+  // flinch: the hit reaction (head snaps back, a half step back, arms out, crit stars); withCombat adds one on every
+  // unparried hit of a swordSlash / jumpSlash with `hit`, with the red flash and a pain face
+  | "flinch"
   // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw
   | "glide";
 /** a full-body pose: arm / leg euler offsets (rad, model space ZYX) and joint bends (rad; elbows - = forearm forward,
@@ -182,17 +185,23 @@ export type Act = {
   slashes?: ("right" | "left" | "down" | "up")[];
   /** swordSlash / jumpSlash: the blade trail (default on, pale blue-white): false = none, or a colour "#rrggbb" */
   trail?: boolean | string;
+  /** swordSlash: the step in on each hit, blocks (default 0.25, 0 = slash on the spot); it springs back after */
+  lunge?: number;
   /** dodgeRoll: which way it rolls (default "back") */
   way?: "back" | "forward" | "left" | "right";
   /** knockback: ends on its back (default true) or only staggers */
   down?: boolean;
-  /** bowShoot: the mob id the arrow hits (it gets a hurt flash and a shove of `dist`, default 0.35) */
+  /** bowShoot: the mob id the arrow hits (it gets a hurt flash and a shove of `dist`, default 0.35); swordSlash /
+   *  jumpSlash: the mob it strikes: every hit that mob does not parry or block makes it flinch (combat.ts withCombat) */
   hit?: string;
   /** jumpSlash / dodgeRoll / knockback: the whole move in world blocks [x, z], fixed at the act's frame (set by
    *  combat.ts withCombat from the facing / the attacker then, so a later turn does not swing it round) */
   move?: [number, number];
   /** jumpSlash / knockback / parry: the camera jolt [amp, len] on f (default 0.14 / 0.1 / 0.05), false = none */
   shake?: false | [number, number];
+  /** swordSlash / parry / jumpSlash / knockback in a shot with `hitstop`: this act's freeze in frames (default 2 per
+   *  slash hit, 3 parry and knockback, 4 jump slash), false = none */
+  hitstop?: false | number;
 };
 
 const sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

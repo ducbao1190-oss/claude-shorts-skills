@@ -1,3 +1,10 @@
+# Perubahan 2026-12-19: hit-stop, reaksi kena pukul, penyusun duel
+
+- **Hit-stop**: `"hitstop": true` di shot membekukan gambar tiap kontak (2 f per tebasan kena, 3 tangkis / terpental, 4 lompat-tebas); gambar menyentak, bergetar, dan berkilat selama beku. Masuk ke `timeScale`, jadi gate dan `cues.py` memakai waktu yang sama; sisakan frame di akhir shot.
+- **Tebasan**: ancang-ancang (bahu memutar, pinggul turun), langkah maju tiap pukulan (`lunge`, default 0.25), pedang lewat sedikit lalu kembali.
+- **Reaksi**: `hit` di `swordSlash` / `jumpSlash` = mob yang ditebas; tiap pukulan yang tidak ditangkis / diblok / dihindari membuatnya `flinch` (kepala tersentak, mundur setengah langkah, kilat merah, wajah `pain`, bintang crit), dan `autocues.py` menambah suara sakitnya.
+- **Duel**: `scripts/mcshort/duel.py` menyusun aksi dan path dua petarung dari daftar "penyerang gerakan bertahan reaksi" (demo `McDuel`).
+
 # Perubahan 2026-12-18: suara otomatis, mix musik, mode panjang 16:9
 
 - **SFX otomatis**: `scripts/mcsound/autocues.py <slug>` menulis `audio/AUTO_CUES.md` (tabel `## Cues`) dari aksi dan kejadian yang di-key; `cues.py` menerima `--plan` berulang dan menaruh cue di shot slow motion (`timeScale`) pada frame tayangnya.

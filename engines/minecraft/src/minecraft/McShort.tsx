@@ -5,7 +5,7 @@
 // expression changes eased with a blink) over idle life (breath lean, head tilt, hat drag); mobs keep their own idle.
 import React, { useLayoutEffect } from "react";
 import * as THREE from "three";
-import { AbsoluteFill, Audio, Easing, Freeze, Sequence, interpolate, staticFile, type CalculateMetadataFunction } from "remotion";
+import { AbsoluteFill, Audio, Easing, Freeze, Sequence, interpolate, staticFile, useCurrentFrame, type CalculateMetadataFunction } from "remotion";
 import { KEY_FPS, TimeWarp, useMcFrame, useMcScale } from "./mcTime";
 import { ASPECTS, useFrameSize, type Aspect } from "./frame";
 import { faceAt } from "./mobs/face";
@@ -28,7 +28,7 @@ import { Bolt, CopperKeep, Rain, stormFarK } from "./Weather";
 import { Booms, boomKeys } from "./Boom";
 import { VoxelWorld, useMcWorld, type LoadedWorld } from "./VoxelWorld";
 import { Actors, blockObject, hashId, type CastCue, type CastCues, type MobCue, type PropCue } from "./Actors";
-import { autoLens, boomCue, camAt, type FocusOf, flashAt, glowAt, heldAt, keyed, keysAt, pathAt, stormAt, type Direction, type ShotDirection } from "./direction";
+import { autoLens, boomCue, camAt, effTimeScale, type FocusOf, flashAt, freezeWindows, glowAt, heldAt, keyed, keysAt, pathAt, stormAt, type Direction, type ShotDirection } from "./direction";
 import type { CompiledWorld, WaveAFx, WaveBFx } from "./types";
 import { Fluids, SoftOutlines, cutKeysAt, fluidKeys } from "./Fluids";
 import { Items, liveItems, type MobDrop } from "./Items";
@@ -608,6 +608,29 @@ const Worlds: React.FC<{ root: string; sets: string[]; children: (w: Record<stri
   return <>{children(Object.fromEntries(sets.map((s, i) => [s, loaded[i]!])))}</>;
 };
 
+/** the hit-stop jolt (output time, so it keeps moving while the shot is frozen): the picture punches in, shakes and
+ *  flashes over each frozen stretch and 4 f after it */
+const ImpactJolt: React.FC<{ keys?: [number, number][]; children: React.ReactNode }> = ({ keys, children }) => {
+  const f = useCurrentFrame() / useMcScale();
+  const wins = React.useMemo(() => freezeWindows(keys), [keys]);
+  let dx = 0, dy = 0, zoom = 0, flash = 0;
+  for (const [o, L] of wins) {
+    const t = f - o, T = L + 4;
+    if (t < 0 || t > T) continue;
+    const e = (1 - t / T) ** 2, A = 0.006 * Math.min(1.6, 0.6 + 0.25 * L), k = Math.floor(t * 2) + Math.round(o) * 7;
+    dx += A * e * Math.sin(k * 12.9898) * 1.0; dy += A * e * Math.cos(k * 78.233) * 0.8;
+    zoom = Math.max(zoom, 0.02 * Math.min(1.5, 0.5 + 0.25 * L) * e);
+    flash = Math.max(flash, t < 1 ? 0.35 : 0);
+  }
+  if (!wins.length) return <>{children}</>;
+  const s = 1 + zoom + Math.hypot(dx, dy) * 2.2;
+  return (
+    <AbsoluteFill style={{ transform: `translate(${dx * 100}%, ${dy * 100}%) scale(${s})`, filter: flash ? `brightness(${1 + flash})` : undefined }}>
+      {children}
+    </AbsoluteFill>
+  );
+};
+
 export const McShort: React.FC<McShortProps> = ({ base, plan, tail, direction }) => {
   const scale = useMcScale();                                     // output frames per key frame
   const fx = useFxTextures();
@@ -619,6 +642,7 @@ export const McShort: React.FC<McShortProps> = ({ base, plan, tail, direction })
   const borrowed = plan.shots.flatMap((s) => { const d = direction?.shots[s.shotId]; return d ? sourceSets(...(d.waves ?? []).flatMap((w) => [w.from, w.to]), ...(d.doors ?? []).map((x) => x.set), ...(d.buttons ?? []).map((x) => x.set), ...(d.booms ?? []).map((x) => x.src)) : []; });
   const sets = [...new Set([...plan.shots.map((s) => s.environmentId), ...borrowed])];
   const shots = plan.shots;
+  const tk = shots.map((s) => effTimeScale(direction?.shots[s.shotId]));    // slow motion + hit-stop freezes
   return (
     <AbsoluteFill style={{ background: "#000" }}>
       <Worlds root={parentOf(base)} sets={sets}>
@@ -630,7 +654,7 @@ export const McShort: React.FC<McShortProps> = ({ base, plan, tail, direction })
           const len = s.endFrame - s.startFrame + (nextDissolves ? xd(next.shotId) : 0) + (next ? 0 : tail);
           return (
             <Sequence key={s.shotId} from={Math.round(s.startFrame * scale)} durationInFrames={Math.round(len * scale)} name={s.shotId}>
-              <TimeWarp keys={direction?.shots[s.shotId]?.timeScale}><ShotView shot={s} lw={w[s.environmentId]} fps={KEY_FPS} fadeIn={fadeIn} dir={direction?.shots[s.shotId]} worlds={w} fx={fx ?? NO_FX} rt={rt} atmoAll={direction?.atmo} keepTexAll={direction?.imagineKeep} chickTop={direction} ct={ct} /></TimeWarp>
+              <ImpactJolt keys={tk[i]}><TimeWarp keys={tk[i]}><ShotView shot={s} lw={w[s.environmentId]} fps={KEY_FPS} fadeIn={fadeIn} dir={direction?.shots[s.shotId]} worlds={w} fx={fx ?? NO_FX} rt={rt} atmoAll={direction?.atmo} keepTexAll={direction?.imagineKeep} chickTop={direction} ct={ct} /></TimeWarp></ImpactJolt>
             </Sequence>
           );
         })}

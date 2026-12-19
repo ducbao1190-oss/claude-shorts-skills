@@ -43,7 +43,7 @@ sys.path.insert(0, str(HERE.parent / "mccheck"))
 import numpy as np
 import core
 import track as TR
-from check.motion import video_frame
+from check.motion import eff_time_scale, video_frame
 
 KINDS = ("hit", "start", "whoosh", "bed", "wave")
 NUM = {"sp", "p", "lpf", "hpf", "d", "t0", "fin", "fout", "gap", "cap", "k"}
@@ -126,7 +126,7 @@ class Resolver:
             return [a + off]
         if re.fullmatch(r"\d+|end|mid", loc):
             return [a + core.F(sid, int(loc) if loc.isdigit() else loc) + off]
-        ts = (self.D.get(sid) or {}).get("timeScale")   # slow motion: an event's frame (+N) is a story frame
+        ts = eff_time_scale(self.D.get(sid))          # slow motion / hit-stop: an event's frame (+N) is a story frame
         return [a + (int(round(video_frame(ts, f + off))) if ts else f + off) for f in self.event(sid, loc, all_cells)]
 
     def event(self, sid, loc, all_cells):
