@@ -289,6 +289,34 @@ def short_combat():
     write_short(STAGE / "combat", shots, {"C": (0, END)}, END, "16:9", env="demo-arena")
 
 
+def short_duel():
+    """16:9 impact: a five-exchange duel from scripts/mcshort/duel.py with `hitstop` on (every contact freezes the
+    picture a few frames, the frame jolts and flashes), the wind-up / lunge / follow-through slashes and the hit
+    reactions (flinch, red flash, pain face, crit stars)"""
+    sys.path.insert(0, str(ROOT / "scripts" / "mcshort"))
+    from duel import duel
+    d = duel({"hero": (-1.2, 0.5), "zom": (0.8, 0.5)}, [
+        "hero slash2 zom hit",
+        "zom slash hero parry",
+        "zom overhead hero dodge",
+        "hero jump zom stagger",
+        "hero slash3 zom knock",
+    ], f0=8)
+    END = d["end"] + d["freeze"] + 4                    # the hit-stop freezes push the story late
+    shots = {"D": {
+        "hitstop": True, "grade": "cinematic",
+        "cam": [{"f": 0, "pos": [0.0, 1.55, -4.6], "look": [0.2, 1.05, 0.6], "fov": 46},
+                {"f": END, "pos": [0.9, 1.5, -4.9], "look": [0.9, 1.0, 0.6], "fov": 46}],
+        "mobs": {**d["mobs"], "skel": [{"f": 0, "at": [6.0, 0, 8.0], "facing": 180}],
+                 "vind": [{"f": 0, "at": [-6.0, 0, 8.0], "facing": 180}]},
+        "gear": {"hero": [{"f": 0, "heldItem": "diamond_sword", "armor": "iron"}],
+                 "zom": [{"f": 0, "heldItem": "iron_sword"}]},
+        "acts": d["acts"],
+    }}
+    write_short(STAGE / "duel", shots, {"D": (0, END)}, END, "16:9", env="demo-arena")
+    return END
+
+
 def short_camera():
     """16:9 camera language on a duel: an eased push-in out of a dutch angle, an instant cut to an over-the-shoulder
     with the lens focused on the hero (depth of field), an instant cut to a low tilted angle, a slow-motion jump slash
@@ -392,6 +420,7 @@ def main():
     short_faces()
     short_gear()
     short_combat()
+    short_duel()
     short_camera()
     short_nether()
 

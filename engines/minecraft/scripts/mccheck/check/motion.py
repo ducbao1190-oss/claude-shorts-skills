@@ -59,6 +59,73 @@ def video_frame(keys, s):
     return hi
 
 
+# direction.ts HITSTOP: the default freeze (frames) of a hit under a shot's `hitstop`
+HITSTOP = {"swordSlash": 2, "parry": 3, "knockback": 3, "jumpSlash": 4}
+
+
+def hitstop_hits(d):
+    """direction.ts hitstopHits: [story frame, frames] of the hits that freeze the picture, sorted, 1 f apart merged"""
+    if not d or not d.get("hitstop"):
+        return []
+    hs, allh = d["hitstop"], []
+    for lst in (d.get("acts") or {}).values():
+        for a in lst:
+            k = HITSTOP.get(a.get("kind"))
+            if k is None or a.get("hitstop") is False:
+                continue
+            ah = a.get("hitstop")
+            L = ah if isinstance(ah, (int, float)) and not isinstance(ah, bool) else \
+                hs if isinstance(hs, (int, float)) and not isinstance(hs, bool) else k
+            if a["kind"] == "swordSlash":
+                if not a.get("target") and not a.get("hit"):
+                    continue
+                n = a.get("n") or len(a.get("slashes") or []) or 1
+                allh += [[a["f"] + i * (a.get("every") or 10), L] for i in range(n)]
+            else:
+                allh.append([a["f"], L])
+    allh.sort(key=lambda h: h[0])
+    out = []
+    for h in allh:
+        if out and h[0] - out[-1][0] <= 1:
+            out[-1][1] = max(out[-1][1], h[1])
+        else:
+            out.append(list(h))
+    return out
+
+
+def eff_time_scale(d):
+    """direction.ts effTimeScale: the shot's timeScale with the hit-stop freezes put in (None = real time)"""
+    hits = hitstop_hits(d)
+    base = sorted(d["timeScale"], key=lambda k: k[0]) if d and d.get("timeScale") else None
+    if not hits:
+        return base
+
+    def speed(o):
+        if not base:
+            return 1
+        if o <= base[0][0]:
+            return base[0][1]
+        for i in range(1, len(base)):
+            if o <= base[i][0]:
+                (f0, v0), (f1, v1) = base[i - 1], base[i]
+                return v0 + (v1 - v0) * (o - f0) / (f1 - f0) if f1 > f0 else v1
+        return base[-1][1]
+
+    out, shift, j = [], 0, 0
+    for s, L in hits:
+        o = video_frame(base, s)
+        while base and j < len(base) and base[j][0] <= o:
+            out.append([base[j][0] + shift, base[j][1]])
+            j += 1
+        v = speed(o)
+        out += [[o + shift, v], [o + shift, 0], [o + shift + L, 0], [o + shift + L, v]]
+        shift += L
+    while base and j < len(base):
+        out.append([base[j][0] + shift, base[j][1]])
+        j += 1
+    return out
+
+
 class Cam(tuple):
     """cam_at's (pos, look, fov), plus .roll (degrees, the dutch angle)"""
     roll = 0.0

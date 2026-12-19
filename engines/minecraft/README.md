@@ -100,7 +100,7 @@ shield, gold and diamond armor, a glint, a glowing sword and a bow.
 
 ## Combat acts
 
-Nine acts for any mob with arms (`src/minecraft/mobs/combat.ts`), keyed like the other acts in `acts`:
+Ten acts for any mob with arms (`src/minecraft/mobs/combat.ts`), keyed like the other acts in `acts`:
 
 ```json
 "acts": { "hero": [{ "f": 12, "kind": "swordDraw", "len": 14 },
@@ -115,17 +115,42 @@ Nine acts for any mob with arms (`src/minecraft/mobs/combat.ts`), keyed like the
 - `sprint` (f..f+len): lean in, arms pumping. Pair it with a path `gait: "run"`.
 - `swordDraw` (f = the blade out): the hand reaches over the shoulder, the gear item pops in, then guard.
 - `swordSlash`: `n` hits every `every` frames; `slashes` = `right`, `left`, `down`, `up` per hit. Each strike draws a
-  blade trail (`trail`: `false`, or a colour).
+  blade trail (`trail`: `false`, or a colour). The wind-up coils the shoulders and sinks the hips, the strike whips
+  through in about 4 frames with a step in (`lunge`, default 0.25 blocks, springs back), and the blade carries past
+  its end pose and settles. `hit` = the mob it strikes: every hit that mob does not parry, block or roll away from
+  makes it flinch.
 - `swordBlock`, `parry`: the blade across the face; `parry` adds a deflect kick and metal sparks.
 - `jumpSlash` (f = the landing chop): crouch, a parabola jump of `height` blocks, chop and landing dust; `dist` moves it forward.
 - `dodgeRoll` (f..f+len): a full roll toward `way` (`back`, `forward`, `left`, `right`), `dist` blocks.
 - `knockback` (f = the hit from `target`): red flash, thrown `dist` blocks away, onto its back (`down`), up after `len` + `eout`.
 - `bowShoot` (f = the release at `target`, a mob id or a point): the bow draws over `ein` frames and a 3D arrow flies;
   `hit` = the mob it hits. A miss flies on and sticks in the floor.
+- `flinch` (f = struck): the head snaps back, the chest rocks back half a step and springs back, arms out, crit stars.
+  You rarely key it: a `swordSlash` or `jumpSlash` with `hit` adds one on each landed hit, with the red flash and a
+  `pain` face that hands back to the mob's own emotion keys after 14 frames.
+
+**Hit-stop.** `"hitstop": true` on a shot freezes the picture on every contact: 2 frames per landed slash, 3 on a parry
+or a knockback, 4 on a jump-slash landing (`"hitstop": 3` = 3 on every hit; an act's own `hitstop` overrides it, `false`
+skips it). The frame punches in, shakes and flashes in real time while the shot is frozen. The freezes go into the
+shot's `timeScale` (they work with slow motion too), so the story runs late by the frozen frames: leave room at the end
+of the shot. The gate and `cues.py` read the same timing, so the slash sounds land on the frozen frame.
+
+**Duels.** `scripts/mcshort/duel.py` turns exchanges into the acts and paths of one shot:
+
+```python
+from duel import duel          # scripts/mcshort on sys.path
+d = duel({"ren": (-1.2, 0.5), "gorrak": (0.8, 0.5)},
+         ["ren slash2 gorrak hit", "gorrak overhead ren dodge", "ren jump gorrak stagger", "ren slash3 gorrak knock"])
+shot = {"hitstop": True, "acts": d["acts"], "mobs": d["mobs"]}   # cut it at d["end"] + d["freeze"]
+```
+
+Each exchange is `<attacker> <slash|slash2|slash3|overhead|jump> <defender> <parry|block|dodge|hit|knock|stagger|miss>`.
+A fighter too far for its move runs in first, the two keep facing each other, and the rolls, jumps and knockbacks are
+tracked the way the engine moves the bodies. `python scripts/mcshort/duel.py "a slash3 b parry" "b jump a knock"` prints one.
 
 The moves of `jumpSlash`, `dodgeRoll` and `knockback` stay after the act, fixed in the world at the act's frame. The gate
 follows them, and its `OVERLAP` rule fails two standing bodies inside each other (tag `contact:<id>` for a hug or a
-grab). The demo's `McCombat` (16:9) shows them all.
+grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchange duel with hit-stop and hit reactions.
 
 ## Camera and look
 
@@ -332,3 +357,5 @@ Untuk satu short utuh, skill `minecraft-story` menyimpan cerita di `projects/<sl
 `scripts/mcshort` (build per section, still kunci, storyboard, render final 2K 60 fps, `scenes.py` untuk video panjang
 16:9 dalam adegan 30-60 dtk + `render_final.mjs --scenes`) serta `scripts/mcsound` (`autocues.py`: SFX otomatis dari
 aksi; `cues.py`: SFX dari tabel `## Cues`; `mix.py`: musik di-duck di bawah VO, -14 LUFS, stems). Skin pemain sendiri: `mc-assets/custom/skins/wide/<nama>.png`.
+Pertarungan: `"hitstop": true` di shot membekukan gambar beberapa frame tiap kena pukul; `hit` di `swordSlash` membuat
+lawan tersentak (kilat merah, wajah kesakitan); `scripts/mcshort/duel.py` menyusun duel dari daftar serangan (demo `McDuel`).

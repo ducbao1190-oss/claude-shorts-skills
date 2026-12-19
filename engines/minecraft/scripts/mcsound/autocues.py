@@ -34,7 +34,8 @@ RULES = {
     "swordSlash": [{"at": "hits", "sound": "entity_player_attack_sweep*", "db": "-21~-19", "opts": "whoosh sp=.95~1.08",
                     "what": "slash"},
                    {"at": "hits", "sound": "entity_player_attack_strong*", "db": "-23", "opts": "hit", "unparried": 1,
-                    "what": "slash lands"}],
+                    "what": "slash lands"},
+                   {"at": "hits", "sound": "{hit}", "db": "-24", "opts": "hit", "unparried": 1, "what": "the struck one's hurt voice"}],
     "swordBlock": [{"at": "f", "sound": "item_shield_block*", "db": "-26", "opts": "hit", "what": "guard"}],
     "parry": [{"at": "f", "sound": "item_shield_block*", "db": "-18", "opts": "hit", "what": "parry clank"},
               {"at": "f", "sound": "random_anvil_land", "db": "-28", "opts": "hit sp=1.35~1.5", "what": "metal ring"}],
@@ -42,7 +43,8 @@ RULES = {
                    "what": "chop"},
                   {"at": "f", "sound": "entity_player_attack_crit*", "db": "-17", "opts": "hit bus=boom dip",
                    "what": "chop lands"},
-                  {"at": "f", "sound": "damage_fallbig", "db": "-24", "opts": "hit", "what": "landing thud"}],
+                  {"at": "f", "sound": "damage_fallbig", "db": "-24", "opts": "hit", "what": "landing thud"},
+                  {"at": "f", "sound": "{hit}", "db": "-23", "opts": "hit", "unparried": 1, "what": "the struck one's hurt voice"}],
     "knockback": [{"at": "f", "sound": "entity_player_attack_knockback*", "db": "-20", "opts": "hit", "what": "hit"},
                   {"at": "f", "sound": "{mob}", "db": "-22", "opts": "hit", "what": "hurt voice"},
                   {"at": "land", "sound": "damage_fallsmall", "db": "-26", "opts": "hit", "what": "lands on its back"}],
@@ -106,12 +108,22 @@ def rows_for(sid, d, sp, rules):
             for r in rules.get(a.get("kind"), []):
                 mob = sp.get(fig, "player")           # the voice is the act's own figure (the one thrown / hurt)
                 snd = r["sound"].replace("{species}", mob)
+                if snd == "{hit}":                    # a slash's `hit` mob cries out (a knockback there voices itself)
+                    v = a.get("hit")
+                    if not v:
+                        continue
+                    snd = VOICE.get(sp.get(v, "player"), f"mob_{sp.get(v, 'player')}_hurt*")
+                    if not snd:
+                        continue
                 if snd == "{mob}":
                     snd = VOICE.get(mob, f"mob_{mob}_hurt*")
                     if not snd:
                         continue
                 for o in offsets(r, a):
                     if r.get("unparried") and parried(acts_of, fig, a["f"] + o):
+                        continue
+                    if r["sound"] == "{hit}" and any(b["kind"] == "knockback" and 0 <= b["f"] - a["f"] - o <= 3
+                                                     for b in acts_of.get(a.get("hit"), [])):
                         continue
                     at = f"{sid}:acts.{fig}[{i}]" + (f"{o:+d}" if o else "")
                     out.append((at, snd, r["db"], r["opts"], f"{sid} {fig} {a['kind']}: {r['what']}"))

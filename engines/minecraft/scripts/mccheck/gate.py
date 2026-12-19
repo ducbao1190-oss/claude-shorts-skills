@@ -51,7 +51,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from check.motion import View, ang_diff, story_frame, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
+from check.motion import View, ang_diff, eff_time_scale, story_frame, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
 from check.world import AIR, BURIED, CLEAR, PART, SOLID, grid  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -480,9 +480,10 @@ def frames_of(d, n, tail, step):
             for k in keys:
                 fs.add(k["f"])
     fs = sorted(f for f in fs if 0 <= f < n + tail)
-    if d.get("timeScale"):                         # slow motion: the story frames the shot actually shows
-        last = story_frame(d["timeScale"], n + tail - 1)
-        fs = sorted({round(story_frame(d["timeScale"], f)) for f in fs} | {f for f in fs if f <= last})
+    ts = eff_time_scale(d)                         # slow motion / hit-stop: the story frames the shot actually shows
+    if ts:
+        last = story_frame(ts, n + tail - 1)
+        fs = sorted({round(story_frame(ts, f)) for f in fs} | {f for f in fs if f <= last})
     return fs
 
 
@@ -560,7 +561,7 @@ def check_shot(sid, shot, d, nxt, root, step):
     for fid, fg in figs.items():
         if fg["kind"] != "mob" or not fg["keys"] or tags.has("ignore", fid):
             continue
-        for f in range(0, round(story_frame(d.get("timeScale"), n + tail - 1)) + 1):
+        for f in range(0, round(story_frame(eff_time_scale(d), n + tail - 1)) + 1):
             if tags.has("backstep", fid, f):
                 continue
             s0, s1, s = fig_state(fg, f - 0.5, d, fid), fig_state(fg, f + 0.5, d, fid), fig_state(fg, f, d, fid)
