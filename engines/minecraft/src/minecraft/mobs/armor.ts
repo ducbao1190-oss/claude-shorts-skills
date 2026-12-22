@@ -27,7 +27,7 @@ export type ArmorCue = {
   exactDye?: boolean;
 };
 
-const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446", knight: "#c3ccd8", crystal: "#7fe6e4", warlord: "#35323b", guard: "#79808a" };
+const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446", knight: "#c3ccd8", crystal: "#7fe6e4", warlord: "#35323b", guard: "#79808a", horde: "#4a3038" };
 const c = (u: number, v: number, o: [number, number, number], s: [number, number, number], g: number, mirror = false): Cube => ({ uv: [u, v], o, s, g, mirror });
 
 /** the boxes per piece: [part name, cubes, outer layer?] (part space, px, y down as models.ts) */

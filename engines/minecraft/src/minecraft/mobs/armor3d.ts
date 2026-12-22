@@ -8,14 +8,16 @@ import * as THREE from "three";
 import type { Bend } from "./Mob";
 import type { ArmorPiece } from "./armor";
 
-export type SculptedTier = "knight" | "crystal" | "warlord" | "guard";
-export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard"];
+export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde";
+export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde"];
 export const isSculpted = (t: string): t is SculptedTier => (SCULPTED as string[]).includes(t);
 
 type V3 = [number, number, number];
-type Swatch = "plate" | "dark" | "trim" | "cloth" | "leather" | "bone" | "fur" | "glow";
+export type Swatch = "plate" | "dark" | "trim" | "cloth" | "leather" | "bone" | "fur" | "glow";
 /** at: the centre; size; rot (rad); edge: a trim-coloured rim painted round every face, or only along the bottom (a hem) */
-type Box = { m: Swatch; at: V3; size: V3; rot?: V3; edge?: "rim" | "hem"; seg?: 0 | 1 | 2 };
+export type Box = { m: Swatch; at: V3; size: V3; rot?: V3; edge?: "rim" | "hem"; seg?: 0 | 1 | 2;
+  /** the box narrows toward its +y end: that end's x and z size as a share of the other (0 = a point, 1 = straight) */
+  taper?: [number, number] };
 type PartBoxes = Partial<Record<"head" | "body" | "arm" | "leg", Box[]>>;
 type Fit = { hy: number; bz: number };
 
@@ -24,6 +26,7 @@ const PAL: Record<SculptedTier, Record<Swatch, string>> = {
   crystal: { plate: "#7fe6e4", dark: "#2b8f9c", trim: "#f0c04a", cloth: "#f2f5fa", leather: "#2f4450", bone: "#ffffff", fur: "#dfeaf0", glow: "#b8fff6" },
   warlord: { plate: "#35323b", dark: "#1d1b22", trim: "#7d2420", cloth: "#7a1c1a", leather: "#2c211c", bone: "#cfc2a4", fur: "#4d4038", glow: "#ff6a1e" },
   guard: { plate: "#79808a", dark: "#454a52", trim: "#8a5a34", cloth: "#4a5560", leather: "#5a3f2b", bone: "#cfc2a4", fur: "#5d5044", glow: "#ffcf80" },
+  horde: { plate: "#4a3038", dark: "#241a20", trim: "#dd9a2c", cloth: "#a3201f", leather: "#6b2420", bone: "#d8c8a4", fur: "#4d3530", glow: "#ff6a1e" },
 };
 const SHINE: Record<Swatch, number> = { plate: 1, dark: 0.5, trim: 0.9, cloth: 0, leather: 0.1, bone: 0.25, fur: 0, glow: 0 };
 
@@ -174,6 +177,15 @@ const warlord = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
   ] },
 });
 
+/** the piglin rank and file: the soldier's kit in black and red with a gold crest, a tusk each side and a war skirt */
+const horde = (fit: Fit): Record<ArmorPiece, PartBoxes> => {
+  const g = guard(fit), { hy, bz } = fit;
+  g.helmet.head = [...(g.helmet.head ?? []), { m: "trim", at: [0, -11.4 + hy, 0.4], size: [1.3, 3.0, 8.6] }, { m: "trim", at: [0, -7.6 + hy, -5.4], size: [4.2, 2.6, 0.8] },
+    ...both({ m: "bone", at: [6.0, -9.4 + hy, -1.4], size: [1.3, 4.6, 1.3], rot: [0.25, 0, -0.45] })];
+  g.chest.body = [...(g.chest.body ?? []), { m: "cloth", at: [0, 13.6, -3.4 - bz], size: [3.6, 6.4, 0.6], edge: "hem" }, { m: "cloth", at: [0, 13.6, 3.2 + bz], size: [6.4, 6.6, 0.6], edge: "hem" }, { m: "trim", at: [0, 3.4, -4.1 - bz], size: [2.6, 2.6, 0.6], rot: [0, 0, Math.PI / 4] }];
+  g.chest.arm = [...(g.chest.arm ?? []), { m: "bone", at: [4.4, -4.0, 0], size: [1.2, 3.8, 1.2], rot: [0, 0, 0.5] }];
+  return g;
+};
 const guard = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
   helmet: { head: [
     { m: "plate", at: [0, -8.1 + hy, 0], size: [9.6, 2.2, 9.6] },
@@ -201,7 +213,7 @@ const guard = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
   legs: { leg: [{ m: "leather", at: [0, 0, -2.3], size: [4.0, 2.8, 1.3], seg: 1 }] },
   boots: { leg: [{ m: "leather", at: [0, 2.8, 0], size: [4.6, 4.4, 4.7], seg: 2 }, { m: "dark", at: [0, 5.1, -0.4], size: [4.8, 1.8, 5.8], seg: 2 }] },
 });
-const SETS = { knight, crystal: knight, warlord, guard };
+const SETS = { knight, crystal: knight, warlord, guard, horde };
 
 // ------------------------------------------------------------------ painting
 const RES = 2;                                                    // painted dots per model pixel
@@ -225,6 +237,7 @@ const paintFace = (g: CanvasRenderingContext2D, r: Rect, b: Box, pal: Record<Swa
     g.fillRect(r.x + x, r.y + y, 1, 1);
   }
 };
+const ONE = new THREE.Vector3(1, 1, 1);
 // a face: its normal, its right and its down direction (model space, y down), and which sizes it spans
 const FACES: { n: V3; r: V3; d: V3; w: 0 | 1 | 2; h: 0 | 1 | 2 }[] = [
   { n: [0, 0, -1], r: [-1, 0, 0], d: [0, 1, 0], w: 0, h: 1 }, { n: [0, 0, 1], r: [1, 0, 0], d: [0, 1, 0], w: 0, h: 1 },
@@ -233,8 +246,8 @@ const FACES: { n: V3; r: V3; d: V3; w: 0 | 1 | 2; h: 0 | 1 | 2 }[] = [
 ];
 
 /** the boxes as one mesh with its own painted picture; the glowing ones as a second, unlit mesh */
-const meshesFor = (boxes: Box[], tier: SculptedTier, seed0: number): THREE.Mesh[] => {
-  const pal = PAL[tier], out: THREE.Mesh[] = [];
+export const sculpt = (boxes: Box[], pal: Record<Swatch, string>, specular: string, seed0: number, glow1 = 1.6): THREE.Mesh[] => {
+  const out: THREE.Mesh[] = [];
   for (const glow of [false, true]) {
     const list = boxes.filter((b) => (b.m === "glow") === glow);
     if (!list.length) continue;
@@ -258,8 +271,9 @@ const meshesFor = (boxes: Box[], tier: SculptedTier, seed0: number): THREE.Mesh[
         const s = Math.round(255 * SHINE[b.m]); gs.fillStyle = `rgb(${s},${s},${s})`; gs.fillRect(r.x, r.y, r.w, r.h);
         const n = new THREE.Vector3(...f.n), R = new THREE.Vector3(...f.r), D = new THREE.Vector3(...f.d);
         const at = (a: number, c: number) => new THREE.Vector3(n.x + R.x * a + D.x * c, n.y + R.y * a + D.y * c, n.z + R.z * a + D.z * c)
-          .multiply(new THREE.Vector3(half[0], half[1], half[2])).applyEuler(e).add(new THREE.Vector3(...b.at));
+          .multiply(new THREE.Vector3(half[0], half[1], half[2])).multiply(b.taper && n.y + R.y * a + D.y * c > 0 ? new THREE.Vector3(b.taper[0], 1, b.taper[1]) : ONE).applyEuler(e).add(new THREE.Vector3(...b.at));
         const q = [at(-1, -1), at(-1, 1), at(1, 1), at(1, -1)], N = n.clone().applyEuler(e);
+        if (b.taper && f.n[1] === 0) { const s = q[2].clone().sub(q[0]).cross(q[3].clone().sub(q[1])); if (s.lengthSq() > 1e-9) N.copy(s.normalize().multiplyScalar(Math.sign(s.dot(N)) || 1)); }
         const U = [[r.x, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h], [r.x + r.w, r.y]];
         // wind the quad so its front is outside
         const ok = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).dot(N) > 0;
@@ -271,8 +285,8 @@ const meshesFor = (boxes: Box[], tier: SculptedTier, seed0: number): THREE.Mesh[
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     const tex = (c: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    const m = new THREE.Mesh(geo, glow ? new THREE.MeshBasicMaterial({ map: tex(cv, true), color: new THREE.Color(1.6, 1.6, 1.6) })
-      : new THREE.MeshPhongMaterial({ map: tex(cv, true), specularMap: tex(sp, false), specular: new THREE.Color(tier === "warlord" ? "#6a5a58" : "#8d8a84"), shininess: 26 }));
+    const m = new THREE.Mesh(geo, glow ? new THREE.MeshBasicMaterial({ map: tex(cv, true), color: new THREE.Color(glow1, glow1, glow1) })
+      : new THREE.MeshPhongMaterial({ map: tex(cv, true), specularMap: tex(sp, false), specular: new THREE.Color(specular), shininess: 26 }));
     m.castShadow = !glow; m.receiveShadow = !glow;
     out.push(m);
   }
@@ -291,7 +305,7 @@ export const buildSculpted = (parts: Map<string, THREE.Group>, tier: SculptedTie
       const list = boxes.filter((x) => (x.seg ?? 0) === seg);
       if (!list.length) continue;
       const host = seg === 0 || !b ? grp : seg === 1 ? b.mid : b.low;
-      for (const mesh of meshesFor(list, tier, seed + seg * 31)) { host.add(mesh); out.push({ pn, mesh }); }
+      for (const mesh of sculpt(list, PAL[tier], tier === "warlord" ? "#6a5a58" : "#8d8a84", seed + seg * 31)) { host.add(mesh); out.push({ pn, mesh }); }
     }
   };
   const flip = (l: Box[]) => l.map((b) => both(b)[1]);

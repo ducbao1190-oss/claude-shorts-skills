@@ -10,11 +10,12 @@ import * as THREE from "three";
 import { DISPLAY, displayed, handFrame, setDisplay, spriteItem, shieldItem, type Display } from "../props/HandItems";
 import { syncObjectGlint, ARMOR_PIECES, type ArmorCue, type ArmorPiece, type ArmorTier } from "./armor";
 import type { Bend } from "./Mob";
+import { buildWeapon, weaponOf } from "./weapon3d";
 import type { MobModel } from "./models";
 
 export type GearArmor = ArmorTier | "none" | { tier: ArmorTier | "none"; pieces?: ArmorPiece[]; dye?: string };
 export type GearSpec = {
-  /** main-hand item id ("diamond_sword", "bow", "trident", "minecraft:golden_axe"); null = empty */
+  /** main-hand item id: a sculpted weapon (mobs/weapon3d.ts: "runeblade", "earthsplitter", "stormbow" ...) or a game item ("diamond_sword", "bow", "trident", "minecraft:golden_axe"); null = empty */
   heldItem?: string | null;
   /** off-hand item id ("shield", "totem_of_undying"); null = empty */
   offhandItem?: string | null;
@@ -44,10 +45,13 @@ export type GearState = {
 /** "minecraft:diamond_sword" / "item/diamond_sword" / "diamond_sword" -> the fx texture key ("shield" -> its 64x64 skin) */
 export const gearTexKey = (id: string): string => {
   const s = id.replace(/^minecraft:/, "").replace(/^item\//, "");
+  if (weaponOf(s)) return `sculpt/${s}`;                           // a sculpted weapon (mobs/weapon3d.ts): no texture
   return s === "shield" ? "entity/shield/shield_base_nopattern" : `item/${s}`;
 };
 type Kind = "shield" | "bow" | "crossbow" | "handheld" | "generated";
-const kindOf = (key: string): Kind =>
+const sculptId = (key: string) => (key.startsWith("sculpt/") ? key.slice(7) : null);
+const kindOf = (key: string): Kind => { const w = sculptId(key), d = w ? weaponOf(w) : undefined; return d ? (d.kind === "melee" ? "handheld" : d.kind) : itemKind(key); };
+const itemKind = (key: string): Kind =>
   key.includes("shield") ? "shield" : /\/bow(_pulling_\d)?$/.test(key) ? "bow" : key.includes("crossbow") ? "crossbow"
     : /(sword|_axe|pickaxe|shovel|_hoe|trident|mace|stick|blaze_rod|breeze_rod)$/.test(key) ? "handheld" : "generated";
 
@@ -89,11 +93,12 @@ type Store = { frames: Partial<Record<"r" | "l", THREE.Group | null>>; items: Ma
 
 const BOW_FRAMES = ["item/bow", "item/bow_pulling_0", "item/bow_pulling_1", "item/bow_pulling_2"];
 const buildItem = (key: string, side: "r" | "l", frame: THREE.Group, tex: Record<string, THREE.Texture>): Item | null => {
-  const kind = kindOf(key), t = tex[key];
-  if (!t) return null;
+  const kind = kindOf(key), t = tex[key], w = sculptId(key), made = w ? buildWeapon(w) : null;
+  if (!t && !made) return null;
   const left = side === "l";
   let obj: THREE.Group, frames: THREE.Object3D[] | undefined;
-  if (kind === "shield") obj = shieldItem(t);
+  if (made) ({ obj, frames } = made);
+  else if (kind === "shield") obj = shieldItem(t);
   else if (kind === "bow") {
     obj = new THREE.Group();
     frames = BOW_FRAMES.map((k) => { const s = spriteItem(tex[k] ?? t); s.visible = false; obj.add(s); return s; });
@@ -101,6 +106,7 @@ const buildItem = (key: string, side: "r" | "l", frame: THREE.Group, tex: Record
   const mats: THREE.MeshLambertMaterial[] = [];
   obj.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
+    if (m && (o as THREE.Mesh).isMesh && !m.emissive) { m.userData.item = true; return; }        // a glowing part: unlit
     if (m && (o as THREE.Mesh).isMesh) { m.userData.item = true; m.emissiveMap = m.map; m.emissive.setScalar(0); mats.push(m); }
   });
   const disp = displayed(obj, displayOf(kind, left), left), pop = new THREE.Group();

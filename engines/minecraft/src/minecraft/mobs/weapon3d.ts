@@ -1,0 +1,163 @@
+// Sculpted weapons: blades, axes, hammers, polearms, bows, staffs and shields built from boxes and painted in code (no
+// game textures), our own designs. Any mob with arms holds them through `gear` like a game item:
+//   {"f": 0, "heldItem": "runeblade", "offhandItem": "tower_shield"}
+// Units are item pixels. A weapon stands along +y with the fist at y = -7; x is the edge direction, z the thickness.
+// Each weapon has a glow colour (its runes; also the colour of its slash trail) and a reach (the tip's y).
+import * as THREE from "three";
+import { sculpt, type Box, type Swatch } from "./armor3d";
+
+export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
+  | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield";
+type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
+
+const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
+const IRON: Record<Swatch, string> = { plate: "#a9b0bb", dark: "#4e545e", trim: "#8a5a34", cloth: "#b03a2a", leather: "#5a3f2b", bone: "#d9dee6", fur: "#5d5044", glow: "#ffd28a" };
+const BLACK: Record<Swatch, string> = { plate: "#3a3540", dark: "#1f1b25", trim: "#a4392a", cloth: "#7a1c1a", leather: "#33241c", bone: "#cfc2a4", fur: "#4d4038", glow: "#ff7a1c" };
+const GOLD: Record<Swatch, string> = { plate: "#f2c23f", dark: "#8a5a1c", trim: "#5b3b22", cloth: "#8e2b22", leather: "#46301f", bone: "#fff0a8", fur: "#6b4a2e", glow: "#ffb03a" };
+
+/** the box and its mirror across the blade's middle */
+const both = (b: Box): Box[] => [b, { ...b, at: [-b.at[0], b.at[1], b.at[2]], rot: b.rot ? [b.rot[0], -b.rot[1], -b.rot[2]] : undefined }];
+/** a run of n glowing rune marks up the middle of a blade, on both faces */
+const runes = (y0: number, y1: number, n: number, z: number, s = 1): Box[] => Array.from({ length: n }, (_, i): Box[] => {
+  const y = y0 + ((y1 - y0) * i) / Math.max(1, n - 1), k = i % 3;
+  return [
+    { m: "glow", at: [0, y, 0], size: [0.55 * s, 1.5 * s, z] },
+    { m: "glow", at: [k === 1 ? 0.55 * s : k === 2 ? -0.55 * s : 0, y + (k ? 0.45 : 0) * s, 0], size: [k ? 0.9 * s : 1.5 * s, 0.45 * s, z] },
+  ];
+}).flat();
+const grip = (y0: number, y1: number, r = 1.5, band = true): Box[] => [
+  { m: "leather", at: [0, (y0 + y1) / 2, 0], size: [r, y1 - y0, r] },
+  ...(band ? [0.25, 0.5, 0.75].map((u): Box => ({ m: "trim", at: [0, y0 + (y1 - y0) * u, 0], size: [r + 0.25, 0.45, r + 0.25] })) : []),
+];
+
+const sword = (len: number, w: number): Box[] => [
+  ...grip(-10.5, -5, 1.4),
+  { m: "trim", at: [0, -11.3, 0], size: [2.4, 2.0, 2.4] }, { m: "glow", at: [0, -11.3, 0], size: [1.1, 1.1, 2.8], rot: [0, 0, Math.PI / 4] },
+  // a winged guard round a gem
+  { m: "trim", at: [0, -4.3, 0], size: [4.6, 1.9, 2.6] },
+  ...both({ m: "trim", at: [3.9, -3.7, 0], size: [4.4, 1.5, 1.8], rot: [0, 0, 0.36] }),
+  ...both({ m: "bone", at: [6.3, -2.1, 0], size: [2.6, 1.0, 1.2], rot: [0, 0, 0.85] }),
+  { m: "glow", at: [0, -4.1, 0], size: [1.6, 1.6, 3.1], rot: [0, 0, Math.PI / 4] },
+  // blade: a dark spine, two bevelled edges, a long point
+  { m: "plate", at: [0, -2.4, 0], size: [w + 1.6, 2.2, 1.4], taper: [0.75, 0.9] },
+  { m: "bone", at: [0, (len - 5 - 3) / 2, 0], size: [w, len - 5 + 3, 0.7], taper: [0.92, 0.9] },
+  { m: "plate", at: [0, (len - 5 - 3) / 2, 0], size: [w - 1.3, len - 5 + 3, 1.15], taper: [0.92, 0.9] },
+  { m: "bone", at: [0, len - 2.5, 0], size: [w * 0.92, 5, 0.63], taper: [0.02, 0.4] },
+  { m: "plate", at: [0, len - 3.3, 0], size: [(w - 1.3) * 0.92, 3.4, 1.03], taper: [0.04, 0.5] },
+  { m: "dark", at: [0, (len - 8) / 2 - 1, 0], size: [1.0, len - 9, 1.3] },
+];
+const pole = (y0: number, y1: number, m: Swatch = "leather"): Box[] => [
+  { m, at: [0, (y0 + y1) / 2, 0], size: [1.2, y1 - y0, 1.2] }, { m: "trim", at: [0, y0, 0], size: [1.7, 1.6, 1.7] },
+  { m: "trim", at: [0, -4.5, 0], size: [1.6, 0.6, 1.6] }, { m: "trim", at: [0, -9.5, 0], size: [1.6, 0.6, 1.6] },
+];
+
+/** a recurve bow: the arrow flies toward -x, the string is on +x; pull 0..3 bends the limbs and draws the string back */
+const bow = (pull: number): Box[] => {
+  const d = [0, 0.35, 0.7, 1][pull], lim: Box[] = [], tipX = -0.2 + 2.0 * d, tipY = 11.6 - 1.4 * d;
+  for (const s of [1, -1]) {
+    lim.push(
+      { m: "plate", at: [-3.0 + 0.2 * d, 3.6 * s, 0], size: [1.9, 5.4, 1.5], rot: [0, 0, -0.18 * s - 0.05 * d * s] },
+      { m: "trim", at: [-3.3 + 0.2 * d, 2.0 * s, 0], size: [2.3, 0.7, 1.9] },
+      { m: "plate", at: [-1.9 + 0.9 * d, 7.9 * s, 0], size: [1.5, 5.0, 1.2], rot: [0, 0, (-0.32 - 0.16 * d) * s] },
+      { m: "bone", at: [tipX - 0.7, tipY * s - 0.4 * s, 0], size: [1.1, 2.9, 1.0], rot: [0, 0, (0.45 - 0.2 * d) * s] },
+      { m: "glow", at: [-3.75 + 0.2 * d, 4.4 * s, 0], size: [0.5, 2.6, 1.7], rot: [0, 0, -0.18 * s] },
+      // feather blades off the back of each limb
+      { m: "trim", at: [-4.9, 5.0 * s, 0], size: [2.6, 0.9, 0.7], rot: [0, 0, -0.7 * s] },
+      { m: "trim", at: [-3.9, 7.4 * s, 0], size: [2.2, 0.8, 0.7], rot: [0, 0, -0.8 * s] },
+    );
+    const sx = 0.3 + 6.6 * d, y1 = tipY + 0.6, L = Math.hypot(sx - tipX, y1), a = Math.atan2(sx - tipX, y1);
+    lim.push({ m: "glow", at: [(sx + tipX) / 2, (y1 / 2) * s, 0], size: [0.28, L, 0.28], rot: [0, 0, a * s] });
+  }
+  return [...lim, { m: "leather", at: [-3.2, 0, 0], size: [1.8, 3.6, 1.7] },
+    ...(pull ? [{ m: "bone", at: [0.3 + 6.6 * d - 6.5, 0, 0], size: [13, 0.5, 0.5] } as Box, { m: "glow", at: [0.3 + 6.6 * d - 13.6, 0, 0], size: [1.7, 1.2, 1.2], rot: [0, 0, Math.PI / 4] } as Box] : [])];
+};
+/** a tall shield in the shield model's own space (x, y down, front = -z); h = half height, w = half width */
+const shield = (w: number, h: number, spikes: boolean): Box[] => [
+  { m: "dark", at: [0, 0, -1.2], size: [2 * w, 2 * h, 1.0] },
+  { m: "plate", at: [0, -0.4, -1.8], size: [2 * w - 2, 2 * h - 2.6, 0.9] },
+  ...both({ m: "trim", at: [w - 0.4, 0, -1.7], size: [1.3, 2 * h + 0.6, 1.7] }),
+  { m: "trim", at: [0, -h + 0.2, -1.7], size: [2 * w + 0.6, 1.3, 1.7] },
+  { m: "trim", at: [0, h + 1.3, -1.5], size: [2 * w, 3.4, 1.4], taper: [0.05, 0.8] },
+  { m: "cloth", at: [0, 0, -2.3], size: [2.6, 2 * h - 3, 0.5] }, { m: "cloth", at: [0, -h * 0.25, -2.3], size: [2 * w - 2.4, 2.6, 0.5] },
+  { m: "trim", at: [0, -h * 0.25, -2.8], size: [5.0, 5.0, 1.0], rot: [0, 0, Math.PI / 4] },
+  { m: "glow", at: [0, -h * 0.25, -3.4], size: [2.4, 2.4, 0.8], rot: [0, 0, Math.PI / 4] },
+  { m: "leather", at: [0, 0, 1.4], size: [2, 6, 4] },
+  ...(spikes ? [...both({ m: "bone", at: [w - 0.4, -h - 1.2, -1.7], size: [1.4, 3.4, 1.4] }), ...both({ m: "bone", at: [w - 2, h * 0.4, -3.0], size: [1.2, 1.2, 2.0] }), ...both({ m: "bone", at: [w - 2, -h * 0.7, -3.0], size: [1.2, 1.2, 2.0] })] : []),
+];
+
+const DEFS: Record<WeaponId, Def> = {
+  runeblade: { kind: "melee", reach: 20, glow: "#5fd2ff", spec: "#c8d8ff", pal: STEEL, boxes: () => [...sword(20, 4.4), ...runes(-0.5, 12.5, 6, 1.5)] },
+  crystal_blade: { kind: "melee", reach: 22, glow: "#a6fff4", spec: "#ffffff", pal: { ...STEEL, plate: "#7fe9e8", dark: "#2aa3b4", bone: "#d8fffb", cloth: "#f2f5fa", glow: "#a6fff4" },
+    boxes: () => [...sword(22, 4.8), ...runes(0, 14, 6, 1.5), ...both({ m: "plate", at: [2.9, 1.2, 0], size: [2.0, 5.0, 0.9], rot: [0, 0, -0.42], taper: [0.1, 0.5] })] },
+  guard_sword: { kind: "melee", reach: 12, glow: "#ffe2b0", spec: "#8a8f98", pal: IRON, boxes: () => [...grip(-10, -5, 1.4, false), { m: "dark", at: [0, -10.6, 0], size: [2, 1.6, 2] },
+    { m: "trim", at: [0, -4.4, 0], size: [7, 1.4, 2] }, { m: "bone", at: [0, 2.0, 0], size: [2.8, 12, 0.7] }, { m: "plate", at: [0, 2.0, 0], size: [1.5, 12, 1.1] }, { m: "bone", at: [0, 10, 0], size: [2.8, 4, 0.7], taper: [0.05, 0.6] }] },
+  magma_cleaver: { kind: "melee", reach: 23, glow: "#ff7a1c", spec: "#7a5a50", pal: BLACK, boxes: () => [
+    ...grip(-12, -4.5, 1.7), { m: "bone", at: [0, -13.4, 0], size: [2.2, 3.0, 2.2], rot: [Math.PI, 0, 0], taper: [0.1, 0.1] },
+    { m: "trim", at: [0, -3.9, 0], size: [6.6, 2.0, 3.0] }, ...both({ m: "bone", at: [4.2, -3.2, 0], size: [2.8, 1.5, 1.5], rot: [0, 0, 0.5] }),
+    // one broad notched slab: back straight, the edge stepped, a hooked point
+    { m: "plate", at: [0.6, 3.0, 0], size: [5.2, 12.5, 1.9] }, { m: "plate", at: [1.1, 12.8, 0], size: [6.6, 8.0, 1.8] },
+    { m: "dark", at: [-2.0, 7.0, 0], size: [1.6, 20, 2.3] },
+    { m: "bone", at: [3.7, 2.4, 0], size: [1.5, 9.5, 0.9], rot: [0, 0, 0.05] }, { m: "bone", at: [4.9, 12.6, 0], size: [1.7, 8.0, 0.9] },
+    { m: "plate", at: [1.0, 19.6, 0], size: [6.8, 6.0, 1.7], taper: [0.12, 0.6] }, { m: "bone", at: [5.0, 17.6, 0], size: [1.4, 3.2, 1.2], rot: [0, 0, -0.5] },
+    // the lava in its cracks
+    { m: "glow", at: [-0.2, 1.2, 0], size: [0.7, 6.0, 2.1], rot: [0, 0, 0.3] }, { m: "glow", at: [0.4, 6.4, 0], size: [0.7, 5.6, 2.1], rot: [0, 0, -0.42] },
+    { m: "glow", at: [1.7, 9.2, 0], size: [3.6, 0.6, 2.1], rot: [0, 0, 0.35] }, { m: "glow", at: [0.6, 12.6, 0], size: [0.8, 6.4, 2.0], rot: [0, 0, 0.25] },
+    { m: "glow", at: [2.2, 15.4, 0], size: [3.0, 0.6, 2.0], rot: [0, 0, -0.5] }, { m: "glow", at: [1.7, 3.6, 0], size: [2.6, 0.55, 2.1], rot: [0, 0, 0.6] }] },
+  earthsplitter: { kind: "melee", reach: 17, glow: "#ff9a3c", spec: "#8a8078", pal: { ...BLACK, plate: "#565462", bone: "#d6d2cc", trim: "#d79a38", glow: "#ff9a3c" }, boxes: () => [
+    ...pole(-15, 13, "leather"), { m: "dark", at: [0, 10, 0], size: [3.4, 7.0, 3.0] }, { m: "trim", at: [0, 10, 0], size: [2.4, 2.4, 3.8], rot: [0, 0, Math.PI / 4] },
+    { m: "glow", at: [0, 10, 0], size: [1.3, 1.3, 4.3], rot: [0, 0, Math.PI / 4] },
+    // two crescent bits
+    ...both({ m: "plate", at: [3.4, 10, 0], size: [4.4, 6.0, 1.7] }), ...both({ m: "plate", at: [6.2, 10, 0], size: [2.6, 9.6, 1.4] }),
+    ...both({ m: "bone", at: [7.9, 10, 0], size: [1.3, 9.0, 0.7] }), ...both({ m: "bone", at: [7.0, 15.2, 0], size: [1.4, 4.2, 0.7], rot: [0, 0, 0.62] }), ...both({ m: "bone", at: [7.0, 4.8, 0], size: [1.4, 4.2, 0.7], rot: [0, 0, -0.62] }),
+    ...both({ m: "trim", at: [4.6, 10, 0], size: [0.7, 6.6, 2.0] }), ...both({ m: "glow", at: [6.0, 10, 0], size: [0.5, 5.0, 1.65] }),
+    { m: "bone", at: [0, 15.8, 0], size: [2.0, 5.0, 2.0], taper: [0.05, 0.05] }] },
+  war_hammer: { kind: "melee", reach: 15, glow: "#ffd28a", spec: "#8a8f98", pal: IRON, boxes: () => [
+    ...pole(-13, 9), { m: "plate", at: [0, 10.5, 0], size: [9.5, 5.6, 5.4], edge: "rim" }, ...both({ m: "dark", at: [5.3, 10.5, 0], size: [1.6, 6.6, 6.4] }),
+    { m: "trim", at: [0, 10.5, 0], size: [2.4, 6.4, 6.2] }, { m: "bone", at: [0, 14.8, 0], size: [1.8, 3.2, 1.8], taper: [0.05, 0.05] }] },
+  war_spear: { kind: "melee", reach: 20, glow: "#cfe6ff", spec: "#9aa0aa", pal: IRON, boxes: () => [
+    ...pole(-20, 12), { m: "trim", at: [0, 12, 0], size: [2.4, 2.2, 2.4] }, { m: "cloth", at: [0, 10.2, 0], size: [2.8, 1.8, 2.8] }, { m: "cloth", at: [1.9, 8.4, 0], size: [2.0, 3.4, 0.5], rot: [0, 0, 0.3] },
+    { m: "bone", at: [0, 14.2, 0], size: [2.2, 2.6, 0.9], rot: [Math.PI, 0, 0], taper: [0.5, 1] }, { m: "bone", at: [0, 18.4, 0], size: [2.3, 6.0, 0.9], taper: [0.04, 0.4] }, { m: "plate", at: [0, 17.0, 0], size: [0.8, 6, 1.3] }] },
+  halberd: { kind: "melee", reach: 20, glow: "#cfe6ff", spec: "#9aa0aa", pal: IRON, boxes: () => [
+    ...pole(-19, 13), { m: "dark", at: [0, 11, 0], size: [2.4, 5, 2.4] }, { m: "plate", at: [3.0, 11, 0], size: [4.6, 5, 1.2] }, { m: "bone", at: [5.7, 11, 0], size: [1.3, 8.4, 0.7] },
+    { m: "bone", at: [-3.0, 11.4, 0], size: [4.0, 1.5, 1.0], rot: [0, 0, 0.25] }, { m: "bone", at: [0, 17.4, 0], size: [1.8, 7, 1.0], taper: [0.04, 0.3] }] },
+  piglin_glaive: { kind: "melee", reach: 19, glow: "#ffb03a", spec: "#ffe08a", pal: GOLD, boxes: () => [
+    ...pole(-18, 7), { m: "dark", at: [0, 7, 0], size: [2.6, 2.6, 2.6] }, { m: "cloth", at: [-1.8, 4.6, 0], size: [2.2, 3.6, 0.5], rot: [0, 0, -0.3] },
+    { m: "plate", at: [0.8, 11, 0], size: [3.4, 7, 1.2], rot: [0, 0, -0.1] }, { m: "bone", at: [2.6, 11, 0], size: [1.1, 7, 0.7], rot: [0, 0, -0.1] },
+    { m: "plate", at: [0.9, 16.4, 0], size: [3.8, 5.6, 1.1], rot: [0, 0, 0.22], taper: [0.08, 0.5] }, { m: "bone", at: [-1.9, 10.4, 0], size: [2.6, 1.2, 0.9], rot: [0, 0, -0.5] }] },
+  piglin_axe: { kind: "melee", reach: 13, glow: "#ffb03a", spec: "#ffe08a", pal: GOLD, boxes: () => [
+    ...pole(-12, 10), { m: "dark", at: [0, 8.4, 0], size: [2.6, 5, 2.4] }, { m: "plate", at: [3.2, 8.6, 0], size: [4.6, 5.4, 1.5] }, { m: "plate", at: [5.6, 8.0, 0], size: [2.2, 8.4, 1.3] },
+    { m: "bone", at: [7.1, 7.8, 0], size: [1.2, 9.4, 0.7] }, { m: "bone", at: [-2.7, 8.6, 0], size: [3.4, 1.8, 1.4], rot: [0, 0, 0.2] }] },
+  ember_staff: { kind: "melee", reach: 17, glow: "#c86bff", spec: "#8a80a0", pal: { ...BLACK, plate: "#6a5a8c", trim: "#d9a43c", glow: "#c86bff" }, boxes: () => [
+    ...pole(-19, 9, "dark"), { m: "trim", at: [0, 9.4, 0], size: [3, 2, 3] }, ...both({ m: "trim", at: [2.6, 12.0, 0], size: [1.2, 5.4, 1.4], rot: [0, 0, -0.35] }), ...both({ m: "bone", at: [2.7, 16.0, 0], size: [1.0, 3.6, 1.1], rot: [0, 0, 0.55] }),
+    { m: "glow", at: [0, 13.4, 0], size: [2.7, 2.7, 2.7], rot: [0.6, 0.6, Math.PI / 4] }] },
+  stormbow: { kind: "bow", reach: 0, glow: "#8ff0c8", spec: "#d8e6d0", pal: { ...STEEL, plate: "#6f4a30", trim: "#e2ab3c", bone: "#e8f4e6", leather: "#2f5f4c", glow: "#8ff0c8" }, boxes: bow },
+  tower_shield: { kind: "shield", reach: 0, glow: "#5fd2ff", spec: "#9fb0c8", pal: { ...STEEL, plate: "#9aa6b8" }, boxes: () => shield(6.5, 11, false) },
+  brute_shield: { kind: "shield", reach: 0, glow: "#ff7a1c", spec: "#8a6a50", pal: { ...BLACK, trim: "#d79a38" }, boxes: () => shield(6.5, 9.5, true) },
+};
+export const WEAPONS = Object.keys(DEFS) as WeaponId[];
+export const weaponOf = (id: string): Def | undefined => (DEFS as Record<string, Def>)[id];
+
+/** the weapon as an item object, in the frame the game's sprites use (a blade runs up the item's diagonal); a bow has its
+ *  four pull stages as children */
+export const buildWeapon = (id: string): { obj: THREE.Group; frames?: THREE.Object3D[] } | null => {
+  const d = weaponOf(id);
+  if (!d) return null;
+  const obj = new THREE.Group(), seed = id.length * 17;
+  const add = (g: THREE.Object3D, pull: number) => { for (const m of sculpt(d.boxes(pull), d.pal, d.spec, seed, 2.2)) g.add(m); };
+  if (d.kind === "shield") {
+    const inner = new THREE.Group(); inner.scale.set(1, -1, -1); inner.position.set(-8, -8, -8);
+    add(inner, 0); obj.add(inner);
+    return { obj };
+  }
+  const turn = new THREE.Group(); turn.rotation.z = -Math.PI / 4; obj.add(turn);
+  if (d.kind !== "bow") { add(turn, 0); return { obj }; }
+  const frames = [0, 1, 2, 3].map((p) => { const g = new THREE.Group(); add(g, p); g.visible = false; turn.add(g); return g; });
+  return { obj, frames };
+};
+/** the slash trail's two points on the blade in item space (tip, inner) */
+export const weaponTrail = (id: string): { tip: [number, number, number]; inner: [number, number, number] } | null => {
+  const d = weaponOf(id);
+  if (!d || d.kind !== "melee") return null;
+  const k = Math.SQRT1_2, inn = Math.max(-2, d.reach - 15);
+  return { tip: [d.reach * k, d.reach * k, 0], inner: [inn * k, inn * k, 0] };
+};
