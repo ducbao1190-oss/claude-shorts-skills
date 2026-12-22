@@ -291,7 +291,7 @@ const inTheWay = (men: Soldier[], clock: number, v: ArmyView | undefined, big: (
     for (const m of men) {
       if (out.has(m)) continue;
       const p = smoothPathAt(m.keys, f + clock)!.at, b = new THREE.Vector3(p[0], p[1] + (big(m) ? 1.5 : 1.0), p[2]).sub(a), t = Math.max(0, Math.min(far, b.dot(d))), off = b.addScaledVector(d, -t).length();
-      if (off < (big(m) ? 2.1 : 1.35) + Math.max(0.1 * t, 1.3 - 0.35 * t)) out.add(m);
+      if (off < (big(m) ? 2.1 : 1.35) + Math.max(0.1 * t, 1.6 - 0.15 * t)) out.add(m);
     }
   }
   return out;
