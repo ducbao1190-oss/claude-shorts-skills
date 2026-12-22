@@ -163,6 +163,19 @@ export const combatMove = (a: Act, at: [number, number, number], facing: number)
   return null;
 };
 
+/** how far a mob's jump slashes, rolls and knockbacks have carried it by frame `f` (world blocks, from withCombat's
+ *  `move`; the same curves as combatPose): what follows an actor (an aura, a dash streak) adds it to the mob's path */
+export const combatShift = (acts: Act[] | undefined, f: number): [number, number, number] => {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const a of acts ?? []) {
+    if (!a.move || (a.kind !== "jumpSlash" && a.kind !== "dodgeRoll" && a.kind !== "knockback")) continue;
+    const t = f - a.f, L = a.len ?? 14, u = a.kind === "jumpSlash" ? c01((t + L) / L) : c01(t / (a.kind === "dodgeRoll" ? L : KB_FLIGHT)), m = a.kind === "knockback" ? outQ(u) : sm(u);
+    out[0] += a.move[0] * m; out[2] += a.move[1] * m;
+    if (u > 0 && u < 1) out[1] += a.kind === "jumpSlash" ? (a.height ?? 1) * 4 * u * (1 - u) : a.kind === "knockback" ? (a.height ?? 0.4) * Math.sin(Math.PI * u) : 0;
+  }
+  return out;
+};
+
 /** add one combat act's pose to the channels (zombies too) */
 export const combatPose = (a: Act, frame: number, x: CombatCtx) => {
   const t = frame - a.f, k = a.amt ?? 1, side = a.side ?? "r", S: Ch = side, O: Ch = side === "r" ? "l" : "r";

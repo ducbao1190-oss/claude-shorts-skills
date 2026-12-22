@@ -419,7 +419,9 @@ const Bolt: React.FC<{ s: Extract<AnimeSpec, { kind: "bolt" }>; f: number }> = (
   if (t < 0 || t > dur) return null;
   const L = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1], s.to[2] - s.from[2]), seed = s.f + Math.floor(t / 2) * 17.3, w = s.w ?? 0.14, k = (1 - t / dur) * (Math.floor(t) % 3 === 1 ? 0.6 : 1);
   const main = jag(s.from, s.to, seed, L * 0.07, Math.max(8, Math.round(L * 1.1))), lines: Line3[] = [], c = s.color ?? "#9fd0ff";
-  const add = (pts: V3[], q: number) => { lines.push({ pts, w: (u) => w * 3.2 * q * (1 - 0.6 * u), c: () => hdr(c, 0.55 * k) }); lines.push({ pts, w: (u) => w * q * (1 - 0.6 * u), c: () => hdr("#ffffff", 3.4 * k) }); };
+  // dying: the bolt gets thinner and its core takes the bolt's colour (a dim white core reads as grey)
+  const live = 1 - t / dur, thin = 0.2 + 0.8 * live, core = `#${new THREE.Color("#ffffff").lerp(new THREE.Color(c), 1 - live).getHexString()}`;
+  const add = (pts: V3[], q: number) => { lines.push({ pts, w: (u) => w * 3.2 * thin * q * (1 - 0.6 * u), c: () => hdr(c, 0.55 * k) }); lines.push({ pts, w: (u) => w * thin * q * (1 - 0.6 * u), c: () => hdr(core, 3.4 * Math.sqrt(k)) }); };
   add(main, 1);
   for (let i = 0; i < (s.forks ?? 4); i++) {
     const p = main[Math.floor((0.15 + 0.7 * rnd(seed + i, 5)) * (main.length - 1))], l = L * (0.12 + 0.2 * rnd(seed + i, 6)), a = rnd(seed + i, 7) * 6.28;
