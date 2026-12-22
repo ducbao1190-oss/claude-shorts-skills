@@ -9,8 +9,9 @@ import * as THREE from "three";
 import { geometryOf, depthMaterial } from "./boxMesh";
 import type { Cube } from "./models";
 import type { Bend } from "./Mob";
+import { buildSculpted, isSculpted, type SculptedTier } from "./armor3d";
 
-export type ArmorTier = "leather" | "chainmail" | "iron" | "gold" | "diamond" | "netherite";
+export type ArmorTier = SculptedTier | "leather" | "chainmail" | "iron" | "gold" | "diamond" | "netherite";
 export type ArmorPiece = "helmet" | "chest" | "legs" | "boots";
 export const ARMOR_PIECES: ArmorPiece[] = ["helmet", "chest", "legs", "boots"];
 /** the armor on one mob this frame (McShort -> MobCue.armor) */
@@ -26,7 +27,7 @@ export type ArmorCue = {
   exactDye?: boolean;
 };
 
-const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446" };
+const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446", knight: "#c3ccd8", crystal: "#7fe6e4", warlord: "#35323b", guard: "#79808a" };
 const c = (u: number, v: number, o: [number, number, number], s: [number, number, number], g: number, mirror = false): Cube => ({ uv: [u, v], o, s, g, mirror });
 
 /** the boxes per piece: [part name, cubes, outer layer?] (part space, px, y down as models.ts) */
@@ -103,7 +104,7 @@ const stripeCanvas = () => {
   return cv;
 };
 
-type Built = { piece: ArmorPiece; key: string; mesh: THREE.Mesh; glint: THREE.Mesh; stripes: THREE.Texture; pn?: string; flop?: { value: number } };
+type Built = { piece: ArmorPiece; key: string; mesh: THREE.Mesh; glint?: THREE.Mesh; stripes?: THREE.Texture; pn?: string; flop?: { value: number } };
 
 const bindBend = (grp: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh => {
   const b = grp.userData.bend as Bend | undefined;
@@ -152,6 +153,7 @@ const fitIllager = (geo: THREE.BufferGeometry, pn: string) => {
 };
 const buildPiece = (parts: Map<string, THREE.Group>, tier: ArmorTier, piece: ArmorPiece, dye: string, tex: Record<string, THREE.Texture>, bootK = 1, exact = false): Built[] => {
   const out: Built[] = [], illager = parts.has("arms") && parts.has("right_arm");
+  if (isSculpted(tier)) return buildSculpted(parts, tier, piece).map(({ pn, mesh }) => ({ piece, key: tier, mesh, pn }));
   for (const [pn, cubes, outer] of PIECE_BOXES[piece]) {
     if (illager && piece === "legs" && pn === "body") continue;    // the robe covers the belt
     const grp = parts.get(pn);
@@ -200,6 +202,7 @@ export const syncArmor = (parts: Map<string, THREE.Group> | null, cue: ArmorCue 
       b.mesh.visible = on && !(b.piece === "boots" && cue?.bootHide && b.pn === (cue.bootHide === "r" ? "right_leg" : "left_leg"));
       // itw-04 heel flop: the boot lags off the heel while that leg swings back (vanilla + rx = the foot back)
       if (b.flop) { const rx = parts.get(b.pn ?? "")?.rotation.x ?? 0; b.flop.value = 1.28 * (cue?.flop ?? 0) * Math.max(0, Math.min(1, (rx - 0.05) / 0.35)); }
+      if (!b.glint || !b.stripes) continue;
       const g = on ? cue?.glint?.[b.piece] ?? 0 : 0;
       b.glint.visible = g > 0.01;
       if (g > 0.01) {

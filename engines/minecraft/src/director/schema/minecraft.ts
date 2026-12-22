@@ -56,7 +56,7 @@ export const Sky = z.strictObject({
 const Facing = z.number().min(-360).max(360);
 
 const ItemId = z.string().regex(/^(minecraft:)?[a-z0-9_]+$/);
-const ArmorTier = z.enum(["leather", "chainmail", "iron", "gold", "diamond", "netherite", "none"]);
+const ArmorTier = z.enum(["leather", "chainmail", "iron", "gold", "diamond", "netherite", "knight", "crystal", "warlord", "guard", "none"]);
 /** a weapon / tool in the main hand, an off-hand item, worn armor, the enchant glint (mobs/gear.ts GearSpec) */
 export const Gear = z.strictObject({
   heldItem: ItemId.nullable().optional(),
