@@ -144,14 +144,22 @@ export const bootPropMeshes = (dye: string, tex: Record<string, THREE.Texture>, 
   }
   return g;
 };
+/** an illager's build (a 10 px head, a 6 px deep chest under a long robe): the player's boxes moved / deepened to fit */
+const fitIllager = (geo: THREE.BufferGeometry, pn: string) => {
+  if (pn === "head") geo.translate(0, -2.2, 0);
+  if (pn === "body") geo.scale(1, 1, 1.42);
+  return geo;
+};
 const buildPiece = (parts: Map<string, THREE.Group>, tier: ArmorTier, piece: ArmorPiece, dye: string, tex: Record<string, THREE.Texture>, bootK = 1, exact = false): Built[] => {
-  const out: Built[] = [];
+  const out: Built[] = [], illager = parts.has("arms") && parts.has("right_arm");
   for (const [pn, cubes, outer] of PIECE_BOXES[piece]) {
+    if (illager && piece === "legs" && pn === "body") continue;    // the robe covers the belt
     const grp = parts.get(pn);
     if (!grp) continue;
     const t = armorTex(tier, outer, dye, tex, exact);
     const bend = (grp.userData.bend as Bend | undefined)?.at;
     const geo = piece === "boots" ? scaleBoot(geometryOf(cubes, 64, 32, bend), bootK) : geometryOf(cubes, 64, 32, bend);
+    if (illager) fitIllager(geo, pn);
     const mat = t ? new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.1, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ color: tier === "leather" ? dye : FLAT[tier] });
     // armor is drawn a hair in front of the skin's outer layer (vanilla inflates more than the jacket's 0.25 px)
