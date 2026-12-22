@@ -277,7 +277,17 @@ export const sunAimDir = (s: SunAim): [number, number, number] => {
   return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
 };
 
-const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; light?: LightOverride; time?: GameTime; sunAim?: SunAim }> = ({ lw, cycle, weather, light, time, sunAim }) => {
+/** the sun's shadow map as a square of half side r round `at`, instead of the whole world (Vivid.tsx): sharper shadows */
+export type ShadowBox = { at: [number, number, number]; r: number };
+/** `at` moved to a whole shadow-map texel, so the shadow edges do not crawl as the box follows the camera */
+const snapShadow = (s: ShadowBox, dir: [number, number, number], px: number) => {
+  const m = new THREE.Matrix4().lookAt(new THREE.Vector3(...dir), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), q = (2 * s.r) / px;
+  const v = new THREE.Vector3(...s.at).applyMatrix4(m.clone().transpose());
+  v.x = Math.round(v.x / q) * q; v.y = Math.round(v.y / q) * q;
+  return v.applyMatrix4(m);
+};
+
+const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; light?: LightOverride; time?: GameTime; sunAim?: SunAim; shadow?: ShadowBox }> = ({ lw, cycle, weather, light, time, sunAim, shadow }) => {
   const world = lw.world;
   const far = !!backdropSpec(lw);
   const preset = SKY[world.sky.preset];
@@ -300,8 +310,9 @@ const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; lig
     scene.fog = new THREE.Fog(fog, fogNear, fogFar);
   }, [scene, sky, fog, fogNear, fogFar]);
   const [mn, mx] = [world.bounds.min, world.bounds.max];
-  const c = new THREE.Vector3((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2);
-  const r = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) * 0.75 + 2;
+  const mapPx = shadow ? 4096 : 2048;
+  const c = shadow ? snapShadow(shadow, look.sunDir, mapPx) : new THREE.Vector3((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2);
+  const r = shadow ? shadow.r : Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) * 0.75 + 2;
   const sunPos = c.clone().addScaledVector(new THREE.Vector3(...look.sunDir).normalize(), r * 2);
   const target = useMemo(() => new THREE.Object3D(), []);
   target.position.copy(c);
@@ -319,7 +330,7 @@ const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; lig
       <hemisphereLight args={[look.hemiSky, look.hemiGround, look.hemi]} />
       {look.sunI > 0 && (
         <directionalLight position={sunPos.toArray()} target={target} color={look.sun} intensity={look.sunI} castShadow
-          shadow-mapSize={[2048, 2048]} shadow-bias={-0.0005} shadow-normalBias={0.02}
+          shadow-mapSize={[mapPx, mapPx]} shadow-bias={-0.0005} shadow-normalBias={0.02}
           shadow-camera-left={-r} shadow-camera-right={r} shadow-camera-top={r} shadow-camera-bottom={-r} shadow-camera-near={0.5} shadow-camera-far={r * 4} />
       )}
       {glows.map((g, i) => <pointLight key={i} position={g.p} color="#ffd9a0" intensity={look.blockLight * (g.l / 15)} distance={g.l} decay={1.6} />)}
@@ -343,9 +354,9 @@ export const CameraRig: React.FC<{ shot: CamShot }> = ({ shot }) => {
 };
 
 /** the world; `actors` adds the set's mobs, props and cast (Actors.tsx) */
-export const VoxelWorld: React.FC<{ lw: LoadedWorld; actors?: React.ReactNode; exclude?: Set<string>; /** G3 time-lapse: days elapsed */ cycle?: number; /** N4 storm / lightning */ weather?: Weather; /** Wave B per-shot light override */ light?: LightOverride; /** mc-chickenfall N11 game time */ time?: GameTime; /** mc-joaquin: hide backdrop clouds */ noClouds?: boolean; /** mc-tinted per-shot sun direction */ sunAim?: SunAim }> = ({ lw, actors, exclude, cycle, weather, light, time, noClouds, sunAim }) => (
+export const VoxelWorld: React.FC<{ lw: LoadedWorld; actors?: React.ReactNode; exclude?: Set<string>; /** G3 time-lapse: days elapsed */ cycle?: number; /** N4 storm / lightning */ weather?: Weather; /** Wave B per-shot light override */ light?: LightOverride; /** mc-chickenfall N11 game time */ time?: GameTime; /** mc-joaquin: hide backdrop clouds */ noClouds?: boolean; /** mc-tinted per-shot sun direction */ sunAim?: SunAim; /** a tight shadow map round the action */ shadow?: ShadowBox }> = ({ lw, actors, exclude, cycle, weather, light, time, noClouds, sunAim, shadow }) => (
   <>
-    <Lights lw={lw} cycle={cycle} weather={weather} light={light} time={time} sunAim={sunAim} />
+    <Lights lw={lw} cycle={cycle} weather={weather} light={light} time={time} sunAim={sunAim} shadow={shadow} />
     <TextureClock lw={lw} />
     <BlockMeshes lw={lw} exclude={exclude} />
     <Backdrop lw={lw} storm={weather?.storm} glow={weather?.glow} noClouds={noClouds} />

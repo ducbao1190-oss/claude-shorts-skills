@@ -169,6 +169,9 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
 - `roll`: a dutch angle in degrees; + turns the picture clockwise.
 - `shake` [{f, amp, len}] shakes the camera. A `jumpSlash` landing, a `knockback` and a `parry` add their own jolt
   (the act's `shake`: [amp, len] or `false`).
+- `style: "vivid"` (day, sunset and night sets): an animated-film finish in one switch (`src/minecraft/Vivid.tsx`):
+  coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
+  backgrounds and camera motion blur. Use it without `grade`; `sunAim` turns the sun.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
   so the camera, mobs, acts and effects slow down together.
 - `focusMob` (a mob id, its head) or `focusPoint` (a world point): where the lens focuses. A shot that uses either one

@@ -44,6 +44,10 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** the colour grade: "night" (default, the Minecraft night curve), "cinematic" (teal shadows, warm highlights, more
    *  contrast and vignette), "day" (warm, saturated), "none" */
   grade?: "night" | "cinematic" | "day" | "none";
+  /** "vivid": the animated-film finish (Vivid.tsx) for day / sunset / night sets: clear coloured light and fog, a key and
+   *  a rim on the figures, sharp shadows round the action, a painted sky with sun shafts, soft backgrounds, camera
+   *  motion blur. The shot's own light, atmo, grade and dof still win; absent = the finish as before */
+  style?: "vivid";
   /** bloom strength x (default 1; 0 = none) */
   bloom?: number;
   /** vignette strength 0..1 (overrides the grade's) */

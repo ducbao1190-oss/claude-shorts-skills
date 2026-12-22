@@ -13,6 +13,7 @@ import { GradeEffect, GRADE_DAY, GRADE_NIGHT, type GradeParams } from "../videos
 import { FirstPersonEffect, type FpFrame } from "./FirstPerson";
 import type { AtmoSpec } from "./types";
 import { useMcFrame } from "./mcTime";
+import { CamBlurEffect, RaysEffect, type VividLook } from "./Vivid";
 // Minecraft night: the Al-Fatih night curve with the mids lifted and a lighter vignette, so a dark pit still reads on a phone
 const GRADE_MC_NIGHT: GradeParams = { ...GRADE_NIGHT, ky: [0.03, 0.14, 0.3, 0.57, 0.83, 0.95, 1], vig: [0.18, 0.45] };
 // N4 storm: desaturated and cool, flatter mids, highlights keep some colour (fire still reads orange), heavier vignette
@@ -263,7 +264,9 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
   /** the shot keys a lens focus (camera focusMob / focusPoint): depth of field on, unless inputProps post.lens is false */
   lensAuto?: boolean;
   /** per-shot grade / bloom / vignette (direction.ts ShotDirection) */
-  look?: PostLook }> = ({ focus, cInf = 9, moon, storm = 0, imagine, bare = false, fp, shimmer, atmo, stormFar = 0, stormHue = 0, lensAuto = false, look }) => {
+  look?: PostLook;
+  /** style "vivid" this frame (Vivid.tsx): its grade, sun shafts and camera motion blur (prev = last frame's camera) */
+  vivid?: { v: VividLook; sun: [number, number, number]; prev: { pos: [number, number, number]; look: [number, number, number]; fov: number } | null } }> = ({ focus, cInf = 9, moon, storm = 0, imagine, bare = false, fp, shimmer, atmo, stormFar = 0, stormHue = 0, lensAuto = false, look, vivid }) => {
   const frame = useCurrentFrame();
   const kf = useMcFrame();
   const { camera, scene } = useThree();
@@ -271,14 +274,14 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
   const tn = useMemo(tune, []);
   const lensForced = (getInputProps() as { post?: Partial<Post> }).post?.lens;
   const base = useMemo((): GradeParams => {
-    const g = GRADES[look?.grade ?? "night"] ?? GRADE_MC_NIGHT;
+    const g = (!look?.grade && vivid?.v.grade) || (GRADES[look?.grade ?? "night"] ?? GRADE_MC_NIGHT);
     return look?.vignette !== undefined ? { ...g, vig: [Math.max(0, Math.min(1, look.vignette)), g.vig[1]] } : g;
-  }, [look?.grade, look?.vignette]);
+  }, [look?.grade, look?.vignette, vivid?.v.grade]);
   const on = bare ? { lens: false, ao: false, bloom: false, grade: false, grain: false, atmo: false }
     : { ...on0, lens: on0.lens || (lensAuto && lensForced !== false), bloom: on0.bloom && (look?.bloom ?? 1) > 0, grade: on0.grade && look?.grade !== "none" };
   const fx = useMemo(() => {
     const grade = new GradeEffect(base, 1);
-    return { atmo: new AtmosphereEffect(), lens: new LensBlur({ maxCoC: 10, nearScale: 0.8 }), bloom: makeBloom(tn), grade, grain: new GrainEffect({ amount: 0.022, cellPx: 1.6 }), imagine: new ImagineEffect(), fp: new FirstPersonEffect(), shimmer: new ShimmerEffect(), stormK: 0, base };
+    return { atmo: new AtmosphereEffect(), lens: new LensBlur({ maxCoC: 10, nearScale: 0.8 }), bloom: makeBloom(tn), grade, grain: new GrainEffect({ amount: 0.022, cellPx: 1.6 }), imagine: new ImagineEffect(), fp: new FirstPersonEffect(), shimmer: new ShimmerEffect(), rays: new RaysEffect(), blur: new CamBlurEffect(), stormK: 0, base };
   }, []);
   useLayoutEffect(() => {
     fx.imagine.scene = scene; fx.imagine.cam = camera;
@@ -294,7 +297,13 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
     if (moon) fx.atmo.moon = moon;
     // the storm: blend the grade (only touched when it changes) and thicken the haze to a rain grey
     if (fx.stormK !== storm || fx.base !== base) { fx.grade.set(base, GRADE_MC_STORM, storm); fx.stormK = storm; fx.base = base; }
-    fx.bloom.intensity = tn.bloomI * (look?.bloom ?? 1);
+    fx.bloom.intensity = tn.bloomI * (look?.bloom ?? 1) * (vivid?.v.bloom ?? 1);
+    // vivid pictures are brighter: only real lights and glints bloom, not a sunlit face
+    fx.bloom.luminanceMaterial.threshold = vivid ? Math.max(tn.bloomT, 0.9) : tn.bloomT;
+    if (vivid) {
+      fx.rays.sync(camera, vivid.sun, vivid.v.sun, vivid.v.rays);
+      fx.blur.sync(camera as THREE.PerspectiveCamera, vivid.prev, fx.lens.pre.focus, 0.5);
+    }
     const fogK = stormHue > 0 ? Math.min(1, storm * (1 + 0.7 * Math.min(1, stormHue))) : storm;
     (fx.atmo.uniforms.get("fogCol")!.value as THREE.Color).copy(ATMO_FOG).lerp(ATMO_STORM, fogK);
     // F1: a far camera keeps the storm grade, but the storm's extra haze thins (stormFar 0 = the old line exactly)
@@ -324,9 +333,11 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
     <EffectComposer multisampling={4} autoClear={false}>
       <>
         {on.atmo && atmo !== false && <primitive object={fx.atmo} dispose={null} />}
+        {vivid && <primitive object={fx.rays} dispose={null} />}
         {on.lens && <primitive object={fx.lens.pre} dispose={null} />}
         {on.lens && <primitive object={fx.lens.main} dispose={null} />}
         {on.ao && <N8AO aoRadius={tn.aoR} distanceFalloff={tn.aoFall} intensity={tn.aoI} aoSamples={16} denoiseSamples={8} denoiseRadius={8} halfRes={false} />}
+        {vivid && <primitive object={fx.blur} dispose={null} />}
         {list.filter(([u]) => u).map(([, o], i) => <primitive key={i} object={o} dispose={null} />)}
       </>
     </EffectComposer>

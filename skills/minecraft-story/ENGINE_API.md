@@ -11,6 +11,7 @@ later short), never patch src/ from a keying agent.
 - `shake` Shake[]
 - `timeScale` [number, number][] — slow motion: [frame, speed] keys in output frames (linear); every other key of the shot is in story frames
 - `hitstop` boolean | number — freeze the picture on every contact (2 f per landed slash, 3 parry / knockback, 4 jump-slash landing; a number = that on every hit; an act's `hitstop` overrides, false skips); merged into timeScale, so the story runs late by the frozen frames
+- `style` "vivid" — the animated-film finish for day / sunset / night sets (`src/minecraft/Vivid.tsx`): brighter coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft backgrounds, camera motion blur. Leave `grade` and `bloom` out with it; aim the sun with `sunAim`. Absent = the finish as before
 - `grade` "night" | "cinematic" | "day" | "none" — the colour grade (default night)
 - `bloom` number — bloom strength x (default 1, 0 = none)
 - `vignette` number — vignette strength 0..1 (overrides the grade's)
