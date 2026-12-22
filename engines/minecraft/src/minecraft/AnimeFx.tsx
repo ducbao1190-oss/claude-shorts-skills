@@ -451,8 +451,8 @@ const Dash: React.FC<{ s: Extract<AnimeSpec, { kind: "dash" }>; f: number; actor
   const len = s.len ?? 7, k = 1 - c01((f - s.f1) / 7), c = s.color ?? "#8fdcff", head = Math.min(f, s.f1 + 1), n = 16, lines: Line3[] = [];
   for (let j = 0; j < 7; j++) {
     const y = (s.h ?? 1.8) * (0.1 + 0.13 * j), l = len * (0.55 + 0.45 * rnd(j + s.f, 2));
-    const pts = Array.from({ length: n }, (_, i): V3 => { const g = Math.max(s.f, head - (l * i) / n), p = actorAt(s.actor, g) ?? [0, -50, 0]; return [p[0], p[1] + y + 0.05 * Math.sin(i + j), p[2]]; });
-    lines.push({ pts, w: (u) => (j % 3 ? 0.03 : 0.09) * (1 - u * 0.8), c: (u) => hdr(j % 3 ? "#ffffff" : c, 1.3 * k * (1 - u) ** 1.3) });
+    const pts = Array.from({ length: n }, (_, i): V3 => { const g = Math.max(s.f, head - (l * i) / n), p = actorAt(s.actor, g) ?? [0, -50, 0]; return [p[0], p[1] + y, p[2]]; });
+    lines.push({ pts, w: (u) => (j % 3 ? 0.018 : 0.06) * Math.min(1, u * 8) * (1 - u * 0.9), c: (u) => hdr(j % 3 ? "#ffffff" : c, 1.3 * k * (1 - u) ** 1.3) });
   }
   return <Ribbons lines={lines} cap={130} />;
 };
