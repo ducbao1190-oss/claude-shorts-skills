@@ -31,7 +31,8 @@ sound: a cache/source name; `fam*` = round robin over fam1..famN (a bed: the who
 dB: loudest 50 ms in dBFS RMS (a bed: its RMS); `a~b` = random in range per cue.
 opts (kind first, default hit): hit = transient ON the frame | start = sound starts on it | whoosh = loudest point on
   it | bed = loop over the range | wave = one block sound per cell frame. key=val: sp, p (pan), lpf, hpf, d, t0, fin,
-  fout, end (an `at`), bus=boom, gap, cap, k, auto (bed gain: at=dB;at=dB). Flags: dip (music dip frame for mix.py).
+  fout, end (an `at`), bus=boom, gap, cap, k, auto (bed gain: at=dB;at=dB). Flags: dip (music dip frame for mix.py),
+  stereo (hit / start: keep a stereo recording wide, for crowds and applause; default folds it to mono and pans it).
 """
 import argparse, json, os, re, sys
 from pathlib import Path
@@ -259,10 +260,11 @@ def place(S, row, kind, o, flags, fr, TH):
                 k2[k] = rnd(r, o[k])
         w = what if j == 0 else ""
         db = rnd(r, row["db"])
+        wide = {"mono": False} if "stereo" in flags else {}
         if kind == "hit":
-            S.pk(pick(), f, db, what=w, bus=bus, **{k: v for k, v in k2.items() if k != "fin"})
+            S.pk(pick(), f, db, what=w, bus=bus, **wide, **{k: v for k, v in k2.items() if k != "fin"})
         elif kind == "start":
-            S.at(pick(), f, db, what=w, bus=bus, end=o.get("end"), **k2)
+            S.at(pick(), f, db, what=w, bus=bus, end=o.get("end"), **wide, **k2)
         elif kind == "whoosh":
             S.whoosh(pick(), f, db, what=w, **{k: v for k, v in k2.items()})
         if "dip" in flags:
