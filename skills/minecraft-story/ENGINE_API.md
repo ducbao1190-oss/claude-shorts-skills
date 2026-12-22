@@ -6,12 +6,16 @@ later short), never patch src/ from a keying agent.
 ## Shot dict (direction.json `shots[sid]`)
 `cam` [{f, pos, look, fov, ease, cut?, roll?, focusMob?, focusPoint?}] (ease: inOut cubicOut easeInOut easeOut easeIn linear instant ...; roll = dutch degrees, + clockwise; focusMob / focusPoint turn the depth of field on for that shot) · `mobs`/`cast` {id: [PathKey {f, at, facing, look?, hidden?, scale?, ease}]} · `acts` {id: [Act]} · `emotion` {id: [{f, emotion, len?, k?, pupils?}]} (face rig: neutral angry determined shocked pain smirk) · `gear` {id: [{f, heldItem?, offhandItem?, armor?, enchantGlint?, emissive?, bowPull?}]} (weapons + armor; voxel.json mob `gear` = default) · `dissolve` · `dof` 0 always. Facing yaw: 0 = +z, -90 = +x, 90 = -x, 180 = -z.
 
-### ShotDirection (64)
+### ShotDirection (68)
 - `cam` CamKey[]
 - `shake` Shake[]
 - `timeScale` [number, number][] — slow motion: [frame, speed] keys in output frames (linear); every other key of the shot is in story frames
 - `hitstop` boolean | number — freeze the picture on every contact (2 f per landed slash, 3 parry / knockback, 4 jump-slash landing; a number = that on every hit; an act's `hitstop` overrides, false skips); merged into timeScale, so the story runs late by the frozen frames
 - `style` "vivid" — the animated-film finish for day / sunset / night sets (`src/minecraft/Vivid.tsx`): brighter coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft backgrounds, motion blur of the camera and every moving mob. Leave `grade` and `bloom` out with it; aim the sun with `sunAim`. Absent = the finish as before
+- `smoothMove` boolean — mobs run through their path keys on one continuous curve, turn gradually, steps match the distance
+- `haze` number — how thick the air of `style: "vivid"` is (default 1; 0.3 = a far castle still reads)
+- `army` ArmySpec[] — two hosts of hundreds of soldiers (`src/minecraft/Army.tsx`): {a, b: {units: [{mob | "golem", armor, weapon, offhand, share, scale}], n, at, facing, width, spacing?, cheer?}, clock, charge, clash?, win, clear?, blasts?, seed}; same spec + `clock` = many shots of one battle
+- `anime` AnimeSpec[] — anime battle effects (`src/minecraft/AnimeFx.tsx`), each {kind, f, color?, ...}: slash hit sparks shock crack aura circle bolt orb pillar dash volley smoke, and over the picture lines flash impact
 - `grade` "night" | "cinematic" | "day" | "none" — the colour grade (default night)
 - `bloom` number — bloom strength x (default 1, 0 = none)
 - `vignette` number — vignette strength 0..1 (overrides the grade's)
@@ -33,7 +37,7 @@ later short), never patch src/ from a keying agent.
 - `bursts` { f: number; at: V3; colors: string[]; … — block-break debris: n cubes thrown up from `at` on frame f, falling under gravity
 - `acts` Record<string, Act[]> — acting beats per mob id (mobs/acts.ts). Player: tap, wave, talk, point, headDrop, nod, doubleTake, shrug, lif…
 - `emotion` Record<string, EmotionKey[]> — the face rig per mob id (mobs/face.ts): brows, moving pupils, lids and mouth over the painted face, for heads…
-- `gear` Record<string, GearKey[]> — gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it…; `armor` also takes the sculpted 3D sets `knight`, `crystal`, `warlord`, `guard` (mobs/armor3d.ts)
+- `gear` Record<string, GearKey[]> — gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it…; `armor` also takes the sculpted 3D sets `knight`, `crystal`, `warlord`, `guard`, `horde` (mobs/armor3d.ts), `heldItem` / `offhandItem` the sculpted weapons `runeblade`, `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`, `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow`, `tower_shield`, `brute_shield` (mobs/weapon3d.ts)
 - `held` Record<string, HeldKey[]> — the held item per mob id over time: [{f: 0, item: "dirt"}, {f: 40, item: null}, {f: 52, item: "pick"}]; witho…
 - `tip` Record<string, [number, number][]> — a held item's tip angle per mob id: [frame, degrees] keys (eased), + = the top tips forward (a bucket pouring)
 - `blockfx` BlockFxSpec[]
@@ -169,7 +173,7 @@ later short), never patch src/ from a keying agent.
 - `difficulty` DifficultySpec — R3 the "Difficulty: Normal" -> "Hard" button: a 6 f roll + red pulse (VillagerHud.tsx)
 
 ## Act kinds (`acts[id]` = [{f, kind, len, target?, ...}])
-tap wave talk point headDrop nod doubleTake shrug lift reach pose punch place knock press idea frame hipsHands armsCrossed headGrab panicJump wipeBrow brushShoulder thumbsUp lookCam sit sigh fallBack hit bump giveUp spawn hurt poof glowing tag captain phase aim charge fire swing cast cross bite stun roar hold drink block clank bell totem throw bed sitUp jumpOut wool curl kick wriggle fists sneeze scream armsUp carry careTap stomp tumble peek mine windup rise windmill fall tuck lean snap far ghost strobe flap wings peck peckLunge land patChest lookHands footTest shuffle twitch pump palms bounce sitTap lookUp fist attack fpDown drag climb scramble hang balance crouchRun backWalk kneel sniff brushSand ride charged swordUp potion potionThrow present headShake handsBehindBack sprint swordDraw swordSlash swordBlock parry jumpSlash dodgeRoll knockback bowShoot flinch stance cheer glide
+tap wave talk point headDrop nod doubleTake shrug lift reach pose punch place knock press idea frame hipsHands armsCrossed headGrab panicJump wipeBrow brushShoulder thumbsUp lookCam sit sigh fallBack hit bump giveUp spawn hurt poof glowing tag captain phase aim charge fire swing cast cross bite stun roar hold drink block clank bell totem throw bed sitUp jumpOut wool curl kick wriggle fists sneeze scream armsUp carry careTap stomp tumble peek mine windup rise windmill fall tuck lean snap far ghost strobe flap wings peck peckLunge land patChest lookHands footTest shuffle twitch pump palms bounce sitTap lookUp fist attack fpDown drag climb scramble hang balance crouchRun backWalk kneel sniff brushSand ride charged swordUp potion potionThrow present headShake handsBehindBack sprint swordDraw swordSlash swordBlock parry jumpSlash dodgeRoll knockback bowShoot flinch stance cheer raiseBlade glide
 
 Act fields: f, kind, len, side, target, amt, joints, ein, eout, n, every, crouch, dist, hop, drop, text, item, from, to, height, color, size, px, carry, baby, baby2, skid, path, fs, slam, f2, block, spin, gap, rate, keep, skip, last, minPx, tagPx, screen, sat, quick, on, turn, turnAt, turnLen, slashes, trail, lunge, way, down, hit, shake, hitstop, power (combat: mobs/combat.ts; jumpSlash / dodgeRoll / knockback moves stay after the act; swordSlash / jumpSlash `hit` = the struck mob, which flinches on every hit it does not parry / block / roll from; `power` 0..1 on swordSlash / parry = a full-body blow / braced guard, a powered slash parried on its frame is caught; `stance` = ready pose, `cheer` = crowd; illagers take them all; duels: scripts/mcshort/duel.py)
 

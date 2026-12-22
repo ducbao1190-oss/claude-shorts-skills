@@ -89,10 +89,15 @@ Each key changes only the fields it names; the others carry on from the key befo
 - `heldItem`, `offhandItem`: an item id (`diamond_sword`, `iron_sword`, `netherite_sword`, `golden_axe`, `bow`,
   `trident`, `shield`, ...), or `null` for an empty hand. The item is the game's sprite, extruded 1 px. It hangs on the
   hand at the end of the forearm bone, so it follows a bent elbow.
+  Fourteen sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
+  `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
+  `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`. Their
+  slash trail takes the weapon's own length and glow.
 - `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
   Illagers wear it too, cut to their taller head and deeper chest.
-  Four sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
-  cape), `crystal` (the same in pale diamond), `warlord` (black iron, horns, spikes, ember light), `guard` (a soldier's kit).
+  Five sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
+  cape), `crystal` (the same in pale diamond), `warlord` (black iron, horns, spikes, ember light), `guard` (a soldier's kit),
+  `horde` (the same kit in black, red and gold with tusks).
 - `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
 - `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
 - `bowPull`: 0..3, the bow drawn back.
@@ -161,6 +166,34 @@ tracked the way the engine moves the bodies. `python scripts/mcshort/duel.py "a 
 The moves of `jumpSlash`, `dodgeRoll` and `knockback` stay after the act, fixed in the world at the act's frame. The gate
 follows them, and its `OVERLAP` rule fails two standing bodies inside each other (tag `contact:<id>` for a hug or a
 grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchange duel with hit-stop and hit reactions.
+
+## Armies, anime effects, smooth movement
+
+- `army`: two hosts of hundreds of soldiers (`src/minecraft/Army.tsx`). They stand in ranks, cheer, charge, pair off and
+  fight with the same rig and combat acts as the leads; the losers fall, the winners take the next man. All soldiers of
+  one kind are drawn together, so 300 of them cost far less than 300 mobs. A unit is a mob of the set plus `armor`,
+  `weapon`, `offhand`, or `"golem"`, a rune-stone giant built in code. Several shots can cut around in one battle: same
+  spec, `clock` = the battle frame each shot starts on. `clear` keeps circles free for the leads, `blasts` throw everyone
+  near a point into the air, and soldiers standing in the lens are left out of that shot.
+- `anime`: battle effects (`src/minecraft/AnimeFx.tsx`), a list of `{ "kind", "f", ... }`: `slash` (a crescent of light,
+  `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks), `aura`, `circle` (a
+  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, and over the picture `lines`, `flash` and
+  `impact` (two frames of torn black and white).
+- `smoothMove: true`: mobs run through their path keys on one continuous curve, turn gradually, lean into the start and
+  the stop, and their steps match the distance covered. Two keys at the same place hold the mob still.
+- `haze`: how thick the air of `style: "vivid"` is (default 1). 0.3 keeps a castle 100 blocks away readable.
+- 60 fps: give the composition `fps={60}` and `outFps: 60`. Every key stays in 30 fps frames.
+
+```json
+"army": [{ "a": { "units": [{ "mob": "knight1", "armor": "knight", "weapon": "guard_sword", "offhand": "tower_shield" }],
+                  "n": 150, "at": [0, -3], "facing": 0, "width": 46 },
+           "b": { "units": [{ "mob": "piglin1", "armor": "horde", "weapon": "piglin_glaive" }],
+                  "n": 170, "at": [0, 40], "facing": 180, "width": 50 },
+           "charge": 0, "clock": 90, "win": 0.55, "seed": 4 }],
+"anime": [{ "kind": "slash", "f": 14, "at": [0, 1.3, 12], "color": "#4fb4ff" }, { "kind": "hit", "f": 16, "at": [0, 1.3, 13] }]
+```
+
+`acts` also has `raiseBlade`: the weapon lifted overhead, point to the sky.
 
 ## Camera and look
 
