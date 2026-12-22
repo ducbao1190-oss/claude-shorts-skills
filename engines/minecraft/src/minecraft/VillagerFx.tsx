@@ -275,6 +275,15 @@ void main() {
   vec3 c = hasMap > 0.5 ? texture2D(map, vec2(t.x, (t.y + frame) / frames)).rgb : vec3(0.48, 0.18, 0.82);
   float pulse = 0.85 + 0.15 * sin(time * 2.3) + 0.08 * sin(time * 5.1 + r * 6.0);
   c = c * pulse + glow * (0.55 * pow(max(0.0, 1.0 - r), 1.6) + 0.12) * pulse;
+  // a giant opening: arms of light winding into a hot core, so it reads as a whirlpool from far away
+  float big = smoothstep(7.0, 14.0, size.y);
+  if (big > 0.0) {
+    float an = atan(p.y, p.x), lr = log(max(0.02, r)), w = 0.0;
+    for (int i = 0; i < 3; i++) { float fi = float(i); w += (0.5 + 0.5 * sin(an * (2.0 + fi) + lr * (5.0 + 3.0 * fi) * swirl + time * (1.5 + 0.7 * fi) + fi * 2.1)) / (1.6 + fi); }
+    w = pow(w / 1.27, 2.2);
+    vec3 v = mix(vec3(0.07, 0.01, 0.20), vec3(0.62, 0.16, 1.35), w) + vec3(1.5, 0.8, 1.9) * exp(-r * r * 9.0) * pulse + vec3(0.9, 0.35, 1.5) * smoothstep(0.78, 1.0, w);
+    c = mix(c, v * (0.75 + 0.5 * c), big);
+  }
   gl_FragColor = vec4(c, opacity);
 }`;
 const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {

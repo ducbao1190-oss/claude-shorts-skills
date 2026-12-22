@@ -51,7 +51,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from check.motion import View, ang_diff, eff_time_scale, story_frame, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
+from check.motion import SmoothKeys, View, ang_diff, eff_time_scale, story_frame, cam_at, hash_id, moving_cam, path_at, seg, set_aspect, yaw_of  # noqa: E402
 from check.world import AIR, BURIED, CLEAR, PART, SOLID, grid  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -281,7 +281,7 @@ def figures(d, meta):
         for fid, keys in (d.get(sect) or {}).items():
             fg = figs.setdefault(fid, {"kind": kind, "mob": "player" if kind == "mob" else "card", "static": None,
                                        "h": CARD_H if kind == "cast" else 1.8, "hw": 0.3})
-            fg["keys"] = keys
+            fg["keys"] = SmoothKeys(keys) if kind == "mob" and d.get("smoothMove") else keys
     for fid, acts in (d.get("acts") or {}).items():
         if fid in figs:
             figs[fid]["acts"] = acts
@@ -304,7 +304,7 @@ def carried_at(d, fid, f):
             keys = (d.get("mobs") or {}).get(cid)
             if not keys:
                 return None
-            c = path_at(keys, f)
+            c = path_at(SmoothKeys(keys) if d.get("smoothMove") else keys, f)
             mode = a.get("carry", "high")
             r, l = CARRY.get(mode, CARRY["high"])
             hp = (l if babies.index(fid) else r) if mode == "twins" else tuple((u + v) / 2 for u, v in zip(r, l))

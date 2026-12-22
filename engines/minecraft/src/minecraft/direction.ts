@@ -58,6 +58,16 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** an imagined / hypothetical picture: keys [frame, 0..1] (eased) of a warm soft vignette, slight desaturation and
    *  a gentle wobble, so a "this COULD happen" preview never reads as real */
   dream?: [number, number][];
+  /** style "vivid": how thick the air is (default 1; 0.3 = a far castle still reads clearly) */
+  haze?: number;
+  /** two hosts of hundreds of soldiers: ranks, charge, melee (Army.tsx) */
+  army?: import("./Army").ArmySpec[];
+  /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed
+   *  lines, impact pictures (AnimeFx.tsx) */
+  anime?: import("./AnimeFx").AnimeSpec[];
+  /** mobs move without a stop at every key: one continuous ground track through the keys, gradual turns (toward the way
+   *  they go when no key gives a facing), legs that follow the ground speed, walk and run blended (smoothMove.ts) */
+  smoothMove?: boolean;
   mobs?: Record<string, PathKey[]>; cast?: Record<string, PathKey[]>; props?: Record<string, PathKey[]>;
   /** keys: [frame, opacity] pairs (eased) that override opacity, e.g. the pit sinking into darkness */
   dark?: { min: V3; max: V3; opacity: number; keys?: [number, number][] }[];

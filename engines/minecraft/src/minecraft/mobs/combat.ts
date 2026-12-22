@@ -23,7 +23,7 @@ import * as THREE from "three";
 import type { Act, ActOffsets } from "./acts";
 import type { Puff } from "./life";
 
-export const COMBAT_KINDS = new Set<string>(["sprint", "swordDraw", "swordSlash", "swordBlock", "parry", "jumpSlash", "dodgeRoll", "knockback", "bowShoot", "flinch", "stance", "cheer"]);
+export const COMBAT_KINDS = new Set<string>(["sprint", "swordDraw", "swordSlash", "swordBlock", "parry", "jumpSlash", "dodgeRoll", "knockback", "bowShoot", "flinch", "stance", "cheer", "raiseBlade"]);
 export type SlashDir = "right" | "left" | "down" | "up";
 
 type A4 = [number, number, number, number];
@@ -306,6 +306,16 @@ export const combatPose = (a: Act, frame: number, x: CombatCtx) => {
       set(S, pose([-2.7 - 0.3 * pump, 0.1, 0.15, -0.35 + 0.3 * pump]), w); set(O, other([-0.9 - 0.4 * pump, -0.2, 0.3, -1.1]), w);
       set("rl", [-0.12 * hop, 0, 0.05, 0.3 * hop], w); set("ll", [-0.05 * hop, 0, -0.05, 0.2 * hop], w);
       body(0.13 * hop * w, -0.05 * w);
+      return;
+    }
+    case "raiseBlade": {
+      const w = env(t, a.ein ?? 12, a.len ?? 40, a.eout ?? 10) * k;
+      if (w <= 0) return;
+      const b = Math.sin(frame * 0.2 + a.f) * 0.02;
+      // the forearm bent back a quarter turn less than the arm is raised: the blade stands straight up over the head
+      set(S, pose([-2.35 + b, 0.1, -0.12, 0.72]), w); set(O, other([0.25, 0, 0.35, -0.5]), w);
+      set("rl", [0.12, 0.1, 0.08, 0.05], w); set("ll", [-0.18, -0.1, -0.08, 0.12], w);
+      body(0, -0.05 * w); o.head[1] += -0.12 * w;
       return;
     }
     case "flinch": {

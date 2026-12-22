@@ -43,7 +43,13 @@ const NIGHT: VividLook = {
 };
 const TABLE: Partial<Record<CompiledWorld["sky"]["preset"], VividLook>> = { day: DAY, sunset: SUNSET, night: NIGHT };
 /** the look for a sky preset; null (nether, cave, end) = the shot keeps the normal finish */
-export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"]): VividLook | null => (style === "vivid" ? TABLE[preset] ?? null : null);
+export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"], haze = 1): VividLook | null => {
+  const v = style === "vivid" ? TABLE[preset] ?? null : null;
+  if (!v || haze === 1) return v;
+  // a big set: the same air, thinner, so a far wall or mountain still reads
+  const h = Math.max(0.05, haze);
+  return { ...v, light: { ...v.light, fogNear: (v.light.fogNear ?? 30) / h, fogFar: (v.light.fogFar ?? 130) / h }, atmo: { ...v.atmo, density: (v.atmo.density ?? 0.004) * h } };
+};
 
 /** the sun as the sky shows it: the light's bearing, but lower, so the disc and its shafts reach the picture while the
  *  light itself stays high enough to clear the trees */

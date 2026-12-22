@@ -285,6 +285,8 @@ def path_at(keys, f):
     plus `seg` info the checker uses (airborne: an arc or a height change between the keys)"""
     if not keys:
         return None
+    if isinstance(keys, SmoothKeys):
+        return smooth_path_at(keys, f)
     a, b, k, raw = seg(keys, f)
     at = lerp3(a["at"], b["at"], k)
     arc = b.get("arc") if a is not b else None
@@ -301,6 +303,83 @@ def path_at(keys, f):
     in_between = a is not b and 0 < raw < 1
     airborne = in_between and (bool(arc) or abs(b["at"][1] - a["at"][1]) > 0.05)
     return {"at": at, "facing": facing, "hidden": hidden, "scale": scale, "airborne": airborne, "tilt": a.get("tilt") or b.get("tilt")}
+
+
+class SmoothKeys(list):
+    """path keys of a `smoothMove` shot: path_at() follows src/minecraft/smoothMove.ts for them"""
+
+    def tangents(self, ax):
+        n = len(self)
+        h = [max(1e-6, self[i]["f"] - self[i - 1]["f"]) for i in range(1, n)]
+        s = [(self[i]["at"][ax] - self[i - 1]["at"][ax]) / h[i - 1] for i in range(1, n)]
+        m = [0.0] * n
+        for i in range(1, n - 1):
+            if s[i - 1] * s[i] > 0:
+                w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+                m[i] = (w1 + w2) / (w1 / s[i - 1] + w2 / s[i])
+        if n > 1 and self[0]["f"] <= 0:
+            m[0] = s[0]
+        return m
+
+    def ground(self, f):
+        """x, z, vx, vz on the continuous track (None across a warp)"""
+        if not hasattr(self, "_m"):
+            self._m = (self.tangents(0), self.tangents(2))
+        if f <= self[0]["f"] or f >= self[-1]["f"]:
+            k = self[0] if f <= self[0]["f"] else self[-1]
+            return k["at"][0], k["at"][2], 0.0, 0.0
+        i = next(j for j in range(1, len(self)) if f < self[j]["f"])
+        a, b = self[i - 1], self[i]
+        H = max(1e-6, b["f"] - a["f"])
+        if math.hypot(b["at"][0] - a["at"][0], b["at"][2] - a["at"][2]) / H > 1.5:
+            return None
+        u = (f - a["f"]) / H
+        out = []
+        for ax, m in ((0, self._m[0]), (2, self._m[1])):
+            p, q, m0, m1 = a["at"][ax], b["at"][ax], m[i - 1], m[i]
+            out.append(((2 * u**3 - 3 * u**2 + 1) * p + (u**3 - 2 * u**2 + u) * H * m0 + (3 * u**2 - 2 * u**3) * q + (u**3 - u**2) * H * m1,
+                        (6 * u**2 - 6 * u) / H * (p - q) + (3 * u**2 - 4 * u + 1) * m0 + (3 * u**2 - 2 * u) * m1))
+        return out[0][0], out[1][0], out[0][1], out[1][1]
+
+    def wants(self, f):
+        i = 0
+        while i + 1 < len(self) and f >= self[i + 1]["f"]:
+            i += 1
+        a, b = self[i], self[i + 1] if i + 1 < len(self) else None
+        fa, fb = a.get("facing"), b.get("facing") if b else None
+        if fa is not None and fb is not None and f > a["f"]:
+            k = C01((f - a["f"]) / max(1e-6, b["f"] - a["f"]) * 2)
+            return fa + ((fb - fa + 540) % 360 - 180) * k * k * (3 - 2 * k)
+        if fa is not None:
+            return fa
+        if any(k.get("facing") is not None for k in self):
+            if fb is not None:
+                return fb
+            back = [k["facing"] for k in self if k.get("facing") is not None and k["f"] <= f]
+            return back[-1] if back else None
+        steps = [f - 2 * j for j in range(int((f - self[0]["f"]) / 2) + 1)] + [f + 2 * j for j in range(int((self[-1]["f"] - f) / 2) + 1)]
+        for g in steps:
+            p = self.ground(g)
+            if p and math.hypot(p[2], p[3]) > 0.02:
+                return yaw_of(p[2], p[3])
+        return None
+
+
+def smooth_path_at(keys, f):
+    out = path_at(list(keys), f)
+    p = keys.ground(f)
+    if p:
+        out["at"] = [p[0], out["at"][1], p[1]]
+    s = c = 0.0
+    for i in range(-5, 6):
+        w0 = keys.wants(f + i)
+        if w0 is None:
+            return out
+        w = math.exp(-(i * i) / (2 * 2.4 * 2.4))
+        s += math.sin(math.radians(w0)) * w
+        c += math.cos(math.radians(w0)) * w
+    out["facing"] = math.degrees(math.atan2(s, c))
+    return out
 
 
 def forward(facing):

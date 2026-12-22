@@ -3,7 +3,7 @@
   "manifest": "mc-assets/manifest.json",
   "supportedShapes": ["cube", "cross", "fluid", "model"],
   "builtMobs": ["cow", "pig", "sheep", "horse", "creeper", "zombie", "skeleton", "villager", "player", "witch", "chicken", "pillager", "vindicator", "evoker", "ravager", "vex", "zombified_piglin", "zombie_villager", "phantom", "piglin", "piglin_brute", "wither_skeleton", "blaze", "ghast", "ender_dragon"],
-  "maxBlocks": 300000,
+  "maxBlocks": 600000,
   "maxExtent": 256,
   "flyers": ["phantom", "vex", "blaze", "ghast", "ender_dragon"],
   "heights": {

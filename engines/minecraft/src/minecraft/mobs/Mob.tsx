@@ -14,6 +14,7 @@ import { Puffs } from "./Puffs";
 import { raidState, poseRaid, lookAngles, type RaidDefaults, type RaidState, type RootPose } from "./raid";
 import { DISPLAY, displayed, handFrame, setDisplay, shieldItem, spriteItem } from "../props/HandItems";
 import { actHandKeys, syncGear, type GearState } from "./gear";
+import { weaponOf, weaponTrail } from "./weapon3d";
 import { COMBAT_KINDS, combatMotes, slashTrailAt } from "./combat";
 import { headBanner, ominousBannerTexture } from "../props/Banner";
 import { glowOutline } from "../GlowOutline";
@@ -109,6 +110,7 @@ export type MobPose = { age: number; action: MobAction; seed: number; look: THRE
   /** acting beats (tap, wave, talk ...) and the video frame they are keyed on */ acts?: Act[]; frame?: number;
   /** how much of the chicken's own idle peck / ruffle to keep (mc-chickenfall acts quiet it, default 1) */ idleK?: number;
   /** gaitSync: leg phase from the distance walked (replaces the time-based cycle) and the ground speed */ stride?: number; speed?: number;
+  /** smoothMove: the leg swing amount (rad scale) and the walk -> run blend 0..1, both continuous */ amt?: number; runK?: number;
   /** dir.motion "vanilla": the game's straight-limbed swing and idle (types.ts ThunderFxDir.motion) */ vanilla?: boolean;
   /** the face rig this frame (direction.json `emotion`, mobs/face.ts); null / undefined = the painted face */ face?: FaceState | null };
 
@@ -162,7 +164,8 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   const synced = walk && pose.stride !== undefined, van = !!pose.vanilla;
   // vanilla: the game's limb phase runs at the swing amount per tick
   const ls = synced ? pose.stride! : van ? age * (run ? VAN_RUN : VAN_WALK) * (walk ? 1 : 0) : run ? age * 0.85 : walk ? age * 0.55 : 0;
-  const amt = synced ? gaitAmt(pose.speed ?? 0, run, van) : van ? (run ? VAN_RUN : walk ? VAN_WALK : 0) : run ? 0.82 : walk ? 0.42 : 0;
+  const rk = pose.runK ?? (run ? 1 : 0);
+  const amt = synced && pose.amt !== undefined ? pose.amt : synced ? gaitAmt(pose.speed ?? 0, run, van) : van ? (run ? VAN_RUN : walk ? VAN_WALK : 0) : run ? 0.82 : walk ? 0.42 : 0;
   const rx = (n: string, v: number) => { const g = parts.get(n); if (g) g.rotation.x += v; };
   const ry = (n: string, v: number) => { const g = parts.get(n); if (g) g.rotation.y += v; };
   const rz = (n: string, v: number) => { const g = parts.get(n); if (g) g.rotation.z += v; };
@@ -208,12 +211,12 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
       const k = pose.aim ?? 0;
       const rK = 1 - Math.min(1, ac?.rW ?? 0), lK = 1 - Math.min(1, ac?.lW ?? 0);
       // run: arms pump harder, elbows bent
-      const pump = run && !van ? 1.25 : 1;
+      const pump = van ? 1 : 1 + 0.25 * rk;
       rx("right_arm", ((anti * amt * pump + bobX) * (1 - k) - 1.5 * k) * rK); rx("left_arm", ((swing * amt * pump - bobX) * (1 - k) - 1.5 * k) * lK);
       ry("right_arm", -0.1 * k * rK); ry("left_arm", 0.5 * k * lK);
       rz("right_arm", bobZ * (0.4 + 0.6 * rK)); rz("left_arm", -bobZ * (0.4 + 0.6 * lK));
       // elbows: a relaxed bend that breathes, more as the arm swings forward on a walk, straight when aiming
-      const runE = run ? -0.75 : 0, wE = run ? 0.25 : 0.5;
+      const runE = -0.75 * rk, wE = 0.5 - 0.25 * rk;
       const eR = van ? 0 : (-0.14 + runE - 0.05 * Math.sin(age * 0.067 + seed) - wE * walkK * Math.max(0, -anti)) * (1 - k);
       const eL = van ? 0 : (-0.14 + runE - 0.05 * Math.sin(age * 0.061 + seed * 1.3) - wE * walkK * Math.max(0, -swing)) * (1 - k);
       bend("right_arm", eR * rK + (ac?.rE ?? 0)); bend("left_arm", eL * lK + (ac?.lE ?? 0));
@@ -461,12 +464,13 @@ const trailMesh = () => {
   return m;
 };
 /** two points on the held blade (tip, mid-blade), on the right hand the game's handheld way */
-const trailProbeOf = (parts: Map<string, THREE.Group>): TrailProbe | null => {
+const trailProbeOf = (parts: Map<string, THREE.Group>, weapon?: string): TrailProbe | null => {
   const arm = parts.get("right_arm");
   if (!arm) return null;
   const b = arm.userData.bend as Bend | undefined, f = handFrame(false, b?.at ?? 0), g = new THREE.Group();
   const tip = new THREE.Object3D(), inner = new THREE.Object3D();
-  tip.position.set(7.5, 7.5, 0); inner.position.set(0.5, 0.5, 0);
+  const w = weapon ? weaponTrail(weapon) : null;
+  tip.position.set(...(w?.tip ?? [7.5, 7.5, 0])); inner.position.set(...(w?.inner ?? [0.5, 0.5, 0]));
   g.add(tip, inner);
   f.add(displayed(g, DISPLAY.handheld, false));
   (b?.low ?? arm).add(f);
@@ -501,7 +505,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     // mc-thunder: the piglin's sword, the charged creeper's swirl shell
     const thunder = buildThunder(model, b.parts, slots);
     const nether = buildNether(model, b.root, slots);
-    return { ...b, digits, size, hands, thunder, nether, skin0: tex[0], trail: { probe: undefined as TrailProbe | null | undefined, mesh: trailMesh() }, blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
+    return { ...b, digits, size, hands, thunder, nether, skin0: tex[0], trail: { probe: undefined as TrailProbe | null | undefined, weapon: undefined as string | undefined, mesh: trailMesh() }, blink: {} as { skins?: [THREE.Texture, THREE.Texture] | null }, face: { rig: undefined as FaceRig | null | undefined } };
   }, [model, skin, slots]);
   const fs = useFrameSize();                                       // picture size (9:16 or 16:9)
   const yawRad = (-facing * Math.PI) / 180;
@@ -527,6 +531,14 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   if (model.rig === "humanoid") {
     const a = pose.age, sd = pose.seed;
     if (pose.vanilla) { /* the game: body upright, no sprint lean or bob, no idle sway */ }
+    else if (pose.runK !== undefined && pose.stride !== undefined) {
+      // smoothMove: lean, bob and hip roll follow the stride and fade with the gait; the idle breath fills the rest
+      const ph = pose.stride * 0.6662, w = Math.min(1, (pose.amt ?? 0) / 0.5), i = 1 - w;
+      body.pitch += 0.2 * pose.runK * w + 0.03 * w + Math.sin(a * 0.13 + sd + 1) * 0.008 * i;
+      body.dy += (0.03 + 0.04 * pose.runK) * w * Math.abs(Math.sin(ph)) + Math.sin(a * 0.13 + sd) * 0.004 * i;
+      body.roll += 0.035 * w * Math.sin(ph) + Math.sin(a * 0.04 + sd) * 0.018 * i;
+      body.yaw += 0.06 * w * Math.cos(ph);
+    }
     else if (pose.action === "run") { const ph = a * 0.85 * 0.6662; body.pitch += 0.22; body.dy += 0.05 * Math.abs(Math.sin(ph)); body.roll += 0.04 * Math.sin(ph); }
     else if (pose.action === "idle") { body.roll += Math.sin(a * 0.04 + sd) * 0.018; body.dy += Math.sin(a * 0.13 + sd) * 0.004; body.pitch += Math.sin(a * 0.13 + sd + 1) * 0.008; }
   } else if (model.idle === "witch" && pose.action === "idle") {
@@ -577,12 +589,12 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     // hand items: crossbow sprite, axe, sword, the player's act items (pop-in scale, the shield's block blend)
     const hs = built.hands;
-    hs.crossbow.forEach((g, i) => { g.visible = rs.armed && rs.crossbow === i; g.scale.setScalar(1); });
+    hs.crossbow.forEach((g, i) => { g.visible = rs.armed && rs.crossbow === i && !gear?.held; g.scale.setScalar(1); });
     for (const [key, e] of hs.items) {
       const [side, item] = key.split("|");
       if (item.startsWith("item/crossbow")) continue;
       let k = 0;
-      if (item === "item/iron_axe") k = rs.armed ? 1 : 0;
+      if (item === "item/iron_axe") k = rs.armed && !gear?.held ? 1 : 0;
       else if (model.rig === "vex") k = 1;
       else { const h = rs.hands[side as "r" | "l"]; k = h && h.key === item ? h.k : 0; }
       // the gear already holds this item in that hand (a shield): the gear draws it
@@ -784,7 +796,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   useLayoutEffect(() => {
     const mesh = built.trail.mesh;
     if (!trail || trail.alpha <= 0.01) { mesh.visible = false; return; }
-    if (built.trail.probe === undefined) built.trail.probe = trailProbeOf(built.parts);
+    const wid = gear?.held?.startsWith("sculpt/") ? gear.held.slice(7) : undefined, wd = wid ? weaponOf(wid) : undefined;
+    if (built.trail.probe === undefined || built.trail.weapon !== wid) { built.trail.probe = trailProbeOf(built.parts, wid); built.trail.weapon = wid; }
     const pr = built.trail.probe;
     if (!pr) { mesh.visible = false; return; }
     const saved: [THREE.Object3D, THREE.Euler, THREE.Vector3][] = [];
@@ -796,7 +809,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     built.root.updateMatrix();
     const n = Math.max(2, Math.min(TRAIL_N, Math.round((trail.s1 - trail.s0) * 4) + 1));
     const P = mesh.geometry.getAttribute("position") as THREE.BufferAttribute, C = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
-    const col = new THREE.Color(trail.color), b0 = ac?.body, hipY = 0.75;
+    // a sculpted weapon draws its sweep in its own glow colour, bright enough to bloom, with a white-hot edge
+    const col = new THREE.Color(wd && trail.color === "#dff6ff" ? wd.glow : trail.color), hot = wd ? 2.6 : 1, b0 = ac?.body, hipY = 0.75;
     const cy = Math.cos(yawRad), sy = Math.sin(yawRad);
     for (let i = 0; i < TRAIL_N; i++) {
       const j = Math.min(i, n - 1), s = trail.s0 + ((trail.s1 - trail.s0) * j) / (n - 1);
@@ -817,7 +831,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       P.setXYZ(2 * i, tip.x, tip.y, tip.z); P.setXYZ(2 * i + 1, inn.x, inn.y, inn.z);
       // newest samples brightest; the outer edge bright, fading to nothing at mid-blade
       const v = trail.alpha * Math.pow(j / (n - 1), 0.8) * 0.9;
-      C.setXYZ(2 * i, col.r * v, col.g * v, col.b * v); C.setXYZ(2 * i + 1, col.r * v * 0.15, col.g * v * 0.15, col.b * v * 0.15);
+      const e = wd ? 0.35 * v : 0;
+      C.setXYZ(2 * i, col.r * v * hot + e, col.g * v * hot + e, col.b * v * hot + e); C.setXYZ(2 * i + 1, col.r * v * 0.15 * hot, col.g * v * 0.15 * hot, col.b * v * 0.15 * hot);
     }
     P.needsUpdate = true; C.needsUpdate = true;
     for (const [o, r, p] of saved) { o.rotation.copy(r); o.position.copy(p); }

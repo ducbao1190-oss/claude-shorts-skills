@@ -3,6 +3,9 @@
 // (the outgoing shot runs on under it), with the voice underneath. The camera is never locked off: it settles in fast
 // at the cut (eased, no jolt), then creeps in and drifts. The cast act out the plan's events (swing / reach, blink,
 // expression changes eased with a blink) over idle life (breath lean, head tilt, hat drag); mobs keep their own idle.
+import { AnimeLayer, AnimeScreen, animeFilter } from "./AnimeFx";
+import { Armies } from "./Army";
+import { smoothPathAt, type SmoothState } from "./smoothMove";
 import React, { useLayoutEffect } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, Audio, Easing, Freeze, Sequence, interpolate, staticFile, useCurrentFrame, type CalculateMetadataFunction } from "remotion";
@@ -416,10 +419,13 @@ const Burst: React.FC<{ f: number; at: [number, number, number]; colors: string[
 const MOB_BODY: Record<string, { hw: number; h: number }> = { zombie: { hw: 0.5, h: 2.0 }, player: { hw: 0.5, h: 2.0 }, skeleton: { hw: 0.5, h: 2.0 }, witch: { hw: 0.47, h: 2.4 }, creeper: { hw: 0.4, h: 1.7 },
   pillager: { hw: 0.5, h: 2.0 }, vindicator: { hw: 0.5, h: 2.0 }, evoker: { hw: 0.5, h: 2.0 }, ravager: { hw: 1.0, h: 2.2 }, vex: { hw: 0.3, h: 0.8 } };
 
+/** where a mob's path has it (smoothMove shots: on the continuous track, smoothMove.ts) */
+const mobPathAt = (d: ShotDirection | undefined, id: string, f: number) => (d?.smoothMove ? smoothPathAt(d.mobs?.[id], f) : pathAt(d?.mobs?.[id], f));
+
 const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn: number; dir?: ShotDirection; worlds?: WorldMap; fx?: FxTex; rt?: RaidTex; /** itw-02 direction-wide fog default */ atmoAll?: import("./types").AtmoSpec | false; /** itw-02 direction-wide imagineKeep */ keepTexAll?: string[]; /** mc-chickenfall: the direction's top fields, its textures */ chickTop?: Direction | null; ct?: ChickTex }> = ({ shot, lw, fps, fadeIn, dir: dir0, worlds = {}, fx = NO_FX, rt = NO_RAID, atmoAll, keepTexAll, chickTop, ct = NO_CHICK }) => {
   // combat (mobs/combat.ts): a knockback adds its red hurt flash, a bowShoot its flying arrow (RaidFx arrows)
   const posOf = React.useCallback((id: string, f: number) => {
-    const p = pathAt(dir0?.mobs?.[id], f), m = lw.world.mobs.find((x) => x.id === id);
+    const p = mobPathAt(dir0, id, f), m = lw.world.mobs.find((x) => x.id === id);
     return p ? { at: p.at as [number, number, number], facing: p.facing ?? m?.facing ?? 0 } : m ? { at: m.at, facing: m.facing } : null;
   }, [dir0, lw]);
   const dir = React.useMemo(() => withCombat(dir0, posOf), [dir0, posOf]);
@@ -443,7 +449,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     for (const [id, acts] of Object.entries(dir?.acts ?? {})) for (const a of acts) {
       if (a.kind !== "poof" || !a.drop) continue;
       // where the mob is drawn at the poof: its flow (R13) when one moves it then, else its keys, else the set
-      const P = poofFrame(a), wm = lw.world.mobs.find((m) => m.id === id), p = pathAt(dir?.mobs?.[id], P), fl = flowAt(dir?.flows?.[id], P, hashId(id));
+      const P = poofFrame(a), wm = lw.world.mobs.find((m) => m.id === id), p = mobPathAt(dir, id, P), fl = flowAt(dir?.flows?.[id], P, hashId(id));
       const at = fl?.at ?? p?.at ?? wm?.at, facing = fl?.facing ?? p?.facing ?? wm?.facing ?? 0;
       if (!at) continue;
       const kind = wm?.mob ?? "zombie", size = MOB_BODY[kind] ?? MOB_BODY.zombie;
@@ -455,7 +461,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
   }, [dir, lw]); // eslint-disable-line react-hooks/exhaustive-deps
   /** an actor's feet this frame: its mob path, else where the set puts it (mob or cast) */
   const actorAt = (id: string, f: number): [number, number, number] | null =>
-    flowAt(dir?.flows?.[id], f, hashId(id))?.at ?? pathAt(dir?.mobs?.[id], f)?.at ?? lw.world.mobs.find((m) => m.id === id)?.at ?? lw.world.characters.find((c) => c.id === id)?.at ?? null;
+    flowAt(dir?.flows?.[id], f, hashId(id))?.at ?? mobPathAt(dir, id, f)?.at ?? lw.world.mobs.find((m) => m.id === id)?.at ?? lw.world.characters.find((c) => c.id === id)?.at ?? null;
   // mc-raid Wave A (RaidFx.tsx): shock breaks join the shot's waves; arrow hits are hurt acts; this shot's camera pose
   const allWaves = React.useMemo(() => { const w = [...(dir?.waves ?? []), ...shockWaves(dir), ...mountainWaves(dir)]; return w.length ? w : undefined; }, [dir]);
   const hitActs = React.useMemo(() => {
@@ -481,7 +487,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     return s;
   }, [dir, lw, cutSig, bfx, allWaves]); // eslint-disable-line react-hooks/exhaustive-deps
   const mobCues0 = (id: string, f: number): MobCue | undefined => {
-    const p = pathAt(dir?.mobs?.[id], f, !!dir?.gaitSync, dir?.motion === "vanilla"), eye = dir?.eyes?.find((e) => e.mob === id), boom = boomCue(dir, id, f);
+    const p: SmoothState | null = dir?.smoothMove ? smoothPathAt(dir?.mobs?.[id], f) : pathAt(dir?.mobs?.[id], f, !!dir?.gaitSync, dir?.motion === "vanilla"), eye = dir?.eyes?.find((e) => e.mob === id), boom = boomCue(dir, id, f);
     const acts = hitActs[id] ? [...(dir?.acts?.[id] ?? []), ...hitActs[id]] : dir?.acts?.[id];
     const held = heldAt(dir?.held?.[id], f), tip = dir?.tip?.[id], fl = flowAt(dir?.flows?.[id], f, hashId(id));
     const pov = povHides(dir, id, f), mark = markerHides(dir, id, f);
@@ -494,7 +500,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     if (fl) { cue.at = fl.at; cue.facing = fl.facing; cue.walk = fl.walk; }
     if (acts) { cue.acts = acts; cue.frame = f; }
     if (p?.gait === "run") cue.run = true;
-    if (p?.stride !== undefined && !fl) { cue.stride = p.stride; cue.speed = p.speed; }
+    if (p?.stride !== undefined && !fl) { cue.stride = p.stride; cue.speed = p.speed; cue.amt = p.amt; cue.runK = p.runK; }
     if (pov) cue.pov = true;
     if (held) { cue.held = held.item; cue.heldPop = held.pop; }
     if (tip) cue.tip = keyed(tip, f, 0);
@@ -543,7 +549,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
   const alt = altRig(lw, chickTop);
   const lightOv = raidLight(dir, frame) ?? (wb?.light ? (() => { const { keys, ...to } = wb.light!; return { to, k: keys?.length ? keyed(keys, frame, 0) : 1 }; })() : undefined) ?? altFogLight(dir, pose0.pos[1], alt);
   // style "vivid" (Vivid.tsx): the shot's own light / atmo / grade win over the look's
-  const vivid = dcam && !lightOv && !dir?.cycle && storm <= 0 ? vividFor(dir?.style, lw.world.sky.preset) : null;
+  const vivid = dcam && !lightOv && !dir?.cycle && storm <= 0 ? vividFor(dir?.style, lw.world.sky.preset, dir?.haze) : null;
   const vSun = vivid ? vividSun(dir?.sunAim ? sunAimDir(dir.sunAim) : SKY[lw.world.sky.preset].sunDir) : undefined;
   const cutBefore = !!dir?.cam?.some((k) => k.cut && frame >= k.f && frame < k.f + 1);
   const camPrev = vivid && frame > 0 && !cutBefore ? camAt(dir!, prevFrame, hashId(shot.shotId)) : null;
@@ -552,7 +558,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
   const cloudsOn = !!cloudSpecOf(dir, chickTop) && !!ct.clouds;
   const cloudR = cloudsOn ? (cloudSpecOf(dir, chickTop) || {}).radius ?? 1200 : 0;
   const clip = (pos: [number, number, number]) => clipFor(dir, pos, cloudR, alt);
-  const facingAt = (id: string, f: number) => flowAt(dir?.flows?.[id], f, hashId(id))?.facing ?? pathAt(dir?.mobs?.[id], f)?.facing ?? lw.world.mobs.find((m) => m.id === id)?.facing ?? 0;
+  const facingAt = (id: string, f: number) => flowAt(dir?.flows?.[id], f, hashId(id))?.facing ?? mobPathAt(dir, id, f)?.facing ?? lw.world.mobs.find((m) => m.id === id)?.facing ?? 0;
   // R11 the imagined freeze: the kept actors move on in colour, the rest hold still at `still` and grey out (McPost)
   const imag0 = imagineAt(dir, frame), keepTex = dir?.imagineKeep ?? keepTexAll;
   const imag = imag0 && keepTex?.length ? { ...imag0, keepTex } : imag0;
@@ -578,14 +584,14 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     filter: `saturate(${1 - 0.3 * dream}) sepia(${0.22 * dream}) brightness(${1 + 0.04 * dream})`,
     transform: `scale(${1 + 0.025 * dream}) rotate(${0.35 * dream * Math.sin(frame / 7)}deg) translate(${2.5 * dream * Math.sin(frame / 9)}px, ${2 * dream * Math.cos(frame / 11)}px)`,
   } : {};
-  const tFilter = tfx ? tapperFilter(dir, frame) : "";
+  const tFilter = [tfx ? tapperFilter(dir, frame) : "", animeFilter(dir?.anime, frame)].filter(Boolean).join(" ");
   if (tFilter) dreamStyle.filter = dreamStyle.filter ? `${dreamStyle.filter} ${tFilter}` : tFilter;
   return (
     <AbsoluteFill style={{ opacity }}>
       <AbsoluteFill style={dreamStyle}>
       <ThreeCanvas width={W} height={H} flat shadows="soft" gl={{ antialias: true, stencil: false }} camera={{ fov: cam.fov, near: 0.05, far: 400, position: cam.position }}>
         {dir?.cam?.length ? <DirectedCam dir={dir} seed={hashId(shot.shotId)} clip={clip} /> : <MovingCam cam={cam} len={shot.endFrame - shot.startFrame} seed={hashId(shot.shotId)} clip={clip} />}
-        <VoxelWorld lw={lw} exclude={exclude} cycle={dir?.cycle ? keysAt(dir.cycle, frame) : undefined} weather={storm > 0 || glow > 0 ? (stormFar > 0 && dcam ? { storm, glow, far: stormFar, farD: Math.hypot(dcam.pos[0] - dcam.look[0], dcam.pos[1] - dcam.look[1], dcam.pos[2] - dcam.look[2]) } : { storm, glow }) : undefined} light={vivid ? { to: vivid.light, k: 1 } : lightOv} shadow={vivid && dcam ? vividShadow(dir!.cam!, dcam.look) : undefined} time={gameTime} noClouds={!!vivid || !!(dir as { noClouds?: boolean } | undefined)?.noClouds} sunAim={dir?.sunAim?.elKeys ? { ...dir.sunAim, el: keysAt(dir.sunAim.elKeys, frame) } : dir?.sunAim} actors={<><ChickScene d={dir} top={chickTop} lw={lw} ct={ct} pose={pose0} actorAt={actorAt} shotStart={shot.startFrame} />{dir?.fires && <Fires lw={lw} specs={dir.fires} fx={fx} />}{(dir?.embers || dir?.lavapops) && <LavaFx embers={dir.embers} pops={dir.lavapops} fx={fx} />}{dir?.storm && <Rain lw={lw} spec={dir.storm} k={storm} fx={fx} cam={dcam} />}{dir?.storm?.hue ? <CopperKeep k={Math.min(1, dir.storm.hue) * storm} /> : null}{dir?.bolts?.map((b, i) => <Bolt key={`bolt${i}`} spec={b} />)}{dir?.booms && <Booms lw={lw} worlds={worlds} specs={dir.booms} fx={fx} />}{bfx && <BlockFx lw={lw} specs={bfx} />}{dir?.shatter?.map((sp, i) => <Shatter key={`sh${i}`} lw={lw} spec={sp} />)}{dir?.outlines?.map((o, i) => <Outline key={`o${i}`} {...o} />)}{allWaves && <Waves lw={lw} worlds={worlds} specs={allWaves} fx={fx} />}{dir?.pours?.map((p, i) => <Pour key={`pour${i}`} spec={p} fx={fx} />)}{(wa?.fluids?.length || wa?.contacts?.length) ? <Fluids lw={lw} worlds={worlds} dir={wa} cut={cut} fx={fx} /> : null}{wa?.softOutlines && <SoftOutlines specs={wa.softOutlines} />}{wb?.pistons?.length ? <Pistons specs={wb.pistons} lw={lw} worlds={worlds} fx={fx} /> : null}{wb?.redstone?.length ? <Redstone specs={wb.redstone} pistons={wb.pistons ?? []} fx={fx} /> : null}{wb?.ghostPistons?.length ? <GhostPistons specs={wb.ghostPistons} lw={lw} worlds={worlds} fx={fx} /> : null}{items.length ? <Items items={items} lw={lw} worlds={worlds} fx={fx} actorAt={actorAt} rt={rt} /> : null}<Chests lw={lw} specs={wb?.chests} fx={fx} />{rimLights}{dir?.doors && <Doors lw={lw} worlds={worlds} specs={dir.doors} fx={fx} />}{dir?.buttons && <Buttons lw={lw} worlds={worlds} specs={dir.buttons} />}{split ? <><Freeze frame={Math.round((still ?? 0) * scale)} active={still !== undefined && frame >= still}><Actors lw={split.rest} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} /></Freeze>{split.kept.map((k) => <group key={`keep-${k.id}`} userData={{ raidKeep: keepAt(dir, k.id, frame) }}><Actors lw={k.lw} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} /></group>)}</> : (vivid ? <MobFrames pair={mobPair}><Actors lw={lwFx} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} /></MobFrames> : <Actors lw={lwFx} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} />)}{hasRaidScene(dir) && <RaidScene d={dir!} lw={lw} rt={rt} poseAt={poseAt} />}{tfx && <TapperLayers d={dir} lw={lw} actorAt={actorAt} cam={dcam?.pos ?? cam.position} />}{mfx && <MountainLayers d={dir!} lw={lw} worlds={worlds} fx={fx} cam={dcam?.pos ?? cam.position} exclude={exclude} />}{dir?.dark?.map((d, i) => <Dark key={i} {...d} />)}{dir?.houseProps && <HouseProps specs={dir.houseProps} lw={lw} />}{hasItw04Fx(dir) && <Itw04Layers d={dir!} fx={fx} />}{hasVillagerFx(dir) && <VillagerLayers d={dir!} fx={fx} />}{hasNoSleepFx(dir) && <NoSleepLayers d={dir!} fx={fx} />}{dir?.bursts?.map((b, i) => <Burst key={`b${i}`} {...b} />)}{dir?.particles?.length ? <Particles specs={dir.particles} /> : null}{dir?.rim && <Rim {...dir.rim} />}{dir?.unlit && <UnlitBox spec={dir.unlit} frame={frame} />}{dir?.sky && <NightSky {...dir.sky} />}{dir?.veil && <Veil keys={dir.veil} />}{dir?.mist && <Mist {...dir.mist} cam={camAt(dir, frame, hashId(shot.shotId))} />}{dir?.dig && <Dig lw={lw} {...dir.dig} />}{dir?.mud && <MudSlide spec={dir.mud} />}{hasJoaquinFx(dir) && <JoaquinScene d={dir!} fx={fx} actorAt={actorAt} facingAt={facingAt} />}{dir?.trails?.map((tr) => dir.props?.[tr.prop] ? <Trail key={tr.prop} keys={dir.props[tr.prop]} color={tr.color} len={tr.len} /> : null)}</>} />
+        <VoxelWorld lw={lw} exclude={exclude} cycle={dir?.cycle ? keysAt(dir.cycle, frame) : undefined} weather={storm > 0 || glow > 0 ? (stormFar > 0 && dcam ? { storm, glow, far: stormFar, farD: Math.hypot(dcam.pos[0] - dcam.look[0], dcam.pos[1] - dcam.look[1], dcam.pos[2] - dcam.look[2]) } : { storm, glow }) : undefined} light={vivid ? { to: vivid.light, k: 1 } : lightOv} shadow={vivid && dcam ? vividShadow(dir!.cam!, dcam.look) : undefined} time={gameTime} noClouds={!!vivid || !!(dir as { noClouds?: boolean } | undefined)?.noClouds} sunAim={dir?.sunAim?.elKeys ? { ...dir.sunAim, el: keysAt(dir.sunAim.elKeys, frame) } : dir?.sunAim} actors={<><ChickScene d={dir} top={chickTop} lw={lw} ct={ct} pose={pose0} actorAt={actorAt} shotStart={shot.startFrame} />{dir?.fires && <Fires lw={lw} specs={dir.fires} fx={fx} />}{(dir?.embers || dir?.lavapops) && <LavaFx embers={dir.embers} pops={dir.lavapops} fx={fx} />}{dir?.storm && <Rain lw={lw} spec={dir.storm} k={storm} fx={fx} cam={dcam} />}{dir?.storm?.hue ? <CopperKeep k={Math.min(1, dir.storm.hue) * storm} /> : null}{dir?.bolts?.map((b, i) => <Bolt key={`bolt${i}`} spec={b} />)}{dir?.booms && <Booms lw={lw} worlds={worlds} specs={dir.booms} fx={fx} />}{bfx && <BlockFx lw={lw} specs={bfx} />}{dir?.shatter?.map((sp, i) => <Shatter key={`sh${i}`} lw={lw} spec={sp} />)}{dir?.outlines?.map((o, i) => <Outline key={`o${i}`} {...o} />)}{allWaves && <Waves lw={lw} worlds={worlds} specs={allWaves} fx={fx} />}{dir?.pours?.map((p, i) => <Pour key={`pour${i}`} spec={p} fx={fx} />)}{(wa?.fluids?.length || wa?.contacts?.length) ? <Fluids lw={lw} worlds={worlds} dir={wa} cut={cut} fx={fx} /> : null}{wa?.softOutlines && <SoftOutlines specs={wa.softOutlines} />}{wb?.pistons?.length ? <Pistons specs={wb.pistons} lw={lw} worlds={worlds} fx={fx} /> : null}{wb?.redstone?.length ? <Redstone specs={wb.redstone} pistons={wb.pistons ?? []} fx={fx} /> : null}{wb?.ghostPistons?.length ? <GhostPistons specs={wb.ghostPistons} lw={lw} worlds={worlds} fx={fx} /> : null}{items.length ? <Items items={items} lw={lw} worlds={worlds} fx={fx} actorAt={actorAt} rt={rt} /> : null}<Chests lw={lw} specs={wb?.chests} fx={fx} />{rimLights}{dir?.doors && <Doors lw={lw} worlds={worlds} specs={dir.doors} fx={fx} />}{dir?.buttons && <Buttons lw={lw} worlds={worlds} specs={dir.buttons} />}{split ? <><Freeze frame={Math.round((still ?? 0) * scale)} active={still !== undefined && frame >= still}><Actors lw={split.rest} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} /></Freeze>{split.kept.map((k) => <group key={`keep-${k.id}`} userData={{ raidKeep: keepAt(dir, k.id, frame) }}><Actors lw={k.lw} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} /></group>)}</> : (vivid ? <MobFrames pair={mobPair}><Actors lw={lwFx} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} /></MobFrames> : <Actors lw={lwFx} cues={cues} mobCues={mobCues} propCues={propCues} vanilla={dir?.motion === "vanilla"} />)}{hasRaidScene(dir) && <RaidScene d={dir!} lw={lw} rt={rt} poseAt={poseAt} />}{tfx && <TapperLayers d={dir} lw={lw} actorAt={actorAt} cam={dcam?.pos ?? cam.position} />}{mfx && <MountainLayers d={dir!} lw={lw} worlds={worlds} fx={fx} cam={dcam?.pos ?? cam.position} exclude={exclude} />}{dir?.dark?.map((d, i) => <Dark key={i} {...d} />)}{dir?.houseProps && <HouseProps specs={dir.houseProps} lw={lw} />}{hasItw04Fx(dir) && <Itw04Layers d={dir!} fx={fx} />}{hasVillagerFx(dir) && <VillagerLayers d={dir!} fx={fx} />}{hasNoSleepFx(dir) && <NoSleepLayers d={dir!} fx={fx} />}{dir?.army?.length ? <Armies specs={dir.army} lw={lw} view={{ len: shot.endFrame - shot.startFrame, at: (g) => camAt(dir, g, hashId(shot.shotId), focusOf) }} /> : null}{dir?.anime?.length ? <AnimeLayer specs={dir.anime} actorAt={actorAt} /> : null}{dir?.bursts?.map((b, i) => <Burst key={`b${i}`} {...b} />)}{dir?.particles?.length ? <Particles specs={dir.particles} /> : null}{dir?.rim && <Rim {...dir.rim} />}{dir?.unlit && <UnlitBox spec={dir.unlit} frame={frame} />}{dir?.sky && <NightSky {...dir.sky} />}{dir?.veil && <Veil keys={dir.veil} />}{dir?.mist && <Mist {...dir.mist} cam={camAt(dir, frame, hashId(shot.shotId))} />}{dir?.dig && <Dig lw={lw} {...dir.dig} />}{dir?.mud && <MudSlide spec={dir.mud} />}{hasJoaquinFx(dir) && <JoaquinScene d={dir!} fx={fx} actorAt={actorAt} facingAt={facingAt} />}{dir?.trails?.map((tr) => dir.props?.[tr.prop] ? <Trail key={tr.prop} keys={dir.props[tr.prop]} color={tr.color} len={tr.len} /> : null)}</>} />
         {vivid && vSun && dcam && <><VividSky v={vivid} sun={vSun} frame={shot.startFrame + frame} /><VividLights v={vivid} cam={dcam} sun={vSun} /></>}
         {dir?.cam?.length || dir?.imagine ? <McPost focus={() => { const s = camAt(dir, frame, hashId(shot.shotId), focusOf); return s ? new THREE.Vector3(...s.focus) : null; }} cInf={dir.dof ?? 9} vivid={vivid && vSun ? { v: vivid, sun: vSun, prev: camPrev, pair: mobPair } : undefined} lensAuto={!!vivid || autoLens(dir)} look={{ grade: dir.grade, bloom: dir.bloom, vignette: dir.vignette }} moon={dir.sky?.moon} storm={storm} stormFar={stormFar || undefined} stormHue={dir.storm?.hue || undefined} imagine={imag} bare={!dir.cam?.length} fp={dir.pov?.length ? povFrame(dir, lw, frame, hashId(shot.shotId)) : undefined} shimmer={dir.shimmers?.length ? shimmerAt(dir, frame) : undefined} atmo={underAtmo(dir, frame, pose0.pos[1]) ?? dir.atmo ?? atmoAll ?? vivid?.atmo} /> : null}
       </ThreeCanvas>
@@ -594,6 +600,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
       {tfx && <TapperScreen d={dir} />}
       {dir?.underwater && <JoaquinScreen d={dir} f={frame} camY={pose0.pos[1]} />}
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
+      {dir?.anime?.length ? <AnimeScreen specs={dir.anime} /> : null}
       {dir?.speedlines && <SpeedLines {...dir.speedlines} />}
       {dir && <ChickMarks d={dir} top={chickTop} f={frame} pose={pose0} actorAt={actorAt} facingAt={facingAt} ct={ct} shotStart={shot.startFrame} />}
       {dir?.hud?.map((h, i) => <Hud key={`hud${i}`} {...h} />)}

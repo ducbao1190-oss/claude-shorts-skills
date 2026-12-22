@@ -98,7 +98,8 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   | "flinch"
   //   stance (the fighter's ready pose: feet apart, knees bent, chest turned, the weapon in guard, a light bounce),
   //   cheer (a watching crowd: the weapon arm pumps, hops). Illagers take every combat act too
-  | "stance" | "cheer"
+  // raiseBlade: the weapon slowly lifted overhead, point to the sky, and held there
+  | "stance" | "cheer" | "raiseBlade"
   // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw
   | "glide";
 /** a full-body pose: arm / leg euler offsets (rad, model space ZYX) and joint bends (rad; elbows - = forearm forward,
