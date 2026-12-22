@@ -14,7 +14,7 @@ import { Puffs } from "./Puffs";
 import { raidState, poseRaid, lookAngles, type RaidDefaults, type RaidState, type RootPose } from "./raid";
 import { DISPLAY, displayed, handFrame, setDisplay, shieldItem, spriteItem } from "../props/HandItems";
 import { actHandKeys, syncGear, type GearState } from "./gear";
-import { combatMotes, slashTrailAt } from "./combat";
+import { COMBAT_KINDS, combatMotes, slashTrailAt } from "./combat";
 import { headBanner, ominousBannerTexture } from "../props/Banner";
 import { glowOutline } from "../GlowOutline";
 import { itw2State, peekGlow } from "./itw2";
@@ -117,7 +117,9 @@ const isZombie = (model: MobModel) => model.rig === "humanoid" && model.defaultT
 
 /** the acting offsets for this moment (humanoids only) */
 export const mobActs = (model: MobModel, parts: Map<string, THREE.Group>, at: THREE.Vector3, yawRad: number, acts: Act[] | undefined, frame: number) =>
-  model.rig === "humanoid" ? actOffsets(acts, frame, at, yawRad, parts.get("right_arm")?.position.y ?? 2, isZombie(model)) : null;
+  model.rig === "humanoid" ? actOffsets(acts, frame, at, yawRad, parts.get("right_arm")?.position.y ?? 2, isZombie(model))
+    // an illager fights with the same combat acts (its own acts, swing / aim / cast, stay with mobs/raid.ts)
+    : model.rig === "illager" && acts?.some((a) => COMBAT_KINDS.has(a.kind)) ? actOffsets(acts.filter((a) => COMBAT_KINDS.has(a.kind)), frame, at, yawRad, 2) : null;
 
 /** motion "vanilla" idle head: like a mob's random look-around, it turns to a new spot every ~2.5 s (about a third of
  *  them straight ahead), gets there in ~0.4 s and holds still (yaw, pitch in rad) */
@@ -189,8 +191,9 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
       rx("left_leg", ac.lLeg[0]); ry("left_leg", ac.lLeg[1]); rz("left_leg", ac.lLeg[2]);
     }
     // vanilla: straight legs (only an act bends a knee)
-    bend("right_leg", (van ? 0 : (0.04 + 0.8 * walkK * Math.max(0, sw)) * legK) + (ac?.rKn ?? 0));
-    bend("left_leg", (van ? 0 : (0.04 + 0.8 * walkK * Math.max(0, -sw)) * legK) + (ac?.lKn ?? 0));
+    const straight = van || model.rig === "illager";
+    bend("right_leg", (straight ? 0 : (0.04 + 0.8 * walkK * Math.max(0, sw)) * legK) + (ac?.rKn ?? 0));
+    bend("left_leg", (straight ? 0 : (0.04 + 0.8 * walkK * Math.max(0, -sw)) * legK) + (ac?.lKn ?? 0));
   }
   if (model.rig === "humanoid") {
     const bobZ = Math.cos(age * 0.09) * 0.05 + 0.05, bobX = Math.sin(age * 0.067) * 0.05;
@@ -223,7 +226,7 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   // head: toward the look target, or a slow look-around (never frozen), acting on top
   const head = parts.get(model.head);
   if (head) {
-    const [yaw, pitch] = headAngles(model, at, yawRad, pose, model.rig === "humanoid" ? ac : null);
+    const [yaw, pitch] = headAngles(model, at, yawRad, pose, model.rig === "humanoid" || model.rig === "illager" ? ac : null);
     head.rotation.y += -yaw;
     head.rotation.x += pitch;
     if (model.rig === "humanoid" && ac?.headRoll) head.rotation.z += ac.headRoll;
@@ -477,6 +480,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const tints = [undefined, ...(model.slots ?? []).map((s) => s.tint)];
     const b = buildMob(model, tex, tints);
     if (model.rig === "phantom") phantomEyes(b.root);
+    b.root.userData.mobRoot = true;                                // Vivid.tsx pairs the mobs of two frames by it
     // the body's rest size (blocks, before the model / baby scale): half width incl. arms, height incl. hat
     b.root.updateMatrixWorld(true);
     const box = new THREE.Box3();
@@ -510,6 +514,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   const ms0 = model.scale ?? 1, bs0 = (baby ? 0.5 : 1) * ms0;
   // mc-raid: the raid mobs' state (items, banner, tag, glow, motes, a body off its path: bed, throw, rear)
   const rs: RaidState = raidState(model, pose.acts, frame, pose.age, pose.seed, at, yawRad, bs0, raid);
+  if (model.rig === "illager" && ac && Math.max(ac.rW, ac.lW) > 0) rs.armed = true;    // a combat act unfolds the arms
   // itw-02: tumble (a body off its path), sneeze dust, the see-through peek glow (mobs/itw2.ts)
   const i2 = itw2State(pose.acts, frame, bs0);
   // mc-chickenfall: the fall rig's body, head snaps, chicken acting, the far read and the ghost look (mobs/chick.ts)
@@ -564,7 +569,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     // lying down: the head mostly rests
     if (headG && hb && root && root.lie > 0) { const d = 1 - 0.75 * root.lie; headG.rotation.y = hb.y + (headG.rotation.y - hb.y) * d; headG.rotation.x = hb.x + (headG.rotation.x - hb.x) * d; }
-    poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action);
+    poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action, ac);
     // a villager sitting / lying in bed: the robe's skirt follows the legs (over the lap)
     if (root && model.rig === "villager") {
       const jb = built.parts.get("jacket")?.userData.bend as Bend | undefined;
@@ -773,8 +778,9 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   });
   // combat (mobs/combat.ts): parry sparks and landing dust, and the slash trail (the blade re-posed on the strike's
   // earlier frames, the pose saved and put back, so any frame renders the same alone)
-  const cMotes = model.rig === "humanoid" ? combatMotes(pose.acts, frame, pose.seed) : [];
-  const trail = model.rig === "humanoid" ? slashTrailAt(pose.acts, frame) : null;
+  const fights = model.rig === "humanoid" || model.rig === "illager";
+  const cMotes = fights ? combatMotes(pose.acts, frame, pose.seed) : [];
+  const trail = fights ? slashTrailAt(pose.acts, frame) : null;
   useLayoutEffect(() => {
     const mesh = built.trail.mesh;
     if (!trail || trail.alpha <= 0.01) { mesh.visible = false; return; }
@@ -796,6 +802,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const j = Math.min(i, n - 1), s = trail.s0 + ((trail.s1 - trail.s0) * j) / (n - 1);
       const acS = mobActs(model, built.parts, atV, yawRad, pose.acts, s);
       poseMob(model, built.parts, atV, yawRad, { ...pose, frame: s, age: pose.age - ((frame - s) * 20) / 30 }, acS, acS?.body.pitch ?? 0);
+      if (model.rig === "illager") poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action, acS);   // its arms are posed there
       // the body as it was at s: this frame's placement moved by the acting body offsets' change
       const d = { fwd: (acS?.body.fwd ?? 0) - (b0?.fwd ?? 0), lat: (acS?.body.lat ?? 0) - (b0?.lat ?? 0), dy: (acS?.body.dy ?? 0) - (b0?.dy ?? 0),
         yaw: (acS?.body.yaw ?? 0) - (b0?.yaw ?? 0), pitch: (acS?.body.pitch ?? 0) - (b0?.pitch ?? 0), roll: (acS?.body.roll ?? 0) - (b0?.roll ?? 0) };

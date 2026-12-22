@@ -128,6 +128,13 @@ Ten acts for any mob with arms (`src/minecraft/mobs/combat.ts`), keyed like the 
 - `flinch` (f = struck): the head snaps back, the chest rocks back half a step and springs back, arms out, crit stars.
   You rarely key it: a `swordSlash` or `jumpSlash` with `hit` adds one on each landed hit, with the red flash and a
   `pain` face that hands back to the mob's own emotion keys after 14 frames.
+- `stance` (f..f+len): the ready pose between blows: feet apart, knees bent, the weapon in guard, a light bounce.
+- `cheer` (f..f+len): a watching crowd: the weapon arm pumps every `every` frames, with small hops.
+
+**Full-body blows.** `power` (0..1) on a `swordSlash` turns an arm swing into a lunge on bent legs with the shoulders
+thrown round; on a `parry` it braces the guard. A powered slash that another mob parries on the same frame is caught at
+the blade and thrown back. Illagers take all these acts too (`vindicator` with an axe, `pillager`, `evoker`). For a
+cinematic fight: `power: 1`, `stance` before and after, shots of 2-3 s, and a low camera keyed on an arc round the two.
 
 **Hit-stop.** `"hitstop": true` on a shot freezes the picture on every contact: 2 frames per landed slash, 3 on a parry
 or a knockback, 4 on a jump-slash landing (`"hitstop": 3` = 3 on every hit; an act's own `hitstop` overrides it, `false`
@@ -171,7 +178,7 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
   (the act's `shake`: [amp, len] or `false`).
 - `style: "vivid"` (day, sunset and night sets): an animated-film finish in one switch (`src/minecraft/Vivid.tsx`):
   coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
-  backgrounds and camera motion blur. Use it without `grade`; `sunAim` turns the sun.
+  backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
   so the camera, mobs, acts and effects slow down together.
 - `focusMob` (a mob id, its head) or `focusPoint` (a world point): where the lens focuses. A shot that uses either one
@@ -360,5 +367,6 @@ Untuk satu short utuh, skill `minecraft-story` menyimpan cerita di `projects/<sl
 `scripts/mcshort` (build per section, still kunci, storyboard, render final 2K 60 fps, `scenes.py` untuk video panjang
 16:9 dalam adegan 30-60 dtk + `render_final.mjs --scenes`) serta `scripts/mcsound` (`autocues.py`: SFX otomatis dari
 aksi; `cues.py`: SFX dari tabel `## Cues`; `mix.py`: musik di-duck di bawah VO, -14 LUFS, stems). Skin pemain sendiri: `mc-assets/custom/skins/wide/<nama>.png`.
-Pertarungan: `"hitstop": true` di shot membekukan gambar beberapa frame tiap kena pukul; `hit` di `swordSlash` membuat
+Pertarungan: `"power": 1` di `swordSlash` dan `parry` membuat pukulan seluruh badan, `stance` pose siap, `cheer` penonton
+bersorak (illager juga bisa bertarung). `"hitstop": true` di shot membekukan gambar beberapa frame tiap kena pukul; `hit` di `swordSlash` membuat
 lawan tersentak (kilat merah, wajah kesakitan); `scripts/mcshort/duel.py` menyusun duel dari daftar serangan (demo `McDuel`).

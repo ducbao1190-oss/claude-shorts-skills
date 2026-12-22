@@ -96,6 +96,9 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   // flinch: the hit reaction (head snaps back, a half step back, arms out, crit stars); withCombat adds one on every
   // unparried hit of a swordSlash / jumpSlash with `hit`, with the red flash and a pain face
   | "flinch"
+  //   stance (the fighter's ready pose: feet apart, knees bent, chest turned, the weapon in guard, a light bounce),
+  //   cheer (a watching crowd: the weapon arm pumps, hops). Illagers take every combat act too
+  | "stance" | "cheer"
   // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw
   | "glide";
 /** a full-body pose: arm / leg euler offsets (rad, model space ZYX) and joint bends (rad; elbows - = forearm forward,
@@ -107,6 +110,12 @@ export type Joints = {
 export type Act = {
   /** frame of the beat's key moment: tap / punch / knock contact, the pose reached (idea, sit ...), the blast (fallBack) */
   f: number; kind: ActKind;
+  /** swordSlash, parry, swordBlock: 0 (default) .. 1 = a full-body blow (or a braced guard): a deep lunge on
+   *  bent legs, the shoulders thrown round, the chest into the hit (a cinematic fight) */
+  power?: number;
+  /** swordSlash with power: the hits (frames) another blade stops: the swing is caught at the guard and thrown back.
+   *  Filled in by withCombat from the other mobs' parries; an empty list = never */
+  clash?: number[];
   /** hold / repeat length in frames (wave, talk, point, headDrop, lift, reach; every wave-3 gesture: held this long) */
   len?: number;
   /** "r" (default) or "l" arm; talk/shrug/lift use both */

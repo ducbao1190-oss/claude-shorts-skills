@@ -266,7 +266,7 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
   /** per-shot grade / bloom / vignette (direction.ts ShotDirection) */
   look?: PostLook;
   /** style "vivid" this frame (Vivid.tsx): its grade, sun shafts and camera motion blur (prev = last frame's camera) */
-  vivid?: { v: VividLook; sun: [number, number, number]; prev: { pos: [number, number, number]; look: [number, number, number]; fov: number } | null } }> = ({ focus, cInf = 9, moon, storm = 0, imagine, bare = false, fp, shimmer, atmo, stormFar = 0, stormHue = 0, lensAuto = false, look, vivid }) => {
+  vivid?: { v: VividLook; sun: [number, number, number]; prev: import("./direction").CamPose | null; pair?: { now: THREE.Object3D | null; was: THREE.Object3D | null } } }> = ({ focus, cInf = 9, moon, storm = 0, imagine, bare = false, fp, shimmer, atmo, stormFar = 0, stormHue = 0, lensAuto = false, look, vivid }) => {
   const frame = useCurrentFrame();
   const kf = useMcFrame();
   const { camera, scene } = useThree();
@@ -302,7 +302,7 @@ export const McPost: React.FC<{ focus: () => THREE.Vector3 | null; cInf?: number
     fx.bloom.luminanceMaterial.threshold = vivid ? Math.max(tn.bloomT, 0.9) : tn.bloomT;
     if (vivid) {
       fx.rays.sync(camera, vivid.sun, vivid.v.sun, vivid.v.rays);
-      fx.blur.sync(camera as THREE.PerspectiveCamera, vivid.prev, fx.lens.pre.focus, 0.5);
+      fx.blur.sync(camera as THREE.PerspectiveCamera, vivid.prev, 0.5, vivid.pair);
     }
     const fogK = stormHue > 0 ? Math.min(1, storm * (1 + 0.7 * Math.min(1, stormHue))) : storm;
     (fx.atmo.uniforms.get("fogCol")!.value as THREE.Color).copy(ATMO_FOG).lerp(ATMO_STORM, fogK);

@@ -69,7 +69,8 @@ RULES = {
 # a figure's hurt voice: the game's sound folder per mob (default mob_<mob>_hurt*)
 VOICE = {"player": "damage_hit*", "ender_dragon": "mob_enderdragon_hit*", "ghast": "mob_ghast_scream*",
          "blaze": "mob_blaze_hit*", "piglin_brute": "mob_piglin_brute_hurt*", "zombified_piglin": "mob_zombified_piglin_hurt*",
-         "wither_skeleton": "mob_wither_skeleton_hurt*", "card": None}
+         "wither_skeleton": "mob_wither_skeleton_hurt*", "vindicator": "mob_vindication_illager_hurt*",
+         "evoker": "mob_evocation_illager_hurt*", "card": None}
 
 
 def slash_hits(a):

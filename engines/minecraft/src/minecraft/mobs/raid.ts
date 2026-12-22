@@ -15,7 +15,7 @@
 //   any mob  glowing (outline), tag (name tag), captain (ominous banner on the head), phase
 import * as THREE from "three";
 import type { MobModel } from "./models";
-import type { Act } from "./acts";
+import type { Act, ActOffsets } from "./acts";
 import { rnd, type Puff } from "./life";
 
 const sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
@@ -381,7 +381,7 @@ const throwRoot = (A: Act[], frame: number, s: number): RootPose | null => {
 // ------------------------------------------------------------------ poses (after poseMob's generic pass)
 const clampV = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 /** set the new rigs' part rotations for this moment (age in ticks); parts were reset by poseMob */
-export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: RaidState, age: number, seed: number, action: "idle" | "walk" | "run") => {
+export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: RaidState, age: number, seed: number, action: "idle" | "walk" | "run", ac: ActOffsets | null = null) => {
   const P = (n: string) => parts.get(n);
   if (model.rig === "illager") {
     const arms = P("arms"), ra = P("right_arm"), la = P("left_arm"), head = P("head");
@@ -418,8 +418,12 @@ export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: R
         const w = rs.cast, cr: [number, number, number] = [Math.cos(age * 0.6662) * 0.25, 0, 2.3561945], cl: [number, number, number] = [Math.cos(age * 0.6662) * 0.25, 0, -2.3561945];
         r = [r[0] + (cr[0] - r[0]) * w, r[1] * (1 - w), r[2] + (cr[2] - r[2]) * w]; l = [l[0] + (cl[0] - l[0]) * w, l[1] * (1 - w), l[2] + (cl[2] - l[2]) * w];
       }
-      ra.rotation.x += r[0]; ra.rotation.y += r[1]; ra.rotation.z += r[2];
-      la.rotation.x += l[0]; la.rotation.y += l[1]; la.rotation.z += l[2];
+      // a combat act (combat.ts) takes the arms over by its weight
+      const rk = 1 - Math.min(1, ac?.rW ?? 0), lk = 1 - Math.min(1, ac?.lW ?? 0);
+      ra.rotation.x += r[0] * rk + (ac?.r[0] ?? 0); ra.rotation.y += r[1] * rk + (ac?.r[1] ?? 0); ra.rotation.z += r[2] * rk + (ac?.r[2] ?? 0);
+      la.rotation.x += l[0] * lk + (ac?.l[0] ?? 0); la.rotation.y += l[1] * lk + (ac?.l[1] ?? 0); la.rotation.z += l[2] * lk + (ac?.l[2] ?? 0);
+      const bend = (g: THREE.Group, v: number) => { const b = g.userData.bend as { mid: THREE.Bone; low: THREE.Bone } | undefined; if (b) { b.mid.rotation.x = v / 2; b.low.rotation.x = v; } };
+      if (ac) { bend(ra, ac.rE); bend(la, ac.lE); }
     }
     // the robe sways from the hips (hem clear of the legs), the nose twitches a little
     const jb = P("jacket")?.userData.bend as { mid: THREE.Bone; low: THREE.Bone } | undefined;

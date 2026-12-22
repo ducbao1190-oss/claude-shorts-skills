@@ -15,12 +15,15 @@
 //               `n` f (default by distance) with an `arc`; `hit` = a mob id it hits (that mob gets a hurt)
 //   flinch      f = struck: the head snaps back, the chest rocks back half a step and springs back, arms out (~12 f);
 //               swordSlash / jumpSlash `hit` = <mob> add one per unparried hit (withCombat), with a red flash + pain face
+//   stance      f..f+len: the ready pose, feet apart on bent knees, chest turned, weapon in guard, a light bounce
+//   cheer       f..f+len: a watcher's weapon arm pumps up, with small hops (`every` = the beat, default 14 f)
+// A swordSlash with `power` (0..1) is a full-body blow. Illagers (vindicator, pillager, evoker) take all of these too.
 // The displacements (jumpSlash / dodgeRoll / knockback `dist`) stay after the act; scripts/mccheck/gate.py follows them.
 import * as THREE from "three";
 import type { Act, ActOffsets } from "./acts";
 import type { Puff } from "./life";
 
-export const COMBAT_KINDS = new Set<string>(["sprint", "swordDraw", "swordSlash", "swordBlock", "parry", "jumpSlash", "dodgeRoll", "knockback", "bowShoot", "flinch"]);
+export const COMBAT_KINDS = new Set<string>(["sprint", "swordDraw", "swordSlash", "swordBlock", "parry", "jumpSlash", "dodgeRoll", "knockback", "bowShoot", "flinch", "stance", "cheer"]);
 export type SlashDir = "right" | "left" | "down" | "up";
 
 type A4 = [number, number, number, number];
@@ -53,6 +56,8 @@ const SLASH: Record<SlashDir, { a: A4; b: A4; y0: number; y1: number; p: number 
 };
 const SEQ: SlashDir[] = ["right", "left", "down"];
 const BLOCK: A4 = [-1.75, -0.7, 0, -1.25];
+/** the braced guard (power): the forearm out in front, the blade upright across the face */
+const BRACE: A4 = [-1.05, -0.75, 0.15, -0.6];
 const TUCK_ARM: A4 = [-1.0, -0.3, 0.2, -1.6];
 
 /** the hits of a slash act: frame of each contact and its direction */
@@ -66,6 +71,8 @@ const STRIKE0 = 2.5, STRIKE1 = 1.5;
 /** how far a strike carries past its end pose (the follow-through), settling back over a few frames */
 const OVERSHOOT = 0.14;
 const strikeK = (u: number) => (1 + OVERSHOOT) * (1 - (1 - c01(u)) ** 3);
+/** a blow caught on a guard: half way through at the contact, thrown back a little, then held there */
+const clashK = (dt: number) => (dt < 0 ? 0.52 * sm((dt + STRIKE0) / STRIKE0) : 0.52 - 0.3 * Math.exp(-dt / 5) * Math.min(1, dt / 1.5));
 const settleK = (dt: number) => 1 + OVERSHOOT * Math.exp(-Math.max(0, dt) / 2.5);
 const mixY = (y0: number, y1: number, k: number) => y0 + (y1 - y0) * k;
 
@@ -76,21 +83,24 @@ const slashPose = (a: Act, frame: number): { arm: A4; yaw: number; pitch: number
   const hits = slashHits(a), last = hits[hits.length - 1], hold = a.len ?? 4;
   const w = env(frame - hits[0].hf, 8, last.hf - hits[0].hf + STRIKE1 + hold, a.eout ?? 8) * (a.amt ?? 1);
   if (w <= 0) return null;
+  const caught = (h: { hf: number }) => !!a.clash?.some((c) => Math.abs(c - h.hf) <= 1.5);
+  /** how far hit h has swung (0 wound .. 1 through) after its strike began */
+  const swung = (h: { hf: number }) => (caught(h) ? clashK(frame - h.hf) : settleK(frame - h.hf - STRIKE1));
   let i = hits.findIndex((h) => frame < h.hf + STRIKE1);
   if (i < 0) i = hits.length;
   let arm: A4, yaw: number, pitch = 0, coil = 0;
-  if (i === hits.length) { const s = SLASH[last.dir], k = settleK(frame - last.hf - STRIKE1); arm = mix(s.a, s.b, k); yaw = mixY(s.y0, s.y1, k); }
+  if (i === hits.length) { const s = SLASH[last.dir], k = swung(last); arm = mix(s.a, s.b, k); yaw = mixY(s.y0, s.y1, k); }
   else {
     const h = hits[i], s = SLASH[h.dir], u = (frame - (h.hf - STRIKE0)) / (STRIKE0 + STRIKE1);
     if (u >= 0) {
       // the strike: a fast ease past the end pose, the lean peaks on the contact
-      const k = strikeK(u);
+      const k = caught(h) ? clashK(frame - h.hf) : strikeK(u);
       arm = mix(s.a, s.b, k); yaw = mixY(s.y0 * 1.25, s.y1, k); pitch = s.p * bump(u);
       coil = 1 - c01(u * 2);
     } else {
       // the wind-up into this hit: from guard (first hit) or from the previous follow-through, coiled 25 % past
       const prev = i ? SLASH[hits[i - 1].dir] : null;
-      const pk = prev ? settleK(frame - hits[i - 1].hf - STRIKE1) : 0;
+      const pk = prev ? swung(hits[i - 1]) : 0;
       const from: A4 = prev ? mix(prev.a, prev.b, pk) : GUARD, y0 = prev ? mixY(prev.y0, prev.y1, pk) : 0;
       const t0 = i ? hits[i - 1].hf + STRIKE1 : h.hf - STRIKE0 - 8, k = over((frame - t0) / Math.max(1, h.hf - STRIKE0 - t0), 1.2);
       arm = mix(from, s.a, k); yaw = y0 + (s.y0 * 1.25 - y0) * k;
@@ -104,6 +114,16 @@ const slashPose = (a: Act, frame: number): { arm: A4; yaw: number; pitch: number
     lunge = Math.max(lunge, t < -3 || t > 9 ? 0 : t <= 1 ? sm((t + 3) / 4) : 1 - sm((t - 1) / 8));
   }
   return { arm, yaw, pitch, w, lunge, coil };
+};
+
+/** legs apart front to back with both feet on the floor: `lead` steps in front, s = 0..1 (1 = a deep lunge); returns
+ *  the hip drop (blocks) */
+const split = (set: CombatCtx["set"], lead: "r" | "l", s: number, w: number): number => {
+  const fA = -0.95 * s, fK = 0.85 * s, bA = 0.62 * s, bK = 0.12 * s, F: Ch = lead === "r" ? "rl" : "ll", B: Ch = lead === "r" ? "ll" : "rl";
+  const out = lead === "r" ? 1 : -1;
+  set(F, [fA, 0.05 * out, 0.06 * out * s, fK], w); set(B, [bA, -0.25 * out * s, -0.1 * out * s, bK], w);
+  const hang = (a: number, k: number) => 0.375 * (Math.cos(a) + Math.cos(a + k));
+  return -(0.75 - Math.max(hang(fA, fK), hang(bA, bK))) * w;
 };
 
 /** the knockback's flight / lying / getting up, shared with the gate (python mirrors it) */
@@ -171,14 +191,19 @@ export const combatPose = (a: Act, frame: number, x: CombatCtx) => {
     case "swordSlash": {
       const s = slashPose(a, frame);
       if (!s) return;
-      const sg = side === "r" ? 1 : -1;
-      const L = (a.lunge ?? 0.25) * s.lunge;
+      const sg = side === "r" ? 1 : -1, pw = a.power ?? 0;
+      const L = (a.lunge ?? 0.25 + 0.35 * pw) * s.lunge;
+      if (pw > 0) {
+        // a full-body blow: from a wide base into a deep lunge, the shoulders far round and back through, leaning in
+        const drop = split(set, side === "r" ? "l" : "r", (0.45 + 0.55 * s.lunge) * pw, s.w);
+        body(drop - 0.05 * s.coil * pw * s.w, (0.2 * s.lunge - 0.06 * s.coil) * pw * s.w, -sg * 0.12 * s.yaw * 2 * pw * s.w, sg * s.yaw * 0.9 * pw * s.w);
+      }
       set(S, pose(s.arm), s.w);
       // the off arm swings back against the strike (balance), the hips sink on the wind-up, the chest leans into the hit
       set(O, other([0.35 - 0.5 * s.lunge, -0.2, 0.25 + 0.15 * s.coil, -0.5]), s.w * 0.7);
       body((-0.03 - 0.07 * s.coil - 0.04 * s.lunge) * s.w, (0.04 + s.pitch - 0.05 * s.coil + 0.1 * s.lunge) * s.w, 0, sg * s.yaw * s.w, L * s.w);
       // the step: the off-side foot leads (a right-handed slash steps in on the left), the back knee bends
-      if (s.lunge > 0.01) {
+      if (s.lunge > 0.01 && pw <= 0) {
         set(side === "r" ? "ll" : "rl", [-0.55 * s.lunge, 0, 0, 0.45 * s.lunge], s.w);
         set(side === "r" ? "rl" : "ll", [0.4 * s.lunge, 0, 0, 0.25 * s.lunge], s.w);
       }
@@ -193,9 +218,17 @@ export const combatPose = (a: Act, frame: number, x: CombatCtx) => {
       const w = env(t + (a.kind === "parry" ? 4 : 0), 4, a.len ?? (a.kind === "parry" ? 10 : 20), a.eout ?? 8) * k;
       if (w <= 0) return;
       const kick = a.kind === "parry" && t >= 0 ? Math.exp(-t / 3) * Math.min(1, t + 0.5) : 0;
-      set(S, pose([BLOCK[0] + 0.45 * kick, BLOCK[1] + 0.2 * kick, BLOCK[2], BLOCK[3] - 0.3 * kick]), w);
+      const g0 = mix(BLOCK, BRACE, a.power ?? 0);
+      set(S, pose([g0[0] + 0.45 * kick, g0[1] + 0.2 * kick, g0[2], g0[3] - 0.3 * kick]), w);
       set(O, other([-0.5, -0.3, 0, -0.9]), w * 0.6);
       body(-0.03 * w, 0.05 * w - 0.08 * kick, 0, 0, -0.06 * kick);
+      if (a.power) {
+        // braced: a wide base under the guard, driven back and down by the blow, the off hand behind the blade
+        const pw = a.power, sg = side === "r" ? 1 : -1, drop = split(set, side === "r" ? "l" : "r", (0.6 + 0.2 * kick) * pw, w);
+        body(drop - 0.05 * kick * pw, (0.1 - 0.16 * kick) * pw * w, 0, -sg * 0.3 * pw * w, -0.16 * kick * pw);
+        o.head[0] += sg * 0.3 * pw * w;
+        set(O, other([-1.35, -0.55, 0, -0.9]), w * 0.8 * pw);
+      }
       o.head[1] += -0.05 * kick;
       return;
     }
@@ -256,6 +289,25 @@ export const combatPose = (a: Act, frame: number, x: CombatCtx) => {
       o.head[1] += 0.3 * fl - 0.35 * lieK;
       return;
     }
+    case "stance": {
+      const w = env(t, a.ein ?? 6, a.len ?? 40, a.eout ?? 6) * k;
+      if (w <= 0) return;
+      const b = Math.sin(frame * 0.24 + a.f), sg = side === "r" ? 1 : -1;
+      const drop = split(set, side === "r" ? "l" : "r", 0.5 + 0.05 * b, w);
+      set(S, pose([-1.15 + 0.05 * b, -0.25, 0.1, -0.95]), w); set(O, other([-0.75 - 0.05 * b, -0.35, 0.15, -1.2]), w);
+      body(drop, (0.12 + 0.015 * b) * w, 0, sg * -0.38 * w);
+      o.head[0] += sg * 0.38 * w; o.head[1] += -0.08 * w;
+      return;
+    }
+    case "cheer": {
+      const w = env(t, 5, a.len ?? 60, 8) * k;
+      if (w <= 0) return;
+      const B = a.every ?? 14, u = (((t % B) + B) % B) / B, hop = bump(u * 1.6), pump = Math.sin(u * 2 * Math.PI);
+      set(S, pose([-2.7 - 0.3 * pump, 0.1, 0.15, -0.35 + 0.3 * pump]), w); set(O, other([-0.9 - 0.4 * pump, -0.2, 0.3, -1.1]), w);
+      set("rl", [-0.12 * hop, 0, 0.05, 0.3 * hop], w); set("ll", [-0.05 * hop, 0, -0.05, 0.2 * hop], w);
+      body(0.13 * hop * w, -0.05 * w);
+      return;
+    }
     case "flinch": {
       if (t < 0 || t > 14) return;
       // a 1.5 f snap, then a springy decay; `side` = the side the blow comes from (default its right)
@@ -310,10 +362,11 @@ export const combatMotes = (acts: Act[] | undefined, frame: number, seed: number
     const t = frame - a.f, sd = seed + a.f;
     if (a.kind === "parry" && t >= 0 && t < 12) {
       const sx = (a.side ?? "r") === "r" ? -0.15 : 0.15;
-      for (let j = 0; j < 22; j++) {
+      const pw = a.power ?? 0;
+      for (let j = 0; j < 22 + 26 * pw; j++) {
         const u = t / (5 + r(sd, j) * 7);
         if (u >= 1) continue;
-        const ang = r(sd, j + 20) * Math.PI * 2, sp = 0.5 + 0.8 * r(sd, j + 40);
+        const ang = r(sd, j + 20) * Math.PI * 2, sp = (0.5 + 0.8 * r(sd, j + 40)) * (1 + 0.8 * pw * r(sd, j + 80));
         out.push({ p: [sx + Math.cos(ang) * sp * u, 1.6 + Math.sin(ang) * sp * u * 0.8 - 0.5 * u * u, 0.7 + 0.35 * u], s: (0.07 + 0.06 * r(sd, j + 60)) * (1 - u), g: 1, c: j % 3 ? [1, 0.85, 0.45] : [1, 1, 0.9] });
       }
     }
@@ -406,6 +459,16 @@ export const withCombat = <D extends DirLike>(d: D | undefined, posAt: (id: stri
     emotion ??= { ...(d.emotion ?? {}) };
     emotion[v] = out.sort((x, y) => x.f - y.f);
   }
+  // blade on blade: a full-body blow that another mob parries on the frame is caught there, not swung through
+  for (const [id, list] of Object.entries(d.acts)) list.forEach((a, i) => {
+    if (a.kind !== "swordSlash" || !a.power || a.clash) return;
+    const met = slashHits(a).map((h) => h.hf).filter((f) => Object.entries(d.acts!).some(([o, l]) => o !== id && l.some((b) => b.kind === "parry" && Math.abs(b.f - f) <= 1)));
+    if (!met.length) return;
+    acts ??= { ...d.acts };
+    const next = [...(acts[id] ?? list)];
+    next[i] = { ...next[i], clash: met };
+    acts[id] = next;
+  });
   for (const [id, list] of Object.entries(d.acts)) for (const a of list) {
     if (a.kind === "knockback" || a.kind === "jumpSlash" || a.kind === "dodgeRoll") {
       // the move fixed in world blocks at the act's frame; a knockback's red hurt flash (no shove: the act moves it)

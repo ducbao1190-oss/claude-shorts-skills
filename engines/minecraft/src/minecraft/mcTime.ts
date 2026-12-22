@@ -18,7 +18,17 @@ export const useMcFrame = () => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const warp = React.useContext(WarpCtx);
-  const k = fps === KEY_FPS ? f : (f * KEY_FPS) / fps;
+  const back = React.useContext(BackCtx);
+  const k = (Math.max(0, f - back) * KEY_FPS) / fps;
+  return warp ? storyFrame(warp, k) : k;
+};
+
+/** everything below shows the picture `n` output frames ago (Vivid.tsx: where each mob was, for its motion blur) */
+const BackCtx = React.createContext(0);
+export const FramesBack: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => React.createElement(BackCtx.Provider, { value: n }, children);
+/** the key frame shown one output frame ago (story time: equal to this one inside a hit-stop) */
+export const usePrevMcFrame = () => {
+  const f = useCurrentFrame(), { fps } = useVideoConfig(), warp = React.useContext(WarpCtx), k = (Math.max(0, f - 1) * KEY_FPS) / fps;
   return warp ? storyFrame(warp, k) : k;
 };
 
