@@ -322,7 +322,7 @@ const buildGeo = (cells: RCell[], solid: (x: number, y: number, z: number) => bo
     if (!b.pos.length) continue;
     geo.addGroup(pos.length / 3, b.pos.length / 3, keys.length);
     keys.push(tex);
-    pos.push(...b.pos); nrm.push(...b.nrm); uv.push(...b.uv); col.push(...b.col);
+    for (const [to, from] of [[pos, b.pos], [nrm, b.nrm], [uv, b.uv], [col, b.col]]) for (let i = 0; i < from.length; i++) to.push(from[i]); // no spread: a lava sea overflows the call stack
   }
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));

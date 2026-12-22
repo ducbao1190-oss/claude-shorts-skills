@@ -240,7 +240,7 @@ const Shock: React.FC<{ s: Extract<AnimeSpec, { kind: "shock" }>; f: number }> =
   const m = useMemo(() => mat({ frag: ringFrag, uniforms: { col: hdr(s.color ?? "#ffd9a0", 1.8), u: 0, seed: s.f % 9 } }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const boxes = useMemo(() => {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: "#ffffff" }), Math.max(1, nb));
-    im.castShadow = true; im.frustumCulled = false;
+    im.count = nb; im.castShadow = true; im.frustumCulled = false;
     for (let i = 0; i < nb; i++) im.setColorAt(i, new THREE.Color(cols[i % cols.length]));
     return im;
   }, [nb]); // eslint-disable-line react-hooks/exhaustive-deps

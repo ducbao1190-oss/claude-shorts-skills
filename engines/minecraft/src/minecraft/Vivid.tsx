@@ -41,8 +41,16 @@ const NIGHT: VividLook = {
   key: ["#dfe6ff", 0.5], rim: ["#8fb8ff", 1.5],
   hor: "#35649c", mid: "#1f4080", top: "#0c1a48", cloud: "#5b7fc0", shade: "#1b3268", sun: "#cfe0ff", cover: 0.4, rays: 0, bloom: 0.6,
 };
-const TABLE: Partial<Record<CompiledWorld["sky"]["preset"], VividLook>> = { day: DAY, sunset: SUNSET, night: NIGHT };
-/** the look for a sky preset; null (nether, cave, end) = the shot keeps the normal finish */
+// the Nether: lava light from below and behind, deep red air that still lets a far fortress read, smoke instead of clouds
+const NETHER: VividLook = {
+  light: { sky: "#5a1420", fog: "#a3331f", fogNear: 24, fogFar: 135, hemiSky: "#ff9a78", hemiGround: "#ff5a22", hemi: 1.5, sun: "#ffb890", sunI: 2.7 },
+  atmo: { color: "#b03a1e", density: 0.007, falloff: 0.16, glow: 0.4, cave: false },
+  grade: { ...GRADE_DAY2, ky: [0.008, 0.09, 0.255, 0.56, 0.84, 0.95, 1], sat: [1.08, 1.16, 1.08], tintS: [0.02, -0.008], tintH: [-0.006, 0.004], vig: [0.16, 0.48] },
+  key: ["#ffe2d0", 1.0], rim: ["#ff7a3a", 2.6],
+  hor: "#e0562a", mid: "#8a2424", top: "#36101f", cloud: "#b04a34", shade: "#4a1822", sun: "#ffb070", cover: 0.66, rays: 0, bloom: 0.65,
+};
+const TABLE: Partial<Record<CompiledWorld["sky"]["preset"], VividLook>> = { day: DAY, sunset: SUNSET, night: NIGHT, nether: NETHER };
+/** the look for a sky preset; null (cave, end) = the shot keeps the normal finish */
 export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"], haze = 1): VividLook | null => {
   const v = style === "vivid" ? TABLE[preset] ?? null : null;
   if (!v || haze === 1) return v;

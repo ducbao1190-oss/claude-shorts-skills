@@ -175,7 +175,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   `weapon`, `offhand`, or `"golem"`, a rune-stone giant built in code. Several shots can cut around in one battle: same
   spec, `clock` = the battle frame each shot starts on. `clear` keeps circles free for the leads, `blasts` throw everyone
   near a point into the air, `bounds: [x0, z0, x1, z1]` keeps everyone on a street between houses (soldiers know nothing
-  of walls), and soldiers standing in the lens, or thrown into it, are left out of that shot.
+  of walls), `march: { f0, f1, dist }` on a side walks its ranks forward in formation, and soldiers standing in the lens, or thrown into it, are left out of that shot.
 - `anime`: battle effects (`src/minecraft/AnimeFx.tsx`), a list of `{ "kind", "f", ... }`: `slash` (a crescent of light,
   `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks), `aura`, `circle` (a
   magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, and over the picture `lines`, `flash` and
@@ -213,7 +213,7 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
 - `roll`: a dutch angle in degrees; + turns the picture clockwise.
 - `shake` [{f, amp, len}] shakes the camera. A `jumpSlash` landing, a `knockback` and a `parry` add their own jolt
   (the act's `shake`: [amp, len] or `false`).
-- `style: "vivid"` (day, sunset and night sets): an animated-film finish in one switch (`src/minecraft/Vivid.tsx`):
+- `style: "vivid"` (day, sunset, night and nether sets): an animated-film finish in one switch (`src/minecraft/Vivid.tsx`):
   coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
   backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,

@@ -35,6 +35,8 @@ export type ArmySide = {
   spacing?: number;
   /** battle frames they cheer with weapons up before the charge */
   cheer?: [number, number];
+  /** the ranks walk (or run) `dist` blocks the way they face, from frame f0 to f1, in step with each other */
+  march?: { f0: number; f1: number; dist: number };
 };
 export type ArmySpec = {
   a: ArmySide; b: ArmySide;
@@ -87,6 +89,10 @@ export const armyBattle = (s: ArmySpec): { men: Soldier[]; clashes: Clash[] } =>
       const acts: Act[] = [{ f: -2000, kind: "stance", len: 6000, ein: 1 } as Act];
       if (h.cheer) { const o = R() * 8; acts.push({ f: h.cheer[0] + o, kind: "cheer", len: h.cheer[1] - h.cheer[0] - o, every: 13 + Math.floor(R() * 4) } as Act); }
       men.push({ side: side as 0 | 1, unit, keys: [{ f: -100, at: [at[0], y, at[1]], facing: h.facing + (R() - 0.5) * 10 }], acts, hurt: [], seed: Math.floor(R() * 900), scale: sc, home: at, foe: [], mates: [] });
+      if (h.march) {
+        const { f0, f1, dist } = h.march, o = R() * 5, to = inside(s, [at[0] + fw[0] * dist, at[1] + fw[1] * dist]), m = men[men.length - 1];
+        m.keys.push({ f: f0 + o, at: [at[0], y, at[1]], facing: h.facing }, { f: f1 + o, at: [to[0], y, to[1]], facing: h.facing }); m.home = to;
+      }
     }
   });
   if (s.charge === undefined) return { men, clashes };
