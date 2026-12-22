@@ -47,9 +47,16 @@ const hdr = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
 const mat = (o: { frag: string; uniforms: Record<string, unknown>; add?: boolean; vert?: string; both?: boolean }) => new THREE.ShaderMaterial({
   uniforms: Object.fromEntries(Object.entries(o.uniforms).map(([k, v]) => [k, new THREE.Uniform(v)])),
   vertexShader: o.vert ?? "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-  fragmentShader: NOISE + o.frag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  fragmentShader: NOISE + o.frag.replace("void main(){", "void paint(){") + FINITE_OUT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   blending: o.add === false ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: false,
 });
+// Antialiasing on a real GPU samples a little outside a triangle, so a uv that should stop at 0 comes out below it and
+// pow() of it is not a number. One such pixel becomes a big black block once the bloom has spread it: only finite,
+// positive light may leave a shader here.
+const FINITE_OUT = /* glsl */ `
+float finite(float x){ return x >= 0.0 && x <= 1000.0 ? x : 0.0; }
+void main(){ paint(); gl_FragColor = vec4(finite(gl_FragColor.r), finite(gl_FragColor.g), finite(gl_FragColor.b), finite(gl_FragColor.a)); }
+`;
 const NOISE = /* glsl */ `
 varying vec2 vUv;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -75,7 +82,7 @@ const arcGeo = (r: number, width: number, sweep: number) => {
 const slashFrag = /* glsl */ `
 uniform vec3 col; uniform float head, tail, fade, seed;
 void main(){
-  float u = vUv.x, v = vUv.y;
+  float u = clamp(vUv.x, 0.0, 1.0), v = clamp(vUv.y, 0.0, 1.0);
   float on = smoothstep(tail - 0.02, tail + 0.28, u) * (1.0 - smoothstep(head - 0.02, head, u));
   float streak = vn(vec2(u * 5.0 + seed, v * 16.0)) * 0.7 + 0.3 * vn(vec2(u * 9.0, v * 34.0 + seed));
   float body = pow(v, 1.6) * (0.35 + 0.9 * streak);
@@ -121,7 +128,7 @@ void main(){
   for (int i = 0; i < 9; i++) { float fi = float(i), A = 6.2831 * (fi + 0.7 * h21(vec2(fi, seed))) / 9.0, L = 0.45 + 0.55 * h21(vec2(seed, fi));
     float d = abs(atan(sin(a - A), cos(a - A))); float reach = L * (0.5 + 0.7 * u);
     n += smoothstep(0.16, 0.0, d * (0.25 + r * 2.2)) * smoothstep(reach, reach * 0.2, r); }
-  float grow = 1.0 - pow(1.0 - u, 3.0);
+  float grow = 1.0 - pow(max(0.0, 1.0 - u), 3.0);
   float core = exp(-r * r * mix(26.0, 70.0, u)) * 2.2;
   float ring = smoothstep(0.055 * (1.0 - u) + 0.008, 0.0, abs(r - grow * 0.86)) * (1.0 - u);
   float k = 1.0 - smoothstep(0.35, 1.0, u);
@@ -221,11 +228,11 @@ const ringFrag = /* glsl */ `
 uniform vec3 col; uniform float u, seed;
 void main(){
   vec2 p = (vUv - 0.5) * 2.0; float r = length(p), a = atan(p.y, p.x);
-  float R = 1.0 - pow(1.0 - u, 2.6), n = fbm(vec2(a * 3.0 + seed, r * 4.0 - u * 5.0));
+  float R = 1.0 - pow(max(0.0, 1.0 - u), 2.6), n = fbm(vec2(a * 3.0 + seed, r * 4.0 - u * 5.0));
   float w = 0.05 + 0.2 * (1.0 - u);
   float band = smoothstep(R * 0.95 - w, R * 0.95, r) * (1.0 - smoothstep(R * 0.95, R * 0.95 + 0.03, r));
   float rays = smoothstep(0.62, 0.9, vn(vec2(a * 14.0 + seed, 1.0))) * smoothstep(R * 0.2, R * 0.9, r) * step(r, R) * (1.0 - u);
-  float k = pow(1.0 - u, 1.3);
+  float k = pow(max(0.0, 1.0 - u), 1.3);
   gl_FragColor = vec4((mix(col, vec3(1.0), 0.45 * (1.0 - u)) * band * (0.6 + 0.9 * n) * 1.7 + col * rays * 0.7) * k, 1.0);
 }`;
 const Shock: React.FC<{ s: Extract<AnimeSpec, { kind: "shock" }>; f: number }> = ({ s, f }) => {

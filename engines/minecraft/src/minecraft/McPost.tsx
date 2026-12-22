@@ -39,6 +39,11 @@ const toggles = (): Post => ({ lens: false, ao: true, bloom: true, grade: true, 
 const makeBloom = (t: Tune) => {
   const b = new BloomEffect({ blendFunction: BlendFunction.ADD, intensity: t.bloomI, luminanceThreshold: t.bloomT, luminanceSmoothing: 0.15, mipmapBlur: true, levels: 5, radius: t.bloomR });
   // the MIP chain starts at 540x960 whatever the output size, so the glow is the same at --scale 0.5 and 1
+  // a pixel that is not a number (a shader slip that only some GPUs show) must not reach the blur: it would come out as
+  // a black block hundreds of pixels wide
+  const lum = b.luminanceMaterial, read = "vec4 texel=texture2D(inputBuffer,vUv);";
+  if (!lum.fragmentShader.includes(read)) throw new Error("postprocessing changed its luminance shader: update makeBloom in McPost.tsx");
+  lum.fragmentShader = lum.fragmentShader.replace(read, `${read}texel=vec4(${["r", "g", "b", "a"].map((c) => `texel.${c}>=0.0&&texel.${c}<=60000.0?texel.${c}:0.0`).join(",")});`);
   const mip = b.mipmapBlurPass, setSize = mip.setSize.bind(mip);
   mip.setSize = (w: number, h: number) => setSize(Math.round((960 * w) / Math.max(h, 1)), 960);
   return b;

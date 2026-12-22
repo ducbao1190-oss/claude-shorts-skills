@@ -237,6 +237,8 @@ void main(){ int j = bent > 0.5 ? int(skinIndex.x + 0.5) : 0; mat4 C = j == 0 ? 
 }
 
 const blurFrag = /* glsl */ `
+// one pixel that is not a number must not smear along the blur
+vec3 clean(vec3 c) { return vec3(c.r >= 0.0 && c.r <= 60000.0 ? c.r : 0.0, c.g >= 0.0 && c.g <= 60000.0 ? c.g : 0.0, c.b >= 0.0 && c.b <= 60000.0 ? c.b : 0.0); }
 uniform mat4 toPrev; uniform float shutter; uniform float mobs; uniform sampler2D vel; uniform sampler2D near;
 vec2 cap(vec2 v) { float l = length(v); return l > 0.06 ? v * (0.06 / l) : v; }
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
@@ -248,13 +250,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   vec2 v = cap((mine ? m.xy : uv - (p.xy / p.w * 0.5 + 0.5)) * shutter);
   float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   // this surface's own movement; what is nearer and does not move with it stays out
-  vec3 c = inputColor.rgb;
+  vec3 c = clean(inputColor.rgb);
   if (length(v) > 0.0006) {
     vec3 s = vec3(0.0); float w = 0.0;
     for (int i = 0; i < 13; i++) {
       vec2 q = clamp(uv + v * ((float(i) + j) / 12.0 - 0.5), vec2(0.001), vec2(0.999));
       float zq = -getViewZ(readDepth(q)), k = !mine && zq < z * 0.8 && texture2D(vel, q).a > 0.5 * mobs ? 0.0 : 1.0;
-      s += texture2D(inputBuffer, q).rgb * k; w += k;
+      s += clean(texture2D(inputBuffer, q).rgb) * k; w += k;
     }
     if (w > 0.0) c = s / w;
   }
@@ -272,7 +274,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
         if (abs(mq.z - zq) > 0.12 + 0.03 * zq) continue;
         if (length(cap(mq.xy * shutter)) * 0.55 < length(n * t)) continue;      // it does not reach this far
         if (mine && length(mq.xy - m.xy) * shutter < 0.002) continue;
-        s += texture2D(inputBuffer, q).rgb; w += 1.0;
+        s += clean(texture2D(inputBuffer, q).rgb); w += 1.0;
       }
       c = mix(c, w > 0.0 ? s / w : c, w / 17.0);
     }
