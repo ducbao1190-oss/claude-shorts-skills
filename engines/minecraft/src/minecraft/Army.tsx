@@ -50,12 +50,25 @@ export type ArmySpec = {
   clear?: [number, number, number][];
   /** blows that throw everyone round them (a lead's ground slam): battle frame, point, radius, only that side */
   blasts?: { f: number; at: [number, number]; r: number; side?: "a" | "b"; power?: number }[];
+  /** the ground they keep to: [x0, z0, x1, z1] (a street between houses); nobody fights, runs or is thrown past it */
+  bounds?: [number, number, number, number];
   y?: number; seed?: number;
 };
 type Soldier = { side: 0 | 1; unit: number; keys: PathKey[]; acts: Act[]; hurt: number[]; seed: number; scale: number; home: [number, number]; foe: { f: number; at: V3 }[]; fell?: number; mates: { f: number; m: Soldier }[] };
 type Clash = { f: number; at: V3; big: boolean };
 
 const yawTo = (a: [number, number], b: [number, number]) => (Math.atan2(-(b[0] - a[0]), b[1] - a[1]) * 180) / Math.PI;
+
+/** a point held inside the spec's bounds, m blocks from their edge */
+const inside = (s: ArmySpec, p: [number, number], m = 0): [number, number] =>
+  s.bounds ? [Math.max(s.bounds[0] + m, Math.min(s.bounds[2] - m, p[0])), Math.max(s.bounds[1] + m, Math.min(s.bounds[3] - m, p[1]))] : p;
+/** how far a man at p can be thrown away from `from` before he meets the bounds */
+const room = (s: ArmySpec, p: [number, number], from: [number, number], dist: number) => {
+  if (!s.bounds) return dist;
+  const d = [p[0] - from[0], p[1] - from[1]], L = Math.hypot(d[0], d[1]) || 1;
+  for (let k = dist; k > 0.4; k -= 0.25) { const q: [number, number] = [p[0] + (d[0] / L) * k, p[1] + (d[1] / L) * k], c = inside(s, q); if (c[0] === q[0] && c[1] === q[1]) return k; }
+  return 0.4;
+};
 
 /** the whole battle, worked out once */
 export const armyBattle = (s: ArmySpec): { men: Soldier[]; clashes: Clash[] } => {
@@ -79,7 +92,7 @@ export const armyBattle = (s: ArmySpec): { men: Soldier[]; clashes: Clash[] } =>
   if (s.charge === undefined) return { men, clashes };
   const golem = (m: Soldier) => (m.side ? s.b : s.a).units[m.unit].mob === "golem", clash = s.clash ?? { at: [(s.a.at[0] + s.b.at[0]) / 2, (s.a.at[1] + s.b.at[1]) / 2] as [number, number] }, depth = clash.depth ?? 9;
   const last = (m: Soldier) => m.keys[m.keys.length - 1], pos = (m: Soldier): [number, number] => [last(m).at[0], last(m).at[2]];
-  const key = (m: Soldier, f: number, p: [number, number], facing: number) => { const l = last(m); m.keys.push({ f: Math.max(l.f + 1, Math.round(f)), at: [p[0], y, p[1]], facing }); };
+  const key = (m: Soldier, f: number, p: [number, number], facing: number) => { const l = last(m); const q = inside(s, p); m.keys.push({ f: Math.max(l.f + 1, Math.round(f)), at: [q[0], y, q[1]], facing }); };
   const ax = [s.b.at[0] - s.a.at[0], s.b.at[1] - s.a.at[1]], aL = Math.hypot(ax[0], ax[1]) || 1, dir: [number, number] = [ax[0] / aL, ax[1] / aL], lat: [number, number] = [-dir[1], dir[0]];
   const free: [{ m: Soldier; t: number }[], { m: Soldier; t: number }[]] = [[], []], END = s.charge + 700;
   const spots: [number, number][] = [];
@@ -107,7 +120,7 @@ export const armyBattle = (s: ArmySpec): { men: Soldier[]; clashes: Clash[] } =>
       hitr.foe.push({ f: t - 14, at: [pv[0], y + 1.4, pv[1]] }); vic.foe.push({ f: t - 14, at: [ph[0], y + 1.4, ph[1]] });
       const mid: V3 = [(pv[0] + ph[0]) / 2, y + 1.25, (pv[1] + ph[1]) / 2];
       if (end) {
-        const far = golem(hitr) ? 5 + 3 * R() : 1.7 + 1.3 * R(), kb: Act = { f: t, kind: "knockback", target: [ph[0], y, ph[1]], dist: far, height: golem(hitr) ? 1.6 + R() : 0.45 + 0.3 * R(), len: 99999 } as Act;
+        const far = golem(hitr) ? 5 + 3 * R() : 1.7 + 1.3 * R(), kb: Act = { f: t, kind: "knockback", target: [ph[0], y, ph[1]], dist: room(s, pv, ph, far), height: golem(hitr) ? 1.6 + R() : 0.45 + 0.3 * R(), len: 99999 } as Act;
         const mv = combatMove(kb, [pv[0], y, pv[1]], last(vic).facing ?? 0);
         vic.acts.push(mv ? { ...kb, move: mv } as Act : kb); vic.hurt.push(t); vic.fell = t;
         key(vic, t, pv, last(vic).facing ?? 0); key(hitr, t + 8, ph, last(hitr).facing ?? 0);
@@ -131,6 +144,7 @@ export const armyBattle = (s: ArmySpec): { men: Soldier[]; clashes: Clash[] } =>
     for (const [cx, cz, r] of s.clear ?? []) { const dx = p[0] - cx, dz = p[1] - cz, d = Math.hypot(dx, dz); if (d < r) { const k = d > 0.01 ? r / d : 1; p = d > 0.01 ? [cx + dx * k, cz + dz * k] : [cx + r, cz]; } }
     // pairs keep out of each other's way
     for (let i = 0; i < 3; i++) for (const o of spots.slice(-160)) { const dx = p[0] - o[0], dz = p[1] - o[1], d = Math.hypot(dx, dz); if (d < 2.1 && d > 0.01) p = [p[0] + (dx / d) * (2.1 - d) * 0.6, p[1] + (dz / d) * (2.1 - d) * 0.6]; }
+    p = inside(s, p, 1);
     spots.push(p);
     return p;
   };
@@ -183,7 +197,7 @@ const cutAt = (m: Soldier, f: number) => {
   m.acts = m.acts.filter((a) => a.kind === "stance" || a.f < f); m.hurt = m.hurt.filter((h) => h < f);
 };
 /** the battle with the leads' blasts laid over it */
-const blasted = (s: ArmySpec) => {
+export const blasted = (s: ArmySpec) => {
   const b = armyBattle(s);
   for (const x of [...(s.blasts ?? [])].sort((p, q) => p.f - q.f)) for (const m of b.men) {
     if ((x.side && (x.side === "b" ? 1 : 0) !== m.side) || (m.fell !== undefined && m.fell <= x.f)) continue;
@@ -191,7 +205,7 @@ const blasted = (s: ArmySpec) => {
     if (d > x.r) continue;
     const f = x.f + Math.round(d * 0.5), k = (x.power ?? 1) * (1.15 - (0.7 * d) / x.r), at = smoothPathAt(m.keys, f)!, foe = [...m.mates].reverse().find((o) => o.f <= f)?.m;
     cutAt(m, f);
-    const kb = { f, kind: "knockback", target: [x.at[0], 0, x.at[1]], dist: 2 + 4 * k, height: 0.6 + 2.2 * k, len: 99999 } as Act, mv = combatMove(kb, at.at, at.facing ?? 0);
+    const kb = { f, kind: "knockback", target: [x.at[0], 0, x.at[1]], dist: room(s, [at.at[0], at.at[2]], [x.at[0], x.at[1]], 2 + 4 * k), height: 0.6 + 2.2 * k, len: 99999 } as Act, mv = combatMove(kb, at.at, at.facing ?? 0);
     m.acts.push(mv ? ({ ...kb, move: mv } as Act) : kb); m.hurt.push(f); m.fell = f;
     if (foe && (foe.fell === undefined || foe.fell > f)) { cutAt(foe, f + 6); foe.fell = undefined; foe.acts.push({ f: f + 14, kind: "cheer", len: 200 } as Act); }
   }
@@ -279,8 +293,15 @@ const buildKind = (u: ArmyUnit, lw: LoadedWorld, cap: number): Kind | null => {
 
 /** the lens of the shot: where it stands and what it frames at a shot frame, and the shot's length */
 export type ArmyView = { at: (f: number) => { pos: V3; focus: V3 } | null; len: number };
+/** where a man's body is at battle frame f: on his path, or where the blow that felled him has thrown him */
+export const bodyAt = (m: Soldier, f: number): V3 => {
+  const p = smoothPathAt(m.keys, f)!.at;
+  if (m.fell === undefined || f <= m.fell) return p;
+  const mv = (m.acts.find((a) => a.kind === "knockback") as (Act & { move?: [number, number] }) | undefined)?.move ?? [0, 0], u = Math.min(1, (f - m.fell) / 12);
+  return [p[0] + mv[0] * u, p[1], p[2] + mv[1] * u];
+};
 /** the soldiers who would stand in the lens or between it and what it frames: out for the whole shot, so nobody pops */
-const inTheWay = (men: Soldier[], clock: number, v: ArmyView | undefined, big: (m: Soldier) => boolean): Set<Soldier> => {
+export const inTheWay = (men: Soldier[], clock: number, v: ArmyView | undefined, big: (m: Soldier) => boolean): Set<Soldier> => {
   const out = new Set<Soldier>();
   if (!v) return out;
   for (let f = 0; f <= v.len; f += 3) {
@@ -290,7 +311,7 @@ const inTheWay = (men: Soldier[], clock: number, v: ArmyView | undefined, big: (
     d.normalize();
     for (const m of men) {
       if (out.has(m)) continue;
-      const p = smoothPathAt(m.keys, f + clock)!.at, b = new THREE.Vector3(p[0], p[1] + (big(m) ? 1.5 : 1.0), p[2]).sub(a), t = Math.max(0, Math.min(far, b.dot(d))), off = b.addScaledVector(d, -t).length();
+      const p = bodyAt(m, f + clock), b = new THREE.Vector3(p[0], p[1] + (big(m) ? 1.5 : 1.0), p[2]).sub(a), t = Math.max(0, Math.min(far, b.dot(d))), off = b.addScaledVector(d, -t).length();
       if (off < (big(m) ? 2.1 : 1.35) + Math.max(0.1 * t, 1.6 - 0.15 * t)) out.add(m);
     }
   }
