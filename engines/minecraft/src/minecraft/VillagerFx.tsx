@@ -64,6 +64,8 @@ export type PortalSpec = {
   /** extra UV scroll in texture heights per second (default 0.15); opacity (default 0.78) */
   scroll?: number; opacity?: number;
   f0?: number; f1?: number;
+  /** [frame, 0..1] keys: the plane grows out of the opening's centre (default: full size) */
+  open?: [number, number][];
   /** a swirl (0..2, e.g. 1): the texture twists around the opening's centre, faster toward the middle, with a soft
    *  pulsing glow (PortalSwirl shader) in place of the straight scroll */
   swirl?: number;
@@ -264,7 +266,7 @@ const keyedEase = (keys: [number, number][], f: number) => {
 const swirlVert = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const swirlFrag = /* glsl */ `
 uniform sampler2D map; uniform float hasMap; uniform float time; uniform float swirl; uniform vec2 size; uniform float frames;
-uniform float frame; uniform float opacity; uniform vec3 glow;
+uniform float frame; uniform float opacity; uniform float soft; uniform vec3 glow;
 varying vec2 vUv;
 void main() {
   vec2 p = (vUv - 0.5) * size;                       // blocks from the centre
@@ -284,7 +286,7 @@ void main() {
     vec3 v = mix(vec3(0.07, 0.01, 0.20), vec3(0.62, 0.16, 1.35), w) + vec3(1.5, 0.8, 1.9) * exp(-r * r * 9.0) * pulse + vec3(0.9, 0.35, 1.5) * smoothstep(0.78, 1.0, w);
     c = mix(c, v * (0.75 + 0.5 * c), big);
   }
-  gl_FragColor = vec4(c, opacity);
+  gl_FragColor = vec4(c, opacity * mix(1.0, 1.0 - smoothstep(0.7, 1.0, r), soft));   // round while it still grows
 }`;
 const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {
   const f = useMcFrame();
@@ -293,7 +295,7 @@ const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {
     const t = texOf(fx, "block/nether_portal");
     return new THREE.ShaderMaterial({ vertexShader: swirlVert, fragmentShader: swirlFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       uniforms: { map: { value: t ?? null }, hasMap: { value: t ? 1 : 0 }, time: { value: 0 }, swirl: { value: s.swirl }, size: { value: new THREE.Vector2(s.w, s.h) },
-        frames: { value: fx.meta["block/nether_portal"]?.frames ?? 1 }, frame: { value: 0 }, opacity: { value: s.opacity ?? 0.85 }, glow: { value: new THREE.Color("#a040ff") } } });
+        frames: { value: fx.meta["block/nether_portal"]?.frames ?? 1 }, frame: { value: 0 }, soft: { value: 0 }, opacity: { value: s.opacity ?? 0.85 }, glow: { value: new THREE.Color("#a040ff") } } });
   }, [fx, s.swirl, s.w, s.h, s.opacity]);
   const mat = useMemo(() => {
     const t = texOf(fx, "block/nether_portal");
@@ -301,13 +303,15 @@ const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {
     return new THREE.MeshBasicMaterial({ map: t, color: t ? "#ffffff" : "#7a2fd0", transparent: true, opacity: s.opacity ?? 0.78, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   }, [fx, s.opacity]);
   if (!live(s, f)) return null;
+  const grown = Math.max(0.001, s.open ? keyedEase(s.open, f) : 1);
   const meta = fx.meta["block/nether_portal"], frames = meta?.frames ?? 1;
   const ax0 = s.axis ?? "x";
   const pos0: V3 = ax0 === "x" ? [s.at[0] + s.w / 2, s.at[1] + s.h / 2, s.at[2] + 0.5] : [s.at[0] + 0.5, s.at[1] + s.h / 2, s.at[2] + s.w / 2];
   if (swirlMat) {
     swirlMat.uniforms.time.value = f / 30;
+    swirlMat.uniforms.soft.value = Math.min(1, (1 - grown) * 5);
     swirlMat.uniforms.frame.value = frames - 1 - (Math.floor((f / 30) * 20) % frames);
-    return <mesh position={pos0} rotation={[0, ax0 === "x" ? 0 : Math.PI / 2, 0]} material={swirlMat} renderOrder={5}><planeGeometry args={[s.w, s.h]} /></mesh>;
+    return <mesh position={pos0} rotation={[0, ax0 === "x" ? 0 : Math.PI / 2, 0]} scale={[grown, grown, 1]} material={swirlMat} renderOrder={5}><planeGeometry args={[s.w, s.h]} /></mesh>;
   }
   const t = mat.map;
   if (t) {
@@ -317,7 +321,7 @@ const Portal: React.FC<{ s: PortalSpec; fx: FxTex }> = ({ s, fx }) => {
   }
   const ax = s.axis ?? "x";
   const pos: V3 = ax === "x" ? [s.at[0] + s.w / 2, s.at[1] + s.h / 2, s.at[2] + 0.5] : [s.at[0] + 0.5, s.at[1] + s.h / 2, s.at[2] + s.w / 2];
-  return <mesh position={pos} rotation={[0, ax === "x" ? 0 : Math.PI / 2, 0]} material={mat} renderOrder={5}><planeGeometry args={[s.w, s.h]} /></mesh>;
+  return <mesh position={pos} rotation={[0, ax === "x" ? 0 : Math.PI / 2, 0]} scale={[grown, grown, 1]} material={mat} renderOrder={5}><planeGeometry args={[s.w, s.h]} /></mesh>;
 };
 
 // ---------------------------------------------------------------- R7 thrown splash potion

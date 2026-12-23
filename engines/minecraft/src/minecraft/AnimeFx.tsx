@@ -20,7 +20,7 @@ export type AnimeSpec = Base & (
   | { kind: "hit"; at: V3; size?: number; n?: number; dir?: V3; speed?: number }
   | { kind: "sparks"; at: V3; n?: number; dir?: V3; speed?: number; size?: number; spread?: number; len?: number }
   /** a ground shock wave: a ring of light, a wall of dust and blocks thrown up */
-  | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[] }
+  | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[]; dust?: string }
   /** glowing cracks running out from a point in `dur` frames (7); they cool to a dark scar; stand = on a wall that faces this yaw;
    *  arms = how many run out (8); 2 or 3 = one torn line, up and down */
   | { kind: "crack"; at: V3; r?: number; hold?: number; seed?: number; stand?: number; dur?: number; arms?: number }
@@ -34,6 +34,10 @@ export type AnimeSpec = Base & (
   /** a splinter of crystal: at `at` (keys: [frame, x, y, z]), turning; lit = [frame, 0..1] keys (0 = gone out: grey stone) */
   | { kind: "shard"; at: V3 | [number, number, number, number][]; f1?: number; size?: number; lit?: [number, number][]; spin?: number; light?: number }
   | { kind: "pillar"; at: V3; f1: number; r?: number; h?: number }
+  /** pairs of eyes opening in the dark, row after row away from `at` (front middle, at eye height): `rows` rows of `n` pairs, `gap` apart, `deep`
+   *  between the rows, a new row every `every` frames; facing = the way they look (deg, 0 = +z); body = black figures that rise out of
+   *  the ground with them */
+  | { kind: "eyes"; at: V3; rows?: number; n?: number; gap?: number; deep?: number; every?: number; facing?: number; size?: number; seed?: number; rise?: number; body?: boolean }
   /** a sculpted weapon (mobs/weapon3d.ts) nobody holds: its lowest point at `at`, upright, turned by rot (deg: lean, yaw, roll) */
   | { kind: "weapon"; id: string; at: V3; f1?: number; rot?: V3; size?: number }
   /** light streaks behind a dashing mob between f and f1 */
@@ -271,7 +275,7 @@ const Shock: React.FC<{ s: Extract<AnimeSpec, { kind: "shock" }>; f: number }> =
   });
   if (!on) return null;
   if (t <= dur) setU(m, { u: c01(t / dur) });
-  const puffs: Puff3[] = [], N = Math.round(16 + r * 4), base = new THREE.Color("#cdb797");
+  const puffs: Puff3[] = [], N = Math.round(16 + r * 4), base = new THREE.Color(s.dust ?? "#cdb797");
   for (let i = 0; i < N; i++) {
     const g = s.f + i * 1.9, a = (i / N + 0.05 * rnd(g, 1)) * 2 * Math.PI, u = c01(t / (22 + 14 * rnd(g, 2))), d = r * (0.25 + 0.75 * (1 - (1 - u) ** 2.4)) * (0.8 + 0.3 * rnd(g, 3));
     puffs.push({ p: [s.at[0] + Math.cos(a) * d, s.at[1] + 0.3 + r * 0.16 * u * (0.4 + rnd(g, 4)), s.at[2] + Math.sin(a) * d], s: r * (0.22 + 0.4 * u) * (0.7 + 0.6 * rnd(g, 5)), a: 0.36 * (1 - u) ** 1.2 * c01(t / 1.5), c: base, roll: rnd(g, 6) * 6 });
@@ -508,6 +512,44 @@ const Pillar: React.FC<{ s: Extract<AnimeSpec, { kind: "pillar" }>; f: number }>
   const h = s.h ?? 40; setU(m, { t: f, k: smooth((f - s.f) / 4) * (1 - smooth((f - s.f1) / 10)) });
   return <Board at={[s.at[0], s.at[1] + h / 2, s.at[2]]} w={(s.r ?? 1.5) * 2} h={h} m={m} upright order={26} />;
 };
+const EYE = new THREE.BoxGeometry(0.17, 0.085, 0.03);
+/** the black figure behind a pair of eyes, its eyes at the origin */
+const SHADE = (() => {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+  const all = [box(0.52, 0.52, 0.5, 0, 0.02, -0.28), box(0.95, 0.24, 0.42, 0, -0.38, -0.3), box(0.62, 0.8, 0.34, 0, -0.75, -0.3), box(0.54, 0.7, 0.32, 0, -1.4, -0.3), box(0.1, 0.42, 0.1, -0.22, 0.42, -0.3), box(0.1, 0.42, 0.1, 0.22, 0.42, -0.3), box(0.07, 2.6, 0.07, 0.62, -0.35, -0.15), box(0.34, 0.4, 0.05, 0.72, 0.75, -0.15)];
+  const g = new THREE.BufferGeometry();
+  for (const k of ["position", "normal"]) g.setAttribute(k, new THREE.Float32BufferAttribute(all.flatMap((b) => [...b.getAttribute(k).array]), 3));
+  return g;
+})();
+const Eyes: React.FC<{ s: Extract<AnimeSpec, { kind: "eyes" }>; f: number }> = ({ s, f }) => {
+  const rows = s.rows ?? 6, n = s.n ?? 14, gap = s.gap ?? 1.7, deep = s.deep ?? 2.4, every = s.every ?? 8, seed = s.seed ?? 5, sz = s.size ?? 1;
+  const mesh = useMemo(() => {
+    const im = new THREE.InstancedMesh(EYE, new THREE.MeshBasicMaterial({ color: hdr(s.color ?? "#c45cff", 2.4), toneMapped: false, fog: false }), rows * n * 2);
+    im.frustumCulled = false; return im;
+  }, [rows, n, s.color]);
+  const dark = useMemo(() => {
+    if (!s.body) return null;
+    const im = new THREE.InstancedMesh(SHADE, new THREE.MeshLambertMaterial({ color: "#17121f" }), rows * n);
+    im.frustumCulled = false; im.castShadow = true; return im;
+  }, [rows, n, !!s.body]);
+  useLayoutEffect(() => {
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), a = (-(s.facing ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+    for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
+      const id = seed + r * 97 + i, t = f - s.f - r * every - rnd(id, 1) * every * 1.1, cyc = 70 + 90 * rnd(id, 2), b = ((f + 200 * rnd(id, 3)) % cyc) / 2.2;
+      const lid = t <= 0 ? 0 : Math.min(1, t / 4) * (t > 12 && b < 2 ? Math.abs(b - 1) : 1);
+      const x = (i - (n - 1) / 2 + (r % 2 ? 0.5 : 0) + (rnd(id, 4) - 0.5) * 0.5) * gap, z = -r * deep - rnd(id, 5) * 0.8, y = (rnd(id, 6) - 0.5) * 0.22 + r * (s.rise ?? 0);
+      if (dark) { const up = t <= -10 ? 0 : smooth((t + 10) / 12); dark.setMatrixAt(r * n + i, M.compose(new THREE.Vector3(s.at[0] + x * cos + z * sin, s.at[1] + y - (1 - up) * 2.6 * sz, s.at[2] - x * sin + z * cos), q, new THREE.Vector3(sz, sz, sz))); }
+      for (const k of [-1, 1]) {
+        const ex = x + k * 0.17 * sz;
+        mesh.setMatrixAt((r * n + i) * 2 + (k > 0 ? 1 : 0), M.compose(new THREE.Vector3(s.at[0] + ex * cos + z * sin, s.at[1] + y, s.at[2] - ex * sin + z * cos), q, new THREE.Vector3(sz, Math.max(1e-4, lid * sz), sz)));
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (dark) dark.instanceMatrix.needsUpdate = true;
+  });
+  return <>{f >= s.f && <primitive object={mesh} />}{dark && f >= s.f - 10 && <primitive object={dark} />}</>;
+};
 const Dash: React.FC<{ s: Extract<AnimeSpec, { kind: "dash" }>; f: number; actorAt: ActorAt }> = ({ s, f, actorAt }) => {
   if (f < s.f || f > s.f1 + 7) return null;
   const len = s.len ?? 7, k = 1 - c01((f - s.f1) / 7), c = s.color ?? "#8fdcff", head = Math.min(f, s.f1 + 1), n = 16, lines: Line3[] = [];
@@ -575,6 +617,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "bolt": return <React.Fragment key={i}><Bolt s={s} f={f} /><Star at={s.to} f={s.f} t={f - s.f} size={1.8} color={s.color ?? "#9fd0ff"} /></React.Fragment>;
         case "orb": return <React.Fragment key={i}><Orb s={s} f={f} />{s.burst !== false && <Star at={s.to} f={s.f1} t={f - s.f1} size={2.2 * (s.size ?? 0.6) + 0.6} color={s.color ?? "#b56bff"} dur={9} />}</React.Fragment>;
         case "shard": return <Shard key={i} s={s} f={f} />;
+        case "eyes": return <Eyes key={i} s={s} f={f} />;
         case "weapon": return <Loose key={i} s={s} f={f} />;
         case "pillar": return <Pillar key={i} s={s} f={f} />;
         case "dash": return <Dash key={i} s={s} f={f} actorAt={actorAt} />;

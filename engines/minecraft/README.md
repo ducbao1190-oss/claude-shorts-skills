@@ -189,8 +189,13 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   `stand` puts them on a wall, `arms: 2` makes one torn line, `dur` slows them), `aura`, `circle` (a
   magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, `shard`
   (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), `weapon` (a sculpted weapon nobody
-  holds, such as a halberd stuck in the ground: `id`, `at` = its lowest point, `rot` = lean, yaw, roll), and over the picture `lines`, `flash` and
+  holds, such as a halberd stuck in the ground: `id`, `at` = its lowest point, `rot` = lean, yaw, roll), `eyes` (pairs of glowing
+  eyes that open row after row in the dark: `at`, `rows`, `n`, `gap`, `deep`, `every` = frames between rows, `body: true` = black
+  figures that rise out of the ground under them; `shock` takes `dust`, the colour of its cloud), and over the picture `lines`, `flash` and
   `impact` (two frames of torn black and white).
+- Night that falls (`style: "vivid"`): `lamps: { glow, near: [x, y, z], out: { at: [x, z], keys: [[frame, radius], ...], scatter } }`
+  puts out every lamp farther than a shrinking radius from a point, one after another; `near` keeps the few real lights around
+  that point. `dim: [[frame, 0..1], ...]` makes the hour darker, and a portal's `open: [[frame, 0..1], ...]` lets it grow from its middle.
 - Gates to other places (`src/minecraft/GateFx.tsx`): anime kind `gate` bursts from a spark, floating rune stones fly out
   into a ring and another land shows in it: `place` = `forest`, `city`, `village`, `nether` or `snow` (each with its own
   colour, `color` changes it). `at` = the ground point, `stand` = the yaw it faces, `r` = radius, `f1` = when it closes,

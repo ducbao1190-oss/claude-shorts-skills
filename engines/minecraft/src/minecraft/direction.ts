@@ -34,6 +34,8 @@ export type DirEvent = { startFrame: number; endFrame: number; action: string; p
  *  documented in types.ts (RaidFxDir) and projects/mc-raid/FX.md */
 export type ShotDirection = import("./types").RaidFxDir & import("./types").MountainFxDir & import("./types").ChickFxDir & import("./types").JoaquinFxDir & import("./types").Itw03FxDir & import("./types").Itw03MudDir & import("./types").Itw04FxDir & import("./types").ThunderFxDir & import("./types").TintedFxDir & import("./types").VillagerFxDir & import("./types").NoSleepFxDir & {
   cam?: CamKey[]; shake?: Shake[];
+  /** the set's lamps: which ones cast real light, and lamps going out one after another toward a point (VoxelWorld.tsx) */
+  lamps?: import("./VoxelWorld").LampSpec;
   /** slow motion: [frame, speed] keys in output frames, linear between (1 normal, 0.2 = 5x slower); all other keys of
    *  the shot are in story frames (storyFrame), so a hit keyed at f 60 lands when the slowed clock reaches 60 */
   timeScale?: [number, number][];
@@ -60,6 +62,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   dream?: [number, number][];
   /** style "vivid": how thick the air is (default 1; 0.3 = a far castle still reads clearly) */
   haze?: number;
+  /** style vivid: [frame, 0..1] keys, how dark the hour is (0 = the look as it is, 1 = hardly any light but lamps and effects) */
+  dim?: [number, number][];
   /** style "vivid": the light on the faces from the lens's side (default 1); 2 for people with a bright gate or the sun behind them */
   faceLight?: number;
   /** style "vivid": the colour of that light (default the sky's own); a cold blue keeps ice and snow white at sunset */

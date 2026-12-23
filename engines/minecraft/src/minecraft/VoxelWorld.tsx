@@ -91,12 +91,51 @@ export const makeMaterial = (block: CBlock, key: GroupKey, tex: THREE.Texture): 
   return m;
 };
 
+/** the set's light blocks in one shot: `near` = the dozen real lights burn round this point (default: the set's brightest);
+ *  `out` = the lamps farther than a keyed radius ([frame, blocks]) from `at` [x, z] are dark, so a shrinking radius puts them
+ *  out one after another toward `at`; scatter = how uneven the edge is, in blocks (default 5); glow = how much brighter the
+ *  lamps burn than in the plain set (default 1) */
+export type LampSpec = { glow?: number; near?: [number, number, number]; out?: { at: [number, number]; keys: [number, number][]; scatter?: number } };
+type LampState = { at: [number, number]; r: number; scatter: number; glow: number } | null;
+type LampU = { lampAt: { value: THREE.Vector2 }; lampR: { value: number }; lampS: { value: number }; lampG: { value: number } };
+const LAMP_OFF = 1e6;
+const lampHash = (x: number, z: number) => { const s = (((x * 0.3183099 + z * 0.3678794) % 1) + 1) % 1; return (s * 17.0 * (s + 3.7)) % 1; };
+/** 0..1: how much the light block at (x, y, z) burns; blocks of one lamp or window (a cell of 4) go out together */
+const lampOn = (s: LampState, x: number, z: number) => {
+  if (!s) return 1;
+  const cx = Math.floor(x / 4), cz = Math.floor(z / 4), d = Math.hypot(cx * 4 + 2 - s.at[0], cz * 4 + 2 - s.at[1]) + (lampHash(cx, cz) - 0.5) * 2 * s.scatter;
+  return 1 - Math.max(0, Math.min(1, d - s.r + 0.5));
+};
+/** the same rule in the shader of a light block's instanced faces */
+const lampPatch = (m: THREE.Material, u: LampU) => {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace("void main() {", /* glsl */ `uniform vec2 lampAt; uniform float lampR, lampS; varying float vLamp;
+float lampHash(vec2 c){ float s = fract(c.x * 0.3183099 + c.y * 0.3678794); return fract(s * 17.0 * (s + 3.7)); }
+void main() {
+  #ifdef USE_INSTANCING
+  vec2 lampC = floor((instanceMatrix[3].xz + 0.5) / 4.0);
+  vLamp = 1.0 - clamp(distance(lampC * 4.0 + 2.0, lampAt) + (lampHash(lampC) - 0.5) * 2.0 * lampS - lampR + 0.5, 0.0, 1.0);
+  #else
+  vLamp = 1.0;
+  #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying float vLamp; uniform float lampG;\nvoid main() {")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb *= mix(0.12, 1.0, vLamp);")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vLamp * lampG * mix(vec3(1.0), vec3(1.15, 0.8, 0.42), clamp(lampG - 1.0, 0.0, 1.0));   // brighter = warmer");
+  };
+  m.customProgramCacheKey = () => "lamp";
+};
+
 const isOpaqueCube = (b: CBlock | undefined) => !!b && b.shape === "cube" && b.layer === "opaque";
 /** a neighbour that hides a cube's face: an opaque full cube, or grass (cutout only for its side overlay) */
 const occludes = (b: CBlock | undefined) => isOpaqueCube(b) || (!!b && b.shape === "cube" && b.id === "grass_block");
 
-const BlockMeshes: React.FC<{ lw: LoadedWorld; exclude?: Set<string> }> = ({ lw, exclude }) => {
+const BlockMeshes: React.FC<{ lw: LoadedWorld; exclude?: Set<string>; lamps: LampState }> = ({ lw, exclude, lamps }) => {
   const { textures } = lw;
+  const lampU = useMemo<LampU>(() => ({ lampAt: { value: new THREE.Vector2() }, lampR: { value: LAMP_OFF }, lampS: { value: 0 }, lampG: { value: 1 } }), []);
+  lampU.lampR.value = lamps ? lamps.r : LAMP_OFF; lampU.lampS.value = lamps ? lamps.scatter : 0; lampU.lampG.value = lamps ? lamps.glow : 1;
+  if (lamps) lampU.lampAt.value.set(...lamps.at);
+  const lampFx = !!lamps;                       // shots without `lamps` keep the plain material
   // blocks with per-frame states (BlockFx.tsx) are drawn there, not in the merged meshes
   const exKey = exclude && exclude.size ? [...exclude].sort().join("|") : "";
   const world = useMemo(() => {
@@ -177,6 +216,7 @@ const BlockMeshes: React.FC<{ lw: LoadedWorld; exclude?: Set<string> }> = ({ lw,
       } else parts.push({ ...blockGeometry(b), pos: b.positions, dir: "all" });
       for (const part of parts) {
         const mats = part.keys.map((k) => makeMaterial(b, k, textures[k.tex]));
+        if (lampFx && b.light > 0) for (const m of mats) lampPatch(m, lampU);
         const cnt = part.pos.length / 3;
         const mesh = new THREE.InstancedMesh(part.geometry, mats, cnt);
         const m = new THREE.Matrix4();
@@ -190,7 +230,7 @@ const BlockMeshes: React.FC<{ lw: LoadedWorld; exclude?: Set<string> }> = ({ lw,
       }
     }
     return out;
-  }, [world, textures, lw.world]);
+  }, [world, textures, lw.world, lampFx, lampU]);
   return <>{meshes}</>;
 };
 
@@ -287,7 +327,7 @@ const snapShadow = (s: ShadowBox, dir: [number, number, number], px: number) => 
   return v.applyMatrix4(m);
 };
 
-const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; light?: LightOverride; time?: GameTime; sunAim?: SunAim; shadow?: ShadowBox }> = ({ lw, cycle, weather, light, time, sunAim, shadow }) => {
+const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; light?: LightOverride; time?: GameTime; sunAim?: SunAim; shadow?: ShadowBox; near?: [number, number, number]; lamps: LampState }> = ({ lw, cycle, weather, light, time, sunAim, shadow, near, lamps }) => {
   const world = lw.world;
   const far = !!backdropSpec(lw);
   const preset = SKY[world.sky.preset];
@@ -321,8 +361,12 @@ const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; lig
     if (!look.blockLight) return [];
     const list: { p: [number, number, number]; l: number }[] = [];
     for (const b of world.blocks) if (b.light > 0) for (let i = 0; i < b.positions.length; i += 3) list.push({ p: [b.positions[i] + 0.5, b.positions[i + 1] + 0.5, b.positions[i + 2] + 0.5], l: b.light });
+    if (near) {                                 // one light per lamp or window, the nearest first
+      const d = (g: { p: [number, number, number] }) => Math.hypot(g.p[0] - near[0], g.p[1] - near[1], g.p[2] - near[2]), seen = new Set<string>();
+      return list.sort((a, b) => d(a) - d(b)).filter((g) => { const k = `${Math.floor(g.p[0] / 4)},${Math.floor(g.p[1] / 5)},${Math.floor(g.p[2] / 4)}`; return !seen.has(k) && !!seen.add(k); }).slice(0, 12);
+    }
     return list.sort((a, b) => b.l - a.l).slice(0, 12);
-  }, [world, look.blockLight > 0]);
+  }, [world, look.blockLight > 0, near?.join()]);
   return (
     <>
       <primitive object={target} />
@@ -333,7 +377,7 @@ const Lights: React.FC<{ lw: LoadedWorld; cycle?: number; weather?: Weather; lig
           shadow-mapSize={[mapPx, mapPx]} shadow-bias={-0.0005} shadow-normalBias={0.02}
           shadow-camera-left={-r} shadow-camera-right={r} shadow-camera-top={r} shadow-camera-bottom={-r} shadow-camera-near={0.5} shadow-camera-far={r * 4} />
       )}
-      {glows.map((g, i) => <pointLight key={i} position={g.p} color="#ffd9a0" intensity={look.blockLight * (g.l / 15)} distance={g.l} decay={1.6} />)}
+      {glows.map((g, i) => <pointLight key={i} position={g.p} color="#ffd9a0" intensity={look.blockLight * (lamps?.glow ?? 1) * (g.l / 15) * lampOn(lamps, g.p[0], g.p[2])} distance={g.l} decay={1.6} />)}
     </>
   );
 };
@@ -354,12 +398,13 @@ export const CameraRig: React.FC<{ shot: CamShot }> = ({ shot }) => {
 };
 
 /** the world; `actors` adds the set's mobs, props and cast (Actors.tsx) */
-export const VoxelWorld: React.FC<{ lw: LoadedWorld; actors?: React.ReactNode; exclude?: Set<string>; /** G3 time-lapse: days elapsed */ cycle?: number; /** N4 storm / lightning */ weather?: Weather; /** Wave B per-shot light override */ light?: LightOverride; /** mc-chickenfall N11 game time */ time?: GameTime; /** mc-joaquin: hide backdrop clouds */ noClouds?: boolean; /** mc-tinted per-shot sun direction */ sunAim?: SunAim; /** a tight shadow map round the action */ shadow?: ShadowBox }> = ({ lw, actors, exclude, cycle, weather, light, time, noClouds, sunAim, shadow }) => (
-  <>
-    <Lights lw={lw} cycle={cycle} weather={weather} light={light} time={time} sunAim={sunAim} shadow={shadow} />
+export const VoxelWorld: React.FC<{ lw: LoadedWorld; actors?: React.ReactNode; exclude?: Set<string>; /** G3 time-lapse: days elapsed */ cycle?: number; /** N4 storm / lightning */ weather?: Weather; /** Wave B per-shot light override */ light?: LightOverride; /** mc-chickenfall N11 game time */ time?: GameTime; /** mc-joaquin: hide backdrop clouds */ noClouds?: boolean; /** mc-tinted per-shot sun direction */ sunAim?: SunAim; /** a tight shadow map round the action */ shadow?: ShadowBox; /** the set's lamps this frame */ lamps?: LampSpec; lampR?: number }> = ({ lw, actors, exclude, cycle, weather, light, time, noClouds, sunAim, shadow, lamps, lampR }) => {
+  const state: LampState = lamps ? { at: lamps.out?.at ?? [0, 0], r: lamps.out && lampR !== undefined ? lampR : LAMP_OFF, scatter: lamps.out?.scatter ?? 5, glow: lamps.glow ?? 1 } : null;
+  return <>
+    <Lights lw={lw} cycle={cycle} weather={weather} light={light} time={time} sunAim={sunAim} shadow={shadow} near={lamps?.near} lamps={state} />
     <TextureClock lw={lw} />
-    <BlockMeshes lw={lw} exclude={exclude} />
+    <BlockMeshes lw={lw} exclude={exclude} lamps={state} />
     <Backdrop lw={lw} storm={weather?.storm} glow={weather?.glow} noClouds={noClouds} />
     {actors}
-  </>
-);
+  </>;
+};

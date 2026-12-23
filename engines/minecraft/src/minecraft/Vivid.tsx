@@ -72,6 +72,15 @@ export const vividShadow = (keys: { pos: V3; look: V3 }[], look: V3) => {
   return { at: look, r: Math.max(20, Math.min(56, 14 + d * 1.5)) };
 };
 
+/** a darker hour of the same look: k 0 = untouched, 1 = hardly any light but the lamps, the fires and the effects */
+export const vividDim = (v: VividLook, k: number): VividLook => {
+  if (k <= 0) return v;
+  const d = (c: string | undefined, by: number) => `#${new THREE.Color(c ?? "#000000").multiplyScalar(1 - by * k).getHexString()}`, l = v.light;
+  return { ...v, light: { ...l, sky: d(l.sky, 0.75), fog: d(l.fog, 0.75), hemi: (l.hemi ?? 1) * (1 - 0.75 * k), sunI: (l.sunI ?? 1) * (1 - 0.7 * k) },
+    atmo: { ...v.atmo, color: d(v.atmo.color, 0.75) }, key: [v.key[0], v.key[1] * (1 - 0.35 * k)], rim: [v.rim[0], v.rim[1] * (1 - 0.55 * k)],
+    hor: d(v.hor, 0.75), mid: d(v.mid, 0.7), top: d(v.top, 0.6), cloud: d(v.cloud, 0.75), shade: d(v.shade, 0.75) };
+};
+
 /** key and rim, placed against this frame's camera (no shadows: the sun casts those) */
 export const VividLights: React.FC<{ v: VividLook; cam: Cam; sun: V3; face?: number; tint?: string }> = ({ v, cam, sun, face = 1, tint }) => {
   const [key, rim, target] = useMemo(() => [new THREE.DirectionalLight(), new THREE.DirectionalLight(), new THREE.Object3D()], []);
