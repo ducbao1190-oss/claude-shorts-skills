@@ -187,7 +187,8 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   if (model.rig === "humanoid" || model.rig === "villager" || model.rig === "illager") {
     // legs: walk swing (dropped under a pose), the knee folding as the leg swings forward, a soft idle knee; legs
     // cancel the body lean (posed against world vertical: a lean never swings the feet off the floor)
-    const legK = 1 - (ac?.legW ?? 0), vk = model.rig !== "humanoid" ? (model.legSwing ?? 0.5) : 1;
+    const sprint = model.rig === "illager" ? pose.runK ?? 0 : 0;       // smoothMove: a robed mob strides out when it runs
+    const legK = 1 - (ac?.legW ?? 0), vk0 = model.rig !== "humanoid" ? (model.legSwing ?? 0.5) : 1, vk = vk0 + (0.85 - vk0) * sprint;
     rx("right_leg", swing * 1.4 * amt * vk * legK - lean); rx("left_leg", anti * 1.4 * amt * vk * legK - lean);
     if (ac) {
       rx("right_leg", ac.rLeg[0]); ry("right_leg", ac.rLeg[1]); rz("right_leg", ac.rLeg[2]);
@@ -195,8 +196,8 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
     }
     // vanilla: straight legs (only an act bends a knee)
     const straight = van || model.rig === "illager";
-    bend("right_leg", (straight ? 0 : (0.04 + 0.8 * walkK * Math.max(0, sw)) * legK) + (ac?.rKn ?? 0));
-    bend("left_leg", (straight ? 0 : (0.04 + 0.8 * walkK * Math.max(0, -sw)) * legK) + (ac?.lKn ?? 0));
+    bend("right_leg", (straight ? sprint * 0.55 * walkK * Math.max(0, sw) * legK : (0.04 + 0.8 * walkK * Math.max(0, sw)) * legK) + (ac?.rKn ?? 0));
+    bend("left_leg", (straight ? sprint * 0.55 * walkK * Math.max(0, -sw) * legK : (0.04 + 0.8 * walkK * Math.max(0, -sw)) * legK) + (ac?.lKn ?? 0));
   }
   if (model.rig === "humanoid") {
     const bobZ = Math.cos(age * 0.09) * 0.05 + 0.05, bobX = Math.sin(age * 0.067) * 0.05;
