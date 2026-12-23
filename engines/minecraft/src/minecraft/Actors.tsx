@@ -3,7 +3,7 @@
 // and breathes. Anything the mob library cannot draw yet stays a pink marker box of the right height.
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { clipTo, gatePlane } from "./GateFx";
 import { KEY_FPS, useMcFrame } from "./mcTime";
 import type { CBlock, CompiledWorld } from "./types";
@@ -105,8 +105,11 @@ export type MobCue = { gate?: { at: [number, number]; facing: number }; at?: [nu
 /** a mob coming out of a gate: whatever is behind the gate's plane is not drawn (the materials are this mob's own) */
 const CutAtGate: React.FC<{ gate: { at: [number, number]; facing: number }; children: React.ReactNode }> = ({ gate, children }) => {
   const ref = useRef<THREE.Group>(null), { gl } = useThree(), pl = useMemo(() => gatePlane(gate.at, gate.facing), [gate]);
-  // runs after the mob's own effects: armour and weapons put on this frame are cut too
-  useLayoutEffect(() => { gl.localClippingEnabled = true; ref.current?.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) clipTo(x.material, pl); }); });
+  const cut = () => { gl.localClippingEnabled = true; ref.current?.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) clipTo(x.material, pl); }); };
+  // after the mob's own effects (armour and weapons put on this frame are cut too), and again right before each picture is
+  // drawn: on a shot's first frame the mob's skin and armour arrive later than this effect
+  useLayoutEffect(cut);
+  useFrame(cut);
   return <group ref={ref}>{children}</group>;
 };
 /** per-frame direction for a resting prop: position, rotation (rad), hidden */
