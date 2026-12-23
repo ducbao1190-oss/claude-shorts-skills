@@ -93,7 +93,7 @@ Each key changes only the fields it names; the others carry on from the key befo
   `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
   `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`,
   the northern `ice_spear`, `frostbrand` and `frost_shield`, the shadows' `void_scythe` and `void_blade`,
-  a `broken_blade`, and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their slash trail
+  a `broken_blade`, the crystal blade cracked and gone (`crystal_cracked`, `crystal_hilt`), and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their slash trail
   takes the weapon's own length and glow. A villager with a `heldItem` gets two free arms.
 - `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
   Illagers wear it too, cut to their taller head and deeper chest.
@@ -181,9 +181,11 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   near a point into the air, `bounds: [x0, z0, x1, z1]` keeps everyone on a street between houses (soldiers know nothing
   of walls), `march: { f0, f1, dist }` on a side walks its ranks forward in formation, and soldiers standing in the lens, or thrown into it, are left out of that shot.
 - `anime`: battle effects (`src/minecraft/AnimeFx.tsx`), a list of `{ "kind", "f", ... }`: `slash` (a crescent of light,
-  `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks), `aura`, `circle` (a
+  `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks;
+  `stand` puts them on a wall, `arms: 2` makes one torn line, `dur` slows them), `aura`, `circle` (a
   magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, `shard`
-  (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), and over the picture `lines`, `flash` and
+  (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), `weapon` (a sculpted weapon nobody
+  holds, such as a halberd stuck in the ground: `id`, `at` = its lowest point, `rot` = lean, yaw, roll), and over the picture `lines`, `flash` and
   `impact` (two frames of torn black and white).
 - Gates to other places (`src/minecraft/GateFx.tsx`): anime kind `gate` bursts from a spark, floating rune stones fly out
   into a ring and another land shows in it: `place` = `forest`, `city`, `village`, `nether` or `snow` (each with its own

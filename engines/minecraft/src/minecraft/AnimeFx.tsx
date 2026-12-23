@@ -9,6 +9,7 @@ import { useThree } from "@react-three/fiber";
 import { useMcFrame } from "./mcTime";
 import { c01, rnd, smooth, softDot, type V3 } from "./fxCommon";
 import { Gate, gateSparks, type GateSpec } from "./GateFx";
+import { buildWeapon } from "./mobs/weapon3d";
 
 type Base = { f: number; color?: string };
 export type AnimeSpec = Base & (
@@ -20,8 +21,9 @@ export type AnimeSpec = Base & (
   | { kind: "sparks"; at: V3; n?: number; dir?: V3; speed?: number; size?: number; spread?: number; len?: number }
   /** a ground shock wave: a ring of light, a wall of dust and blocks thrown up */
   | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[] }
-  /** glowing cracks running out from a point; they cool to a dark scar */
-  | { kind: "crack"; at: V3; r?: number; hold?: number; seed?: number }
+  /** glowing cracks running out from a point in `dur` frames (7); they cool to a dark scar; stand = on a wall that faces this yaw;
+   *  arms = how many run out (8); 2 or 3 = one torn line, up and down */
+  | { kind: "crack"; at: V3; r?: number; hold?: number; seed?: number; stand?: number; dur?: number; arms?: number }
   /** a flame of power round a mob, f .. f1 */
   | { kind: "aura"; actor?: string; at?: V3; f1: number; size?: number; h?: number; k?: number }
   /** a magic circle: flat on the ground, or standing (stand = the yaw it faces) */
@@ -32,6 +34,8 @@ export type AnimeSpec = Base & (
   /** a splinter of crystal: at `at` (keys: [frame, x, y, z]), turning; lit = [frame, 0..1] keys (0 = gone out: grey stone) */
   | { kind: "shard"; at: V3 | [number, number, number, number][]; f1?: number; size?: number; lit?: [number, number][]; spin?: number; light?: number }
   | { kind: "pillar"; at: V3; f1: number; r?: number; h?: number }
+  /** a sculpted weapon (mobs/weapon3d.ts) nobody holds: its lowest point at `at`, upright, turned by rot (deg: lean, yaw, roll) */
+  | { kind: "weapon"; id: string; at: V3; f1?: number; rot?: V3; size?: number }
   /** light streaks behind a dashing mob between f and f1 */
   | { kind: "dash"; actor: string; f1: number; len?: number; h?: number }
   /** n arrows from a box round `from` to a box round `to`, in the air dur frames */
@@ -277,20 +281,20 @@ const Shock: React.FC<{ s: Extract<AnimeSpec, { kind: "shock" }>; f: number }> =
 };
 
 // ------------------------------------------------------------------ cracks
-const crackTex = (seed: number) => {
+const crackTex = (seed: number, arms = 8) => {
   const S = 512, cv = document.createElement("canvas"); cv.width = cv.height = S;
   const g = cv.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, S, S); g.lineCap = "square"; g.strokeStyle = "#fff";
   let q = seed * 13.7;
-  const R = () => { q += 1.13; return rnd(q, 3); };
+  const few = arms < 4, R = () => { q += 1.13; return rnd(q, 3); };
   const go = (x: number, y: number, a: number, w: number, n: number) => {
     for (let i = 0; i < n && w > 0.6; i++) {
-      const L = 14 + 20 * R(), b = a + (R() - 0.5) * 1.1, nx = x + Math.cos(b) * L, ny = y + Math.sin(b) * L;
+      const L = few ? 10 + 14 * R() : 14 + 20 * R(), b = a + (R() - 0.5) * (few ? 1.9 : 1.1), nx = x + Math.cos(b) * L, ny = y + Math.sin(b) * L;
       g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
-      if (R() < 0.42 && w > 1.6) go(nx, ny, b + (R() < 0.5 ? -1 : 1) * (0.5 + 0.6 * R()), w * 0.62, Math.round(n * 0.55));
-      x = nx; y = ny; w *= 0.88; a += (R() - 0.5) * 0.25;
+      if (R() < (few ? 0.2 : 0.42) && w > 1.6) go(nx, ny, b + (R() < 0.5 ? -1 : 1) * (0.5 + 0.6 * R()), w * (few ? 0.45 : 0.62), Math.round(n * (few ? 0.35 : 0.55)));
+      x = nx; y = ny; w *= few ? 0.93 : 0.88; a += (R() - 0.5) * 0.25;
     }
   };
-  for (let i = 0; i < 8; i++) go(S / 2, S / 2, (i / 8) * 2 * Math.PI + (R() - 0.5) * 0.5, 9 + 5 * R(), 12);
+  for (let i = 0; i < arms; i++) go(S / 2, S / 2, (few ? Math.PI / 2 : 0) + (i / arms) * 2 * Math.PI + (R() - 0.5) * 0.5, (few ? 13 : 9) + 5 * R(), few ? 14 : 12);
   const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; return t;
 };
 const crackFrag = (glow: boolean) => /* glsl */ `
@@ -304,15 +308,31 @@ void main(){
 const Crack: React.FC<{ s: Extract<AnimeSpec, { kind: "crack" }>; f: number }> = ({ s, f }) => {
   const t = f - s.f, r = s.r ?? 4, hold = s.hold ?? 70;
   const [a, b] = useMemo(() => {
-    const map = crackTex(s.seed ?? s.f + 1), u = { map, col: hdr(s.color ?? "#ff8a2a", 2.2), grow: 0, heat: 1 };
+    const map = crackTex(s.seed ?? s.f + 1, s.arms), u = { map, col: hdr(s.color ?? "#ff8a2a", 2.2), grow: 0, heat: 1 };
     return [mat({ frag: crackFrag(false), uniforms: u, add: false }), mat({ frag: crackFrag(true), uniforms: u })];
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (t < 0) return null;
-  const grow = 1.05 * (1 - (1 - c01(t / 7)) ** 3), heat = t < 10 ? 1 : Math.max(0, 1 - (t - 10) / hold) ** 1.5;
+  const grow = 1.05 * (1 - (1 - c01(t / (s.dur ?? 7))) ** 3), heat = t < (s.dur ?? 7) + 3 ? 1 : Math.max(0, 1 - (t - (s.dur ?? 7) - 3) / hold) ** 1.5;
   setU(a, { grow }); setU(b, { grow, heat });
-  return <group position={[s.at[0], s.at[1], s.at[2]]} rotation={[-Math.PI / 2, 0, 0]} scale={[r * 2, r * 2, 1]}>
+  return <group position={[s.at[0], s.at[1], s.at[2]]} rotation={s.stand === undefined ? [-Math.PI / 2, 0, 0] : [0, (-s.stand * Math.PI) / 180, 0]} scale={[r * 2, r * 2, 1]}>
     <mesh geometry={PLANE} material={a} position={[0, 0, 0.03]} renderOrder={20} />{heat > 0.01 && <mesh geometry={PLANE} material={b} position={[0, 0, 0.045]} renderOrder={21} />}
   </group>;
+};
+
+// ------------------------------------------------------------------ a weapon standing or lying in the world
+const Loose: React.FC<{ s: Extract<AnimeSpec, { kind: "weapon" }>; f: number }> = ({ s, f }) => {
+  const obj = useMemo(() => {
+    const w = buildWeapon(s.id), up = new THREE.Group();
+    if (!w) return up;
+    w.obj.rotation.z = Math.PI / 4;                                    // out of the sprite's diagonal
+    if (w.frames) w.frames[0].visible = true;
+    up.add(w.obj); up.updateMatrixWorld(true); w.obj.position.y = -new THREE.Box3().setFromObject(up).min.y;
+    up.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    return up;
+  }, [s.id]);
+  if (f < s.f || (s.f1 !== undefined && f > s.f1)) return null;
+  const [x, y, z] = (s.rot ?? [0, 0, 0]).map((d) => (d * Math.PI) / 180), k = (s.size ?? 1) / 16;
+  return <primitive object={obj} position={s.at} rotation={[x, -y, z, "YXZ"]} scale={k} />;
 };
 
 // ------------------------------------------------------------------ aura
@@ -553,6 +573,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "bolt": return <React.Fragment key={i}><Bolt s={s} f={f} /><Star at={s.to} f={s.f} t={f - s.f} size={1.8} color={s.color ?? "#9fd0ff"} /></React.Fragment>;
         case "orb": return <React.Fragment key={i}><Orb s={s} f={f} />{s.burst !== false && <Star at={s.to} f={s.f1} t={f - s.f1} size={2.2 * (s.size ?? 0.6) + 0.6} color={s.color ?? "#b56bff"} dur={9} />}</React.Fragment>;
         case "shard": return <Shard key={i} s={s} f={f} />;
+        case "weapon": return <Loose key={i} s={s} f={f} />;
         case "pillar": return <Pillar key={i} s={s} f={f} />;
         case "dash": return <Dash key={i} s={s} f={f} actorAt={actorAt} />;
         case "gate": return <Gate key={i} s={s} f={f} />;

@@ -9,7 +9,7 @@ import { sculpt, type Box, type Swatch } from "./armor3d";
 export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
   | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
   | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer"
-  | "void_scythe" | "void_blade" | "broken_blade";
+  | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt";
 type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
@@ -90,10 +90,17 @@ const shield = (w: number, h: number, spikes: boolean): Box[] => [
   ...(spikes ? [...both({ m: "bone", at: [w - 0.4, -h - 1.2, -1.7], size: [1.4, 3.4, 1.4] }), ...both({ m: "bone", at: [w - 2, h * 0.4, -3.0], size: [1.2, 1.2, 2.0] }), ...both({ m: "bone", at: [w - 2, -h * 0.7, -3.0], size: [1.2, 1.2, 2.0] })] : []),
 ];
 
+const CRYSTAL: Record<Swatch, string> = { ...STEEL, plate: "#7fe9e8", dark: "#2aa3b4", bone: "#d8fffb", cloth: "#f2f5fa", glow: "#a6fff4" };
+const crystal = (): Box[] => [...sword(22, 4.8), ...both({ m: "plate", at: [2.9, 1.2, 0], size: [2.0, 5.0, 0.9], rot: [0, 0, -0.42], taper: [0.1, 0.5] })];
+/** a crack across the crystal: short dark strokes (x, y, length, slant) with light in them */
+const cracks = ([[-1.0, 1.6, 3.0, 0.7], [0.9, 3.4, 3.2, -0.5], [-0.5, 5.8, 3.6, 0.35], [1.0, 8.4, 3.0, -0.8], [-0.8, 10.4, 3.2, 0.9], [0.6, 12.8, 3.4, -0.3], [-0.4, 15.6, 3.0, 0.6], [1.5, 6.2, 1.8, 1.2], [-1.6, 8.2, 1.8, -1.1], [1.3, 14.4, 1.7, 1.0]] as const)
+  .flatMap(([x, y, l, r]): Box[] => [{ m: "leather", at: [x, y, 0], size: [0.62, l, 1.5], rot: [0, 0, r] }, { m: "glow", at: [x, y, 0], size: [0.24, l * 0.9, 1.62], rot: [0, 0, r] }]);
 const DEFS: Record<WeaponId, Def> = {
   runeblade: { kind: "melee", reach: 20, glow: "#5fd2ff", spec: "#c8d8ff", pal: STEEL, boxes: () => [...sword(20, 4.4), ...runes(-0.5, 12.5, 6, 1.5)] },
-  crystal_blade: { kind: "melee", reach: 22, glow: "#a6fff4", spec: "#ffffff", pal: { ...STEEL, plate: "#7fe9e8", dark: "#2aa3b4", bone: "#d8fffb", cloth: "#f2f5fa", glow: "#a6fff4" },
-    boxes: () => [...sword(22, 4.8), ...runes(0, 14, 6, 1.5), ...both({ m: "plate", at: [2.9, 1.2, 0], size: [2.0, 5.0, 0.9], rot: [0, 0, -0.42], taper: [0.1, 0.5] })] },
+  crystal_blade: { kind: "melee", reach: 22, glow: "#a6fff4", spec: "#ffffff", pal: CRYSTAL, boxes: () => [...crystal(), ...runes(0, 14, 6, 1.5)] },
+  // the same blade cracked from end to end, and what is left of it: the guard and a stump
+  crystal_cracked: { kind: "melee", reach: 22, glow: "#a6fff4", spec: "#ffffff", pal: { ...CRYSTAL, leather: "#123a4a" }, boxes: () => [...crystal(), ...cracks] },
+  crystal_hilt: { kind: "melee", reach: 2, glow: "#a6fff4", spec: "#ffffff", pal: CRYSTAL, boxes: () => [...sword(22, 4.8).slice(0, -5), { m: "plate", at: [-1.2, -0.9, 0], size: [1.8, 3.4, 1.0], taper: [0.05, 0.6] }, { m: "bone", at: [1.1, -1.4, 0], size: [2.0, 2.4, 0.9], rot: [0, 0, 0.1], taper: [0.05, 0.6] }] },
   guard_sword: { kind: "melee", reach: 12, glow: "#ffe2b0", spec: "#8a8f98", pal: IRON, boxes: () => [...grip(-10, -5, 1.4, false), { m: "dark", at: [0, -10.6, 0], size: [2, 1.6, 2] },
     { m: "trim", at: [0, -4.4, 0], size: [7, 1.4, 2] }, { m: "bone", at: [0, 2.0, 0], size: [2.8, 12, 0.7] }, { m: "plate", at: [0, 2.0, 0], size: [1.5, 12, 1.1] }, { m: "bone", at: [0, 10, 0], size: [2.8, 4, 0.7], taper: [0.05, 0.6] }] },
   magma_cleaver: { kind: "melee", reach: 23, glow: "#ff7a1c", spec: "#7a5a50", pal: BLACK, boxes: () => [

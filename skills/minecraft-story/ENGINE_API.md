@@ -15,7 +15,7 @@ later short), never patch src/ from a keying agent.
 - `smoothMove` boolean — mobs run through their path keys on one continuous curve, turn gradually, steps match the distance
 - `haze` number — how thick the air of `style: "vivid"` is (default 1; 0.3 = a far castle still reads)
 - `army` ArmySpec[] — two hosts of hundreds of soldiers (`src/minecraft/Army.tsx`): {a, b: {units: [{mob | "golem", armor, weapon, offhand, share, scale, armed?}], n, at, facing, width, spacing?, cheer?}, clock, charge, clash?, win, clear?, blasts?, seed}; same spec + `clock` = many shots of one battle
-- `anime` AnimeSpec[] — anime battle effects (`src/minecraft/AnimeFx.tsx`), each {kind, f, color?, ...}: slash hit sparks shock crack aura circle bolt orb pillar dash volley smoke shard gate, and over the picture lines flash impact
+- `anime` AnimeSpec[] — anime battle effects (`src/minecraft/AnimeFx.tsx`), each {kind, f, color?, ...}: slash hit sparks shock crack aura circle bolt orb pillar dash volley smoke shard weapon gate, and over the picture lines flash impact
 - `gate` (`src/minecraft/GateFx.tsx`): {at, stand, r?, f1?, open?, place: forest|city|village|nether|snow, crowd?, light?, sparks?, seed?}; an army side comes out of it with `gate: {at: [x, z], facing, w, f0, f1, speed?}`, a lead with the shot key `throughGate: {id: {at: [x, z], facing}}`
 - `faceLight` number — with `style: "vivid"`: the key light on the figures (default 1; about 2 for a face against a bright gate or the sun)
 - `faceColor` string: the colour of that light (default the sky's own); a cold blue such as `#a8d0ff` keeps ice and snow white at sunset
