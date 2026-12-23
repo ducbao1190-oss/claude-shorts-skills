@@ -22,8 +22,8 @@ export type AnimeSpec = Base & (
   /** a ground shock wave: a ring of light, a wall of dust and blocks thrown up */
   | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[]; dust?: string }
   /** glowing cracks running out from a point in `dur` frames (7); they cool to a dark scar; stand = on a wall that faces this yaw;
-   *  arms = how many run out (8); 2 or 3 = one torn line, up and down */
-  | { kind: "crack"; at: V3; r?: number; hold?: number; seed?: number; stand?: number; dur?: number; arms?: number }
+   *  arms = how many run out (8); 2 or 3 = one torn line, up and down; air = no scar stays (a tear in the air, a wall that falls) */
+  | { kind: "crack"; at: V3; r?: number; hold?: number; seed?: number; stand?: number; dur?: number; arms?: number; air?: boolean }
   /** a flame of power round a mob, f .. f1 */
   | { kind: "aura"; actor?: string; at?: V3; f1: number; size?: number; h?: number; k?: number }
   /** a magic circle: flat on the ground, or standing (stand = the yaw it faces) */
@@ -323,7 +323,7 @@ const Crack: React.FC<{ s: Extract<AnimeSpec, { kind: "crack" }>; f: number }> =
   const grow = 1.05 * (1 - (1 - c01(t / (s.dur ?? 7))) ** 3), heat = t < (s.dur ?? 7) + 3 ? 1 : Math.max(0, 1 - (t - (s.dur ?? 7) - 3) / hold) ** 1.5;
   setU(a, { grow }); setU(b, { grow, heat });
   return <group position={[s.at[0], s.at[1], s.at[2]]} rotation={s.stand === undefined ? [-Math.PI / 2, 0, 0] : [0, (-s.stand * Math.PI) / 180, 0]} scale={[r * 2, r * 2, 1]}>
-    <mesh geometry={PLANE} material={a} position={[0, 0, 0.03]} renderOrder={20} />{heat > 0.01 && <mesh geometry={PLANE} material={b} position={[0, 0, 0.045]} renderOrder={21} />}
+    {!s.air && <mesh geometry={PLANE} material={a} position={[0, 0, 0.03]} renderOrder={20} />}{heat > 0.01 && <mesh geometry={PLANE} material={b} position={[0, 0, 0.045]} renderOrder={21} />}
   </group>;
 };
 
