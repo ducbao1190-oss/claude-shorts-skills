@@ -349,7 +349,9 @@ export const combatPose = (a: Act, frame: number, x: CombatCtx) => {
       const aim = x.aim("r", new THREE.Vector3(...a.target)), pull = t < 0 ? sm((t + D) / D) : 0;
       // the game's BOW_AND_ARROW pose: both arms up at the target, the string arm turned in and drawn back
       set("r", [aim[0], aim[1] - 0.1, 0, 0], w);
-      set("l", [aim[0] + 0.05, aim[1] + 0.5 + 0.15 * pull, 0, -0.25 - 0.9 * pull], w);
+      // aimed steeply up, the string arm stays below the chin (raised as high as the bow arm it would go through the face)
+      const steep = sm((-aim[0] - 1.75) / 0.6);
+      set("l", [aim[0] + 0.05 + 1.3 * steep, aim[1] + 0.5 + 0.15 * pull, 0, -0.25 - (0.9 + 0.75 * steep) * pull], w);
       body(0, -0.02 * w, 0, 0.12 * w);
       const neck = new THREE.Vector3(0, 1.5, 0).add(x.at), d = new THREE.Vector3(...a.target).sub(neck).applyAxisAngle(new THREE.Vector3(0, 1, 0), -x.yawRad);
       o.look = { yaw: Math.atan2(d.x, d.z), pitch: -Math.atan2(d.y, Math.hypot(d.x, d.z)), w: 0.95 * w };

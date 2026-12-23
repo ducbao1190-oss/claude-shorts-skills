@@ -370,8 +370,8 @@ const ArmyOne: React.FC<{ s: ArmySpec; lw: LoadedWorld; view?: ArmyView }> = ({ 
       mine.forEach((m, i) => {
         if (gone.has(m)) { T.makeScale(0, 0, 0); for (const q of k.pieces) q.mesh.setMatrixAt(i, T); return; }
         const p = smoothPathAt(m.keys, f)!, yaw = (-(p.facing ?? 0) * Math.PI) / 180, at = new THREE.Vector3(...p.at), amt = p.amt ?? 0, age = (f / 30) * 20 + m.seed;
-        // moving men drop the guard stance; blows and falls play over the run
-        const acts = m.acts.filter((a) => (a.kind === "stance" ? amt < 0.25 : f >= a.f - 26 && f <= a.f + (a.len ?? 30) + 40));
+        // moving men drop the guard stance, and a giant stands straight (its thick arms would hide it); blows and falls play over the run
+        const acts = m.acts.filter((a) => (a.kind === "stance" ? amt < 0.25 && unit.mob !== "golem" : f >= a.f - 26 && f <= a.f + (a.len ?? 30) + 40));
         const look = [...m.foe].reverse().find((l) => f >= l.f && f < l.f + 40), down = m.fell !== undefined && f >= m.fell;
         const pose: MobPose = { age, action: p.gait === "run" ? "run" : p.gait ? "walk" : "idle", seed: m.seed, look: look && !down ? new THREE.Vector3(...look.at) : null, acts, frame: f, stride: (p.stride ?? 0) + m.seed * 3, speed: p.speed, amt, runK: p.runK };
         const ac = mobActs(k.model, k.parts, at, yaw, acts, f), b = { dy: 0, pitch: 0, roll: 0, yaw: 0, fwd: 0, lat: 0, ...(ac?.body ?? {}) }, w = Math.min(1, amt / 0.5), ph = (pose.stride ?? 0) * 0.6662;
