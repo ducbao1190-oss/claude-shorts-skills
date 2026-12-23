@@ -42,8 +42,10 @@ export type AnimeSpec = Base & (
   | { kind: "weapon"; id: string; at: V3; f1?: number; rot?: V3; size?: number }
   /** light streaks behind a dashing mob between f and f1 */
   | { kind: "dash"; actor: string; f1: number; len?: number; h?: number }
-  /** n arrows from a box round `from` to a box round `to`, in the air dur frames */
-  | { kind: "volley"; from: V3; to: V3; n?: number; dur?: number; spread?: number; high?: number; stagger?: number; fire?: boolean }
+  /** n arrows from a box round `from` to a box round `to`, in the air dur frames; puff = the colour of the smoke they turn into there */
+  | { kind: "volley"; from: V3; to: V3; n?: number; dur?: number; spread?: number; high?: number; stagger?: number; fire?: boolean; puff?: string }
+  /** a burst of dust in the air (a wall breaks): `n` puffs thrown out of a ball of radius r in `dur` frames */
+  | { kind: "dust"; at: V3; r?: number; n?: number; dur?: number; fall?: number; k?: number }
   /** a standing column of smoke (a burning house far off) */
   | { kind: "smoke"; at: V3; h?: number; r?: number; glow?: number }
   /** a gate to another place: a ring of floating rune stones bursts from a spark and the far land shows in it (GateFx.tsx) */
@@ -578,20 +580,41 @@ const Volley: React.FC<{ s: Extract<AnimeSpec, { kind: "volley" }>; f: number }>
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1);
     fly.forEach(({ at, t0 }, i) => {
       const g = Math.min(f, t0 + dur - 0.2), p = new THREE.Vector3(...at(g)), d = new THREE.Vector3(...at(g + 0.15)).sub(new THREE.Vector3(...at(g - 0.15))).normalize();
-      const on = f >= t0 && f < t0 + dur + 60 ? 1 : 0.0001;
+      const on = f >= t0 && f < t0 + dur + (s.puff ? 0 : 60) ? 1 : 0.0001;
       mesh.setMatrixAt(i, M.compose(p, q.setFromUnitVectors(z, d), new THREE.Vector3(on, on, on)));
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
   if (f < s.f || f > s.f + st + dur + 60) return null;
   const lines = fly.filter(({ t0 }) => f > t0 && f < t0 + dur).map(({ at }): Line3 => ({ pts: [0, 1, 2, 3].map((i) => at(f - i * 0.9)), w: (u) => (s.fire ? 0.09 : 0.03) * (1 - u), c: (u) => hdr(s.color ?? (s.fire ? "#ff9a3a" : "#fff0d8"), (s.fire ? 2.2 : 0.55) * (1 - u)) }));
-  return <><primitive object={mesh} /><Ribbons lines={lines} cap={n * 3 + 3} /></>;
+  const puffs: Puff3[] = [];
+  if (s.puff) {
+    const c = new THREE.Color(s.puff);
+    fly.forEach(({ at, t0 }, i) => {
+      const t = f - t0 - dur, p = at(t0 + dur);
+      if (t < 0 || t > 34) return;
+      for (let j = 0; j < 4; j++) { const q = i * 5.1 + j * 1.7, u = t / 34, a = rnd(q, 1) * 6.28, d = 0.55 * (1 - (1 - u) ** 2) * (0.4 + rnd(q, 2)); puffs.push({ p: [p[0] + Math.cos(a) * d, p[1] + 0.25 + (0.3 + 0.9 * rnd(q, 3)) * u, p[2] + Math.sin(a) * d], s: 0.35 + 0.75 * u, a: 0.75 * (1 - u) ** 1.3 * c01(t / 1.5), c, roll: rnd(q, 4) * 6 }); }
+    });
+  }
+  return <><primitive object={mesh} /><Ribbons lines={lines} cap={n * 3 + 3} />{s.puff && <PuffField puffs={puffs} />}</>;
 };
 const smokePuffs = (s: Extract<AnimeSpec, { kind: "smoke" }>, f: number): Puff3[] => {
   const h = s.h ?? 18, r = s.r ?? 2.4, N = 26, out: Puff3[] = [], dark = new THREE.Color(s.color ?? "#3a3036"), hot = new THREE.Color("#ff8a3c");
   for (let i = 0; i < N; i++) {
     const u = ((i + f * 0.045) / N) % 1, id = i, w = 1 - u;
     out.push({ p: [s.at[0] + 0.3 * h * u * u + Math.sin(id * 2.1 + u * 5) * r * 0.35, s.at[1] + h * u, s.at[2] + Math.cos(id * 1.7 + u * 4) * r * 0.35], s: r * (1 + 2.6 * u), a: 0.62 * Math.min(1, u * 9) * w ** 0.8, c: dark.clone().lerp(hot, (s.glow ?? 0.7) * Math.max(0, 1 - u * 6)).lerp(new THREE.Color("#b08a84"), u * 0.4), roll: id * 1.3 + u * 1.5 });
+  }
+  return out;
+};
+
+const dustPuffs = (s: Extract<AnimeSpec, { kind: "dust" }>, f: number): Puff3[] => {
+  const r = s.r ?? 5, n = s.n ?? 40, dur = s.dur ?? 60, t = f - s.f, c = new THREE.Color(s.color ?? "#8d8a94"), out: Puff3[] = [];
+  if (t < 0) return out;
+  for (let i = 0; i < n; i++) {
+    const q = s.f + i * 2.3, L = dur * (0.55 + 0.45 * rnd(q, 1)), u = t / L;
+    if (u >= 1) continue;
+    const a = rnd(q, 2) * 6.283, e = (rnd(q, 3) - 0.35) * 2, d = r * (0.25 + 0.95 * (1 - (1 - u) ** 2.6)) * (0.5 + 0.6 * rnd(q, 4));
+    out.push({ p: [s.at[0] + Math.cos(a) * d, s.at[1] + e * d * 0.7 - (s.fall ?? 0.35) * r * u * u, s.at[2] + Math.sin(a) * d], s: r * (0.22 + 0.42 * u) * (0.7 + 0.6 * rnd(q, 5)), a: (s.k ?? 0.62) * (1 - u) ** 1.1 * c01(t / 1.5), c: c.clone().multiplyScalar(0.8 + 0.4 * rnd(q, 6)), roll: rnd(q, 7) * 6 });
   }
   return out;
 };
@@ -604,7 +627,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
     : s.kind === "sparks" ? [{ f: s.f, at: s.at, n: s.n ?? 24, dir: s.dir, speed: s.speed ?? 0.35, size: s.size ?? 0.035, spread: s.spread ?? 0.5, color: s.color ?? "#ffb648", len: s.len ?? 16 }]
     : s.kind === "orb" && s.burst !== false ? [{ f: s.f1, at: s.to, n: 46, speed: 0.5, size: 0.05, spread: 1, color: s.color ?? "#b56bff", len: 20 }]
     : s.kind === "gate" ? gateSparks(s) : []), [specs]);
-  const smoke = specs.filter(is("smoke"));
+  const smoke = specs.filter(is("smoke")), dust = specs.filter(is("dust"));
   return <>
     {specs.map((s, i) => {
       switch (s.kind) {
@@ -627,6 +650,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
       }
     })}
     {bursts.length > 0 && <SparkField bursts={bursts} f={f} />}
+    {dust.length > 0 && <PuffField puffs={dust.flatMap((s) => dustPuffs(s, f))} order={18} />}
     {smoke.length > 0 && <PuffField puffs={smoke.flatMap((s) => smokePuffs(s, f))} order={19} />}
   </>;
 };

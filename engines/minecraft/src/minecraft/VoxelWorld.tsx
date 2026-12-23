@@ -130,7 +130,8 @@ const isOpaqueCube = (b: CBlock | undefined) => !!b && b.shape === "cube" && b.l
 /** a neighbour that hides a cube's face: an opaque full cube, or grass (cutout only for its side overlay) */
 const occludes = (b: CBlock | undefined) => isOpaqueCube(b) || (!!b && b.shape === "cube" && b.id === "grass_block");
 
-const BlockMeshes: React.FC<{ lw: LoadedWorld; exclude?: Set<string>; lamps: LampState }> = ({ lw, exclude, lamps }) => {
+/** all the blocks of a world (Wreck.tsx draws a broken-off part with it) */
+export const BlockMeshes: React.FC<{ lw: LoadedWorld; exclude?: Set<string>; lamps: LampState }> = ({ lw, exclude, lamps }) => {
   const { textures } = lw;
   const lampU = useMemo<LampU>(() => ({ lampAt: { value: new THREE.Vector2() }, lampR: { value: LAMP_OFF }, lampS: { value: 0 }, lampG: { value: 1 } }), []);
   lampU.lampR.value = lamps ? lamps.r : LAMP_OFF; lampU.lampS.value = lamps ? lamps.scatter : 0; lampU.lampG.value = lamps ? lamps.glow : 1;

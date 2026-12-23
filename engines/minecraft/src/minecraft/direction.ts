@@ -140,6 +140,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   outlines?: import("./BlockFx").OutlineSpec[];
   /** replaces the plan's events for this shot */
   events?: DirEvent[];
+  /** a part of a building breaks off and falls in big pieces; the shot's set is the ruin, `set` the whole building (Wreck.tsx) */
+  wreck?: import("./Wreck").WreckSpec[];
   /** blocks that break apart with physics on frame f (Shatter.tsx) */
   shatter?: import("./Shatter").ShatterSpec[];
   /** wind buffeting: [frame, amplitude in blocks] keys (linear); a fast jitter added after the smoothing */

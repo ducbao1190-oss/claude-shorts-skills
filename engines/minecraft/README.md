@@ -187,7 +187,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - `anime`: battle effects (`src/minecraft/AnimeFx.tsx`), a list of `{ "kind", "f", ... }`: `slash` (a crescent of light,
   `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks;
   `stand` puts them on a wall, `arms: 2` makes one torn line, `dur` slows them), `aura`, `circle` (a
-  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, `shard`
+  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows; `puff: "#colour"` turns each into a puff of smoke where it ends),
+  `smoke`, `dust` (a cloud thrown out of a point when a wall breaks: `at`, `r`, `n`, `dur`, `fall`, `k` = how thick), `shard`
   (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), `weapon` (a sculpted weapon nobody
   holds, such as a halberd stuck in the ground: `id`, `at` = its lowest point, `rot` = lean, yaw, roll), `eyes` (pairs of glowing
   eyes that open row after row in the dark: `at`, `rows`, `n`, `gap`, `deep`, `every` = frames between rows, `body: true` = black
@@ -196,6 +197,9 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - Night that falls (`style: "vivid"`): `lamps: { glow, near: [x, y, z], out: { at: [x, z], keys: [[frame, radius], ...], scatter } }`
   puts out every lamp farther than a shrinking radius from a point, one after another; `near` keeps the few real lights around
   that point. `dim: [[frame, 0..1], ...]` makes the hour darker, and a portal's `open: [[frame, 0..1], ...]` lets it grow from its middle.
+- `wreck`: a part of a building breaks off and falls in big pieces (`src/minecraft/Wreck.tsx`). Stage two sets, the ruin and the
+  whole building; the shot stands in the ruin and each piece is `{ set, box: [from, to], f, pivot, keys: [[frame, dx, dy, dz, pitch, yaw, roll], ...], gone }`:
+  the blocks inside `box` that only `set` has move as one body. Until `f` the ruin's own rubble in the box is hidden.
 - Gates to other places (`src/minecraft/GateFx.tsx`): anime kind `gate` bursts from a spark, floating rune stones fly out
   into a ring and another land shows in it: `place` = `forest`, `city`, `village`, `nether` or `snow` (each with its own
   colour, `color` changes it). `at` = the ground point, `stand` = the yaw it faces, `r` = radius, `f1` = when it closes,
