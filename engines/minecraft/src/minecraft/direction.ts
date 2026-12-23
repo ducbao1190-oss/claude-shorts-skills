@@ -62,6 +62,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   haze?: number;
   /** style "vivid": the light on the faces from the lens's side (default 1); 2 for people with a bright gate or the sun behind them */
   faceLight?: number;
+  /** style "vivid": the colour of that light (default the sky's own); a cold blue keeps ice and snow white at sunset */
+  faceColor?: string;
   /** two hosts of hundreds of soldiers: ranks, charge, melee (Army.tsx) */
   army?: import("./Army").ArmySpec[];
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed

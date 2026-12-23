@@ -18,6 +18,7 @@ later short), never patch src/ from a keying agent.
 - `anime` AnimeSpec[] — anime battle effects (`src/minecraft/AnimeFx.tsx`), each {kind, f, color?, ...}: slash hit sparks shock crack aura circle bolt orb pillar dash volley smoke shard gate, and over the picture lines flash impact
 - `gate` (`src/minecraft/GateFx.tsx`): {at, stand, r?, f1?, open?, place: forest|city|village|nether|snow, crowd?, light?, sparks?, seed?}; an army side comes out of it with `gate: {at: [x, z], facing, w, f0, f1, speed?}`, a lead with the shot key `throughGate: {id: {at: [x, z], facing}}`
 - `faceLight` number — with `style: "vivid"`: the key light on the figures (default 1; about 2 for a face against a bright gate or the sun)
+- `faceColor` string: the colour of that light (default the sky's own); a cold blue such as `#a8d0ff` keeps ice and snow white at sunset
 - `grade` "night" | "cinematic" | "day" | "none" — the colour grade (default night)
 - `bloom` number — bloom strength x (default 1, 0 = none)
 - `vignette` number — vignette strength 0..1 (overrides the grade's)

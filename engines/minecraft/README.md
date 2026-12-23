@@ -229,6 +229,7 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
   coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
   backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun,
   `faceLight` (default 1) lifts the key light on the figures when they stand against a bright gate or sun.
+  `faceColor` tints that light: a cold blue keeps ice and snow white at sunset.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
   so the camera, mobs, acts and effects slow down together.
 - `focusMob` (a mob id, its head) or `focusPoint` (a world point): where the lens focuses. A shot that uses either one
