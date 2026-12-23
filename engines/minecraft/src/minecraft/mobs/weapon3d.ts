@@ -7,7 +7,8 @@ import * as THREE from "three";
 import { sculpt, type Box, type Swatch } from "./armor3d";
 
 export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
-  | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield";
+  | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
+  | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer";
 type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
@@ -15,6 +16,8 @@ const IRON: Record<Swatch, string> = { plate: "#a9b0bb", dark: "#4e545e", trim: 
 const BLACK: Record<Swatch, string> = { plate: "#3a3540", dark: "#1f1b25", trim: "#a4392a", cloth: "#7a1c1a", leather: "#33241c", bone: "#cfc2a4", fur: "#4d4038", glow: "#ff7a1c" };
 const GOLD: Record<Swatch, string> = { plate: "#f2c23f", dark: "#8a5a1c", trim: "#5b3b22", cloth: "#8e2b22", leather: "#46301f", bone: "#fff0a8", fur: "#6b4a2e", glow: "#ffb03a" };
 
+const ICE: Record<Swatch, string> = { plate: "#cfe6f8", dark: "#3f5a80", trim: "#8fb4d8", cloth: "#f4f8fd", leather: "#33435c", bone: "#eefaff", fur: "#f0f4f8", glow: "#9fe4ff" };
+const TOOL: Record<Swatch, string> = { plate: "#8f959e", dark: "#4a4e56", trim: "#6b4526", cloth: "#a4502c", leather: "#8a6238", bone: "#c9ced6", fur: "#c9a24c", glow: "#ffd28a" };
 /** the box and its mirror across the blade's middle */
 const both = (b: Box): Box[] => [b, { ...b, at: [-b.at[0], b.at[1], b.at[2]], rot: b.rot ? [b.rot[0], -b.rot[1], -b.rot[2]] : undefined }];
 /** a run of n glowing rune marks up the middle of a blade, on both faces */
@@ -130,6 +133,22 @@ const DEFS: Record<WeaponId, Def> = {
   ember_staff: { kind: "melee", reach: 17, glow: "#c86bff", spec: "#8a80a0", pal: { ...BLACK, plate: "#6a5a8c", trim: "#d9a43c", glow: "#c86bff" }, boxes: () => [
     ...pole(-19, 9, "dark"), { m: "trim", at: [0, 9.4, 0], size: [3, 2, 3] }, ...both({ m: "trim", at: [2.6, 12.0, 0], size: [1.2, 5.4, 1.4], rot: [0, 0, -0.35] }), ...both({ m: "bone", at: [2.7, 16.0, 0], size: [1.0, 3.6, 1.1], rot: [0, 0, 0.55] }),
     { m: "glow", at: [0, 13.4, 0], size: [2.7, 2.7, 2.7], rot: [0.6, 0.6, Math.PI / 4] }] },
+  // the northern army's
+  ice_spear: { kind: "melee", reach: 22, glow: "#9fe4ff", spec: "#dff2ff", pal: ICE, boxes: () => [
+    ...pole(-20, 11), { m: "trim", at: [0, 11.4, 0], size: [2.6, 2.6, 2.6] }, { m: "fur", at: [0, 9.2, 0], size: [2.8, 1.8, 2.8] }, { m: "glow", at: [0, 11.4, 0], size: [1.3, 1.3, 3.2], rot: [0, 0, Math.PI / 4] },
+    { m: "bone", at: [0, 17.0, 0], size: [3.0, 9.4, 1.2], taper: [0.04, 0.4] }, { m: "plate", at: [0, 15.6, 0], size: [1.5, 6.4, 1.7], taper: [0.2, 0.6] },
+    ...both({ m: "bone", at: [2.2, 14.4, 0], size: [1.4, 4.6, 0.9], rot: [0, 0, -0.42], taper: [0.05, 0.5] })] },
+  frostbrand: { kind: "melee", reach: 24, glow: "#9fe4ff", spec: "#ffffff", pal: ICE, boxes: () => [...sword(24, 5.4), ...runes(0, 16, 7, 1.5), ...both({ m: "bone", at: [3.4, 3.0, 0], size: [1.6, 5.0, 0.9], rot: [0, 0, -0.5], taper: [0.05, 0.5] }), ...both({ m: "bone", at: [3.1, 9.0, 0], size: [1.4, 4.2, 0.8], rot: [0, 0, -0.5], taper: [0.05, 0.5] })] },
+  // the villagers' tools
+  pitchfork: { kind: "melee", reach: 19, glow: "#cfe6ff", spec: "#8a8f98", pal: TOOL, boxes: () => [
+    ...pole(-19, 10), { m: "dark", at: [0, 10.8, 0], size: [8.6, 1.4, 1.4] }, { m: "bone", at: [0, 14.8, 0], size: [1.0, 7.4, 1.0], taper: [0.3, 0.3] }, ...both({ m: "bone", at: [3.8, 14.4, 0], size: [1.0, 7.2, 1.0], taper: [0.3, 0.3] })] },
+  field_hoe: { kind: "melee", reach: 15, glow: "#cfe6ff", spec: "#8a8f98", pal: TOOL, boxes: () => [
+    ...pole(-19, 13), { m: "dark", at: [0, 12.6, 0], size: [2.2, 2.4, 2.2] }, { m: "plate", at: [3.4, 12.8, 0], size: [5.4, 1.5, 1.5] }, { m: "bone", at: [6.0, 10.4, 0], size: [1.2, 6.0, 4.6], rot: [0, 0, 0.22] }] },
+  felling_axe: { kind: "melee", reach: 13, glow: "#cfe6ff", spec: "#8a8f98", pal: TOOL, boxes: () => [
+    ...pole(-14, 10), { m: "dark", at: [0, 8.6, 0], size: [2.6, 3.8, 2.4] }, { m: "plate", at: [3.0, 8.6, 0], size: [4.0, 4.6, 1.5] }, { m: "bone", at: [5.4, 8.4, 0], size: [1.5, 7.4, 0.8] }] },
+  smith_hammer: { kind: "melee", reach: 12, glow: "#ffd28a", spec: "#8a8f98", pal: TOOL, boxes: () => [
+    ...pole(-12, 9), { m: "plate", at: [0, 9.6, 0], size: [9.0, 4.6, 4.4], edge: "rim" }, { m: "dark", at: [5.0, 9.6, 0], size: [1.4, 5.2, 5.0] }, { m: "bone", at: [-5.4, 9.6, 0], size: [2.4, 3.0, 2.0], rot: [0, 0, 0.1] }] },
+  frost_shield: { kind: "shield", reach: 0, glow: "#9fe4ff", spec: "#dff2ff", pal: ICE, boxes: () => shield(6.0, 9.5, false) },
   stormbow: { kind: "bow", reach: 0, glow: "#8ff0c8", spec: "#d8e6d0", pal: { ...STEEL, plate: "#6f4a30", trim: "#e2ab3c", bone: "#e8f4e6", leather: "#2f5f4c", glow: "#8ff0c8" }, boxes: bow },
   tower_shield: { kind: "shield", reach: 0, glow: "#5fd2ff", spec: "#9fb0c8", pal: { ...STEEL, plate: "#9aa6b8" }, boxes: () => shield(6.5, 11, false) },
   brute_shield: { kind: "shield", reach: 0, glow: "#ff7a1c", spec: "#8a6a50", pal: { ...BLACK, trim: "#d79a38" }, boxes: () => shield(6.5, 9.5, true) },

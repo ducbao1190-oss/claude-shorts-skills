@@ -65,6 +65,9 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed
    *  lines, impact pictures (AnimeFx.tsx) */
   anime?: import("./AnimeFx").AnimeSpec[];
+  /** a mob that comes out of a gate (anime kind "gate"): the gate's ground point [x, z] and the yaw it faces. Whatever of
+   *  its body is still behind the gate's plane is not drawn (an army side has its own `gate`) */
+  throughGate?: Record<string, { at: [number, number]; facing: number }>;
   /** mobs move without a stop at every key: one continuous ground track through the keys, gradual turns (toward the way
    *  they go when no key gives a facing), legs that follow the ground speed, walk and run blended (smoothMove.ts) */
   smoothMove?: boolean;

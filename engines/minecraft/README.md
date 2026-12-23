@@ -89,15 +89,17 @@ Each key changes only the fields it names; the others carry on from the key befo
 - `heldItem`, `offhandItem`: an item id (`diamond_sword`, `iron_sword`, `netherite_sword`, `golden_axe`, `bow`,
   `trident`, `shield`, ...), or `null` for an empty hand. The item is the game's sprite, extruded 1 px. It hangs on the
   hand at the end of the forearm bone, so it follows a bent elbow.
-  Fourteen sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
+  Twenty-one sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
   `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
-  `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`. Their
+  `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`,
+  the northern `ice_spear`, `frostbrand` and `frost_shield`, and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their
   slash trail takes the weapon's own length and glow.
 - `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
   Illagers wear it too, cut to their taller head and deeper chest.
-  Five sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
+  Seven sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
   cape), `crystal` (the same in pale diamond), `warlord` (black iron, horns, spikes, ember light), `guard` (a soldier's kit),
-  `horde` (the same kit in black, red and gold with tusks).
+  `horde` (the same kit in black, red and gold with tusks), `frost` (pale steel, fur, a crest of ice), `farm` (a straw hat,
+  apron and gloves).
 - `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
 - `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
 - `bowPull`: 0..3, the bow drawn back.
@@ -180,6 +182,13 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks), `aura`, `circle` (a
   magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, and over the picture `lines`, `flash` and
   `impact` (two frames of torn black and white).
+- Gates to other places (`src/minecraft/GateFx.tsx`): anime kind `gate` bursts from a spark, floating rune stones fly out
+  into a ring and another land shows in it: `place` = `forest`, `city`, `village`, `nether` or `snow` (each with its own
+  colour, `color` changes it). `at` = the ground point, `stand` = the yaw it faces, `r` = radius, `f1` = when it closes,
+  `crowd: 1` = shapes of people walking up behind, `light: 0` for the many far ones. People step out of its plane limb by
+  limb: an army side takes `gate: { at: [x, z], facing, w, f0, f1, speed }` and then goes to its ranks; a lead mob takes the
+  shot key `throughGate: { "id": { at: [x, z], facing } }` and a path that starts behind the gate. An army unit of
+  villagers with `armed: true` has free arms for a tool.
 - `smoothMove: true`: mobs run through their path keys on one continuous curve, turn gradually, lean into the start and
   the stop, and their steps match the distance covered. Two keys at the same place hold the mob still.
 - `haze`: how thick the air of `style: "vivid"` is (default 1). 0.3 keeps a castle 100 blocks away readable.

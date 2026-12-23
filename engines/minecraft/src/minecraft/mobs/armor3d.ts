@@ -8,8 +8,8 @@ import * as THREE from "three";
 import type { Bend } from "./Mob";
 import type { ArmorPiece } from "./armor";
 
-export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde";
-export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde"];
+export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" | "frost" | "farm";
+export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm"];
 export const isSculpted = (t: string): t is SculptedTier => (SCULPTED as string[]).includes(t);
 
 type V3 = [number, number, number];
@@ -26,6 +26,8 @@ const PAL: Record<SculptedTier, Record<Swatch, string>> = {
   crystal: { plate: "#7fe6e4", dark: "#2b8f9c", trim: "#f0c04a", cloth: "#f2f5fa", leather: "#2f4450", bone: "#ffffff", fur: "#dfeaf0", glow: "#b8fff6" },
   warlord: { plate: "#35323b", dark: "#1d1b22", trim: "#7d2420", cloth: "#7a1c1a", leather: "#2c211c", bone: "#cfc2a4", fur: "#4d4038", glow: "#ff6a1e" },
   guard: { plate: "#79808a", dark: "#454a52", trim: "#8a5a34", cloth: "#4a5560", leather: "#5a3f2b", bone: "#cfc2a4", fur: "#5d5044", glow: "#ffcf80" },
+  frost: { plate: "#dbe6f2", dark: "#4a6488", trim: "#8fb4d8", cloth: "#f4f8fd", leather: "#3a4a62", bone: "#c4ecff", fur: "#f0f4f8", glow: "#9fe4ff" },
+  farm: { plate: "#d8b35a", dark: "#8a6a34", trim: "#a4502c", cloth: "#6a4f34", leather: "#5a3c26", bone: "#e8d8a8", fur: "#c9a24c", glow: "#ffcf80" },
   horde: { plate: "#4a3038", dark: "#241a20", trim: "#dd9a2c", cloth: "#a3201f", leather: "#6b2420", bone: "#d8c8a4", fur: "#4d3530", glow: "#ff6a1e" },
 };
 const SHINE: Record<Swatch, number> = { plate: 1, dark: 0.5, trim: 0.9, cloth: 0, leather: 0.1, bone: 0.25, fur: 0, glow: 0 };
@@ -213,7 +215,45 @@ const guard = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
   legs: { leg: [{ m: "leather", at: [0, 0, -2.3], size: [4.0, 2.8, 1.3], seg: 1 }] },
   boots: { leg: [{ m: "leather", at: [0, 2.8, 0], size: [4.6, 4.4, 4.7], seg: 2 }, { m: "dark", at: [0, 5.1, -0.4], size: [4.8, 1.8, 5.8], seg: 2 }] },
 });
-const SETS = { knight, crystal: knight, warlord, guard, horde };
+/** the northern army: pale steel over blue mail, a fur mantle and hood, a crest of ice, a white cloak */
+const frost = (fit: Fit): Record<ArmorPiece, PartBoxes> => {
+  const k = knight(fit), { hy, bz } = fit;
+  return { ...k,
+    helmet: { head: [
+      { m: "plate", at: [0, -8.1 + hy, 0.1], size: [9.8, 2.4, 9.8] }, { m: "plate", at: [0, -9.6 + hy, 0.3], size: [7.4, 1.0, 7.6] },
+      { m: "plate", at: [0, -3.6 + hy / 2, 4.6], size: [9.8, 7.2 - hy, 1.2] },
+      ...both({ m: "plate", at: [4.6, -3.6 + hy / 2, 1.2], size: [1.2, 7.2 - hy, 7.0] }), ...both({ m: "plate", at: [4.4, -2.3, -3.4], size: [1.5, 5.0, 2.4], rot: [0, 0, 0.06] }),
+      // a brow of fur, the nose guard, a circlet of ice
+      { m: "fur", at: [0, -6.9 + hy, -4.5], size: [10.8, 1.7, 1.9] }, ...both({ m: "fur", at: [5.3, -6.9 + hy, 0.6], size: [1.5, 1.7, 9.4] }), { m: "fur", at: [0, -6.9 + hy, 5.4], size: [10.6, 1.7, 1.5] },
+      { m: "dark", at: [0, -5.1 + hy, -5.0], size: [1.2, 3.2, 0.9] }, { m: "glow", at: [0, -8.3 + hy, -5.2], size: [1.4, 1.4, 0.7], rot: [0, 0, Math.PI / 4] },
+      { m: "bone", at: [0, -12.3 + hy, -1.8], size: [1.7, 5.6, 1.9], rot: [0.14, 0, 0] }, { m: "bone", at: [0, -12.0 + hy, 1.4], size: [1.5, 4.6, 1.8], rot: [-0.2, 0, 0] }, { m: "bone", at: [0, -11.2 + hy, 4.2], size: [1.3, 3.8, 1.6], rot: [-0.5, 0, 0] },
+      ...both({ m: "bone", at: [5.7, -10.0 + hy, -0.4], size: [1.1, 5.0, 1.6], rot: [0.12, 0, 0.3] }), ...both({ m: "trim", at: [5.5, -7.9 + hy, 1.4], size: [0.9, 1.8, 3.4] }),
+      { m: "fur", at: [0, 0.2, 4.9], size: [9.4, 2.2, 2.2] },
+    ] },
+    chest: { ...k.chest,
+      body: [...(k.chest.body ?? []), { m: "fur", at: [0, 0.5, 3.6 + bz], size: [10.4, 3.2, 2.8] }, ...both({ m: "fur", at: [4.1, 0.0, 0.1], size: [2.6, 2.0, 6.6 + bz] }), ...both({ m: "fur", at: [2.7, 0.9, -3.5 - bz], size: [3.4, 1.9, 1.5], rot: [0, 0, 0.32] })],
+      arm: [...(k.chest.arm ?? []), { m: "fur", at: [1.0, 1.0, 0], size: [5.6, 1.2, 5.6], seg: 2 }, { m: "bone", at: [3.4, -4.6, 0], size: [1.2, 3.4, 1.6], rot: [0, 0, 0.35] }] },
+    boots: { leg: [...(k.boots.leg ?? []), { m: "fur", at: [0, 0.7, 0], size: [5.5, 1.5, 5.6], seg: 2 }] },
+  };
+};
+/** a farmer called to arms: a straw hat, a leather apron, a scarf, work gloves */
+const farm = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
+  helmet: { head: [
+    { m: "plate", at: [0, -7.4 + hy, 0], size: [15.6, 0.8, 15.6], edge: "rim" }, { m: "plate", at: [0, -7.9 + hy, 0], size: [12.2, 0.8, 12.2] },
+    { m: "plate", at: [0, -9.5 + hy, 0], size: [8.8, 2.8, 8.8] }, { m: "plate", at: [0, -11.2 + hy, 0], size: [6.6, 1.0, 6.6] }, { m: "trim", at: [0, -8.6 + hy, 0], size: [9.2, 1.2, 9.2] },
+  ] },
+  chest: {
+    body: [
+      { m: "leather", at: [0, 5.6, -3.7 - bz], size: [6.8, 8.6, 0.6], edge: "hem" }, { m: "leather", at: [0, 14.0, -3.9 - bz], size: [8.0, 7.0, 0.6], rot: [-0.05, 0, 0], edge: "hem" },
+      { m: "dark", at: [0, 10.2, 0], size: [9.8, 1.4, 6.9 + 2 * bz] }, ...both({ m: "dark", at: [2.7, 1.6, -3.7 - bz], size: [1.0, 3.6, 0.7] }),
+      { m: "trim", at: [0, 0.3, 0], size: [9.4, 1.8, 7.4 + bz] }, { m: "trim", at: [1.8, 2.6, -3.9 - bz], size: [1.8, 4.0, 0.7], rot: [0, 0, 0.2] },
+    ],
+    arm: [{ m: "leather", at: [1.0, 4.3, 0], size: [4.6, 3.6, 4.6], seg: 2 }, { m: "dark", at: [1.0, 2.4, 0], size: [4.8, 0.9, 4.8], seg: 2 }],
+  },
+  legs: { leg: [] },
+  boots: { leg: [{ m: "leather", at: [0, 3.4, 0], size: [4.6, 3.4, 4.7], seg: 2 }, { m: "dark", at: [0, 5.2, -0.4], size: [4.8, 1.6, 5.6], seg: 2 }] },
+});
+const SETS = { knight, crystal: knight, warlord, guard, horde, frost, farm };
 
 // ------------------------------------------------------------------ painting
 const RES = 2;                                                    // painted dots per model pixel

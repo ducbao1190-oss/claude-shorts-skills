@@ -399,6 +399,11 @@ def fig_state(fg, f, d, fid):
         return None
     if p["hidden"] or p["at"][1] < -30:
         return None
+    tg = (d.get("throughGate") or {}).get(fid)
+    if tg:                                       # still behind its magic gate: not drawn yet
+        yw = math.radians(tg["facing"])
+        if (p["at"][0] - tg["at"][0]) * -math.sin(yw) + (p["at"][2] - tg["at"][1]) * math.cos(yw) < 0:
+            return None
     held = carried_at(d, fid, f)
     if held:
         p["at"], p["airborne"] = held, True

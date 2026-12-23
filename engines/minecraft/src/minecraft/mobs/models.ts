@@ -246,6 +246,13 @@ const illager = (): Part[] => [
   { name: "right_arm", at: [-5, 2, 0], cubes: [c(40, 46, [-3, -2, -2], [4, 12, 4])], bend: 4 },
   { name: "left_arm", at: [5, 2, 0], cubes: [c(40, 46, [-1, -2, -2], [4, 12, 4], { mirror: true })], bend: 4 },
 ];
+/** a villager with two free arms, for an army of villagers with tools (Army.tsx unit `armed`): the villager's own skin on
+ *  the illager's body; the arms use the skin's upper sleeve, then its cuff */
+export const VILLAGER_ARMED: MobModel = {
+  tex: [64, 64], rig: "illager", head: "head", defaultTexture: "entity/villager/villager", textures: () => false, scale: 0.9375, legSwing: 0.28,
+  parts: illager().map((p) => p.name === "right_arm" ? { ...p, cubes: [c(44, 22, [-3, -2, -2], [4, 8, 4]), c(44, 38, [-3, 6, -2], [4, 4, 4])] }
+    : p.name === "left_arm" ? { ...p, cubes: [c(44, 22, [-1, -2, -2], [4, 8, 4], { mirror: true }), c(44, 38, [-1, 6, -2], [4, 4, 4], { mirror: true })] } : p),
+};
 /** the crossbow's sprites: standby, pulling 0-2, charged (Mob.tsx looks the slots up by key; a set staged before
  *  these existed simply draws no crossbow / banner) */
 export const CROSSBOW_TEX = ["item/crossbow_standby", "item/crossbow_pulling_0", "item/crossbow_pulling_1", "item/crossbow_pulling_2", "item/crossbow_arrow"];

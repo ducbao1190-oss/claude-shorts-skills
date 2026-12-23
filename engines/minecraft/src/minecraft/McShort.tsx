@@ -503,6 +503,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     const cue: MobCue = p ? { at: p.at, facing: p.facing, walk: p.moving, aim: p.aim, hidden: p.hidden, ...(p.scale !== undefined ? { scale: p.scale } : {}), ...(p.look !== undefined ? { look: p.look } : {}), ...(p.tilt ? { tilt: p.tilt } : {}) } : {};
     // R13 a farm flow drives the body (path keys may still hide / scale it)
     if (fl) { cue.at = fl.at; cue.facing = fl.facing; cue.walk = fl.walk; }
+    if (dir?.throughGate?.[id]) cue.gate = dir.throughGate[id];
     if (acts) { cue.acts = acts; cue.frame = f; }
     if (p?.gait === "run") cue.run = true;
     if (p?.stride !== undefined && !fl) { cue.stride = p.stride; cue.speed = p.speed; cue.amt = p.amt; cue.runK = p.runK; }

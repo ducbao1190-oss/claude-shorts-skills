@@ -8,6 +8,7 @@ import { AbsoluteFill, useVideoConfig } from "remotion";
 import { useThree } from "@react-three/fiber";
 import { useMcFrame } from "./mcTime";
 import { c01, rnd, smooth, softDot, type V3 } from "./fxCommon";
+import { Gate, gateSparks, type GateSpec } from "./GateFx";
 
 type Base = { f: number; color?: string };
 export type AnimeSpec = Base & (
@@ -35,6 +36,8 @@ export type AnimeSpec = Base & (
   | { kind: "volley"; from: V3; to: V3; n?: number; dur?: number; spread?: number; high?: number; stagger?: number; fire?: boolean }
   /** a standing column of smoke (a burning house far off) */
   | { kind: "smoke"; at: V3; h?: number; r?: number; glow?: number }
+  /** a gate to another place: a ring of floating rune stones bursts from a spark and the far land shows in it (GateFx.tsx) */
+  | GateSpec
   /** over the picture */
   | { kind: "lines"; f1: number; k?: number; at?: [number, number]; inner?: number }
   | { kind: "flash"; dur?: number; k?: number }
@@ -43,8 +46,8 @@ export type AnimeSpec = Base & (
 );
 type ActorAt = (id: string, f: number) => V3 | null;
 
-const hdr = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
-const mat = (o: { frag: string; uniforms: Record<string, unknown>; add?: boolean; vert?: string; both?: boolean }) => new THREE.ShaderMaterial({
+export const hdr = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
+export const mat = (o: { frag: string; uniforms: Record<string, unknown>; add?: boolean; vert?: string; both?: boolean }) => new THREE.ShaderMaterial({
   uniforms: Object.fromEntries(Object.entries(o.uniforms).map(([k, v]) => [k, new THREE.Uniform(v)])),
   vertexShader: o.vert ?? "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
   fragmentShader: NOISE + o.frag.replace("void main(){", "void paint(){") + FINITE_OUT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -63,7 +66,7 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
 float fbm(vec2 p){ return vn(p)*0.55 + vn(p*2.1+7.3)*0.3 + vn(p*4.3+1.7)*0.15; }
 `;
-const setU = (m: THREE.ShaderMaterial, u: Record<string, unknown>) => { for (const [k, v] of Object.entries(u)) m.uniforms[k].value = v; };
+export const setU = (m: THREE.ShaderMaterial, u: Record<string, unknown>) => { for (const [k, v] of Object.entries(u)) m.uniforms[k].value = v; };
 const PLANE = new THREE.PlaneGeometry(1, 1);
 const D = Math.PI / 180;
 
@@ -507,7 +510,8 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
   const f = useMcFrame();
   const bursts = useMemo(() => specs.flatMap((s): SparkBurst[] => s.kind === "hit" ? [{ f: s.f, at: s.at, n: s.n ?? 34, dir: s.dir, speed: s.speed ?? 0.42, size: 0.03 * (s.size ?? 1) ** 0.5, spread: 0.75, color: s.color ?? "#ffb648", len: 18 }]
     : s.kind === "sparks" ? [{ f: s.f, at: s.at, n: s.n ?? 24, dir: s.dir, speed: s.speed ?? 0.35, size: s.size ?? 0.035, spread: s.spread ?? 0.5, color: s.color ?? "#ffb648", len: s.len ?? 16 }]
-    : s.kind === "orb" && s.burst !== false ? [{ f: s.f1, at: s.to, n: 46, speed: 0.5, size: 0.05, spread: 1, color: s.color ?? "#b56bff", len: 20 }] : []), [specs]);
+    : s.kind === "orb" && s.burst !== false ? [{ f: s.f1, at: s.to, n: 46, speed: 0.5, size: 0.05, spread: 1, color: s.color ?? "#b56bff", len: 20 }]
+    : s.kind === "gate" ? gateSparks(s) : []), [specs]);
   const smoke = specs.filter(is("smoke"));
   return <>
     {specs.map((s, i) => {
@@ -522,6 +526,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "orb": return <React.Fragment key={i}><Orb s={s} f={f} />{s.burst !== false && <Star at={s.to} f={s.f1} t={f - s.f1} size={2.2 * (s.size ?? 0.6) + 0.6} color={s.color ?? "#b56bff"} dur={9} />}</React.Fragment>;
         case "pillar": return <Pillar key={i} s={s} f={f} />;
         case "dash": return <Dash key={i} s={s} f={f} actorAt={actorAt} />;
+        case "gate": return <Gate key={i} s={s} f={f} />;
         case "volley": return <Volley key={i} s={s} f={f} />;
         default: return null;
       }

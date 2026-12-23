@@ -3,6 +3,8 @@
 // and breathes. Anything the mob library cannot draw yet stays a pink marker box of the right height.
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { useThree } from "@react-three/fiber";
+import { clipTo, gatePlane } from "./GateFx";
 import { KEY_FPS, useMcFrame } from "./mcTime";
 import type { CBlock, CompiledWorld } from "./types";
 import { blockGeometry } from "./geometry";
@@ -74,7 +76,7 @@ const heldObject = (p: Prop, lw: LoadedWorld): { obj: THREE.Object3D | null; gri
 };
 
 /** per-frame direction for a mob: path position / facing (walks while moving), look target, glowing eyes 0..1 */
-export type MobCue = { at?: [number, number, number]; facing?: number; walk?: boolean; look?: [number, number, number] | null; glow?: number; glowColor?: string; aim?: number; scale?: number; hidden?: boolean; acts?: import("./mobs/acts").Act[]; frame?: number; tilt?: [number, number];
+export type MobCue = { gate?: { at: [number, number]; facing: number }; at?: [number, number, number]; facing?: number; walk?: boolean; look?: [number, number, number] | null; glow?: number; glowColor?: string; aim?: number; scale?: number; hidden?: boolean; acts?: import("./mobs/acts").Act[]; frame?: number; tilt?: [number, number];
   /** N5 creeper fuse: body scale [width/depth, height] and the white flash 0..1 */
   swell?: [number, number]; white?: number;
   /** sprinting (the path key's gait "run") */
@@ -100,6 +102,13 @@ export type MobCue = { at?: [number, number, number]; facing?: number; walk?: bo
   face?: import("./mobs/face").FaceState | null;
   /** main / off-hand gear this frame (voxel.json + direction.json `gear`, mobs/gear.ts) */
   gear?: import("./mobs/gear").GearState | null };
+/** a mob coming out of a gate: whatever is behind the gate's plane is not drawn (the materials are this mob's own) */
+const CutAtGate: React.FC<{ gate: { at: [number, number]; facing: number }; children: React.ReactNode }> = ({ gate, children }) => {
+  const ref = useRef<THREE.Group>(null), { gl } = useThree(), pl = useMemo(() => gatePlane(gate.at, gate.facing), [gate]);
+  // runs after the mob's own effects: armour and weapons put on this frame are cut too
+  useLayoutEffect(() => { gl.localClippingEnabled = true; ref.current?.traverse((o) => { const x = o as THREE.Mesh; if (x.isMesh) clipTo(x.material, pl); }); });
+  return <group ref={ref}>{children}</group>;
+};
 /** per-frame direction for a resting prop: position, rotation (rad), hidden */
 export type PropCue = { at?: [number, number, number]; rot?: [number, number, number]; hidden?: boolean };
 
@@ -292,13 +301,14 @@ const MobActor: React.FC<{ m: CompiledWorld["mobs"][number]; lw: LoadedWorld; ag
     );
   }
   if (cue?.hidden) return null;
+  const through = cue?.gate, inGate = (el: React.ReactElement) => (through ? <CutAtGate gate={through}>{el}</CutAtGate> : el);
   const at = cue?.at ?? m.at, sc = cue?.scale ?? 1;
   const action = cue?.walk === undefined ? m.action : cue.walk ? (cue.run ? "run" : "walk") : "idle";
   const body = <Mob model={model} skin={skin} slots={slots} at={at} facing={cue?.facing ?? m.facing} baby={m.baby} held={cur?.obj ?? null} grip={cur?.grip} heldPop={pb ? pb.pop : cue?.heldPop} tip={cue?.tip} gear={cue?.gear} onParts={glow || reg || armorOn ? onParts : undefined} tilt={cue?.tilt} swell={cue?.swell} white={cue?.white} raid={raid}
     pose={{ age: age + seed * 7, action, seed, look, vanilla, aim: cue?.aim, acts: cue?.acts, frame: cue?.frame, face: cue?.face, ...(cue?.stride !== undefined ? { stride: cue.stride + seed * 3, speed: cue.speed, amt: cue.amt, runK: cue.runK } : {}) }} />;
   // spawn pop: scale about the feet
   const shown = sc === 1 ? body : <group position={at} scale={Math.max(0.001, sc)}><group position={[-at[0], -at[1], -at[2]]}>{body}</group></group>;
-  return house ? <>{shown}<primitive object={bhHolder} /></> : shown;
+  return inGate(house ? <>{shown}<primitive object={bhHolder} /></> : shown);
 };
 
 const RestingProp: React.FC<{ p: Prop; lw: LoadedWorld; age: number; cue?: PropCue }> = ({ p, lw, age, cue }) => {

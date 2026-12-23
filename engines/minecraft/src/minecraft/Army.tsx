@@ -9,9 +9,10 @@ import { useMcFrame } from "./mcTime";
 import type { LoadedWorld } from "./VoxelWorld";
 import { c01, rnd, type V3 } from "./fxCommon";
 import type { PathKey } from "./direction";
+import { useThree } from "@react-three/fiber";
 import { smoothPathAt } from "./smoothMove";
 import { buildMob, mobActs, poseMob, stackSkins, type Bend, type MobPose } from "./mobs/Mob";
-import { modelFor, type MobModel } from "./mobs/models";
+import { modelFor, VILLAGER_ARMED, type MobModel } from "./mobs/models";
 import { ARMOR_PIECES } from "./mobs/armor";
 import { buildSculpted, sculpt, type Box, type SculptedTier } from "./mobs/armor3d";
 import { gearTexKey, syncGear, type GearState } from "./mobs/gear";
@@ -19,10 +20,13 @@ import { combatMove } from "./mobs/combat";
 import { poseRaid, raidState } from "./mobs/raid";
 import type { Act } from "./mobs/acts";
 import { PuffField, SparkField, type Puff3, type SparkBurst } from "./AnimeFx";
+import { clipTo, gatePlane } from "./GateFx";
 
 export type ArmyUnit = {
   /** a mob of the set (its skin and model), or "golem": a rune-stone giant built in code */
   mob: string;
+  /** a villager with free arms, to carry a tool or a weapon */
+  armed?: boolean;
   armor?: SculptedTier; weapon?: string; offhand?: string;
   /** how common in the ranks (default 1), size (default 1) */
   share?: number; scale?: number;
@@ -37,6 +41,10 @@ export type ArmySide = {
   cheer?: [number, number];
   /** the ranks walk (or run) `dist` blocks the way they face, from frame f0 to f1, in step with each other */
   march?: { f0: number; f1: number; dist: number };
+  /** they come out of a gate (AnimeFx "gate") at [x, z] facing `facing`, in files over `w` blocks, the first man at battle
+   *  frame f0 and the last at f1, then spread to their places in the ranks above; speed in blocks / frame (default 0.12;
+   *  0.18 = a run). Nobody is seen before he crosses the gate's plane. */
+  gate?: { at: [number, number]; facing: number; w: number; f0: number; f1: number; speed?: number };
 };
 export type ArmySpec = {
   a: ArmySide; b: ArmySide;
@@ -55,6 +63,8 @@ export type ArmySpec = {
   /** the ground they keep to: [x0, z0, x1, z1] (a street between houses); nobody fights, runs or is thrown past it */
   bounds?: [number, number, number, number];
   y?: number; seed?: number;
+  /** how far in front of the lens (blocks) nobody may stand in the way (default 9) */
+  lens?: number;
 };
 type Soldier = { side: 0 | 1; unit: number; keys: PathKey[]; acts: Act[]; hurt: number[]; seed: number; scale: number; home: [number, number]; foe: { f: number; at: V3 }[]; fell?: number; mates: { f: number; m: Soldier }[] };
 type Clash = { f: number; at: V3; big: boolean };
@@ -89,6 +99,18 @@ export const armyBattle = (s: ArmySpec): { men: Soldier[]; clashes: Clash[] } =>
       const acts: Act[] = [{ f: -2000, kind: "stance", len: 6000, ein: 1 } as Act];
       if (h.cheer) { const o = R() * 8; acts.push({ f: h.cheer[0] + o, kind: "cheer", len: h.cheer[1] - h.cheer[0] - o, every: 13 + Math.floor(R() * 4) } as Act); }
       men.push({ side: side as 0 | 1, unit, keys: [{ f: -100, at: [at[0], y, at[1]], facing: h.facing + (R() - 0.5) * 10 }], acts, hurt: [], seed: Math.floor(R() * 900), scale: sc, home: at, foe: [], mates: [] });
+      if (h.gate) {
+        const g = h.gate, ga = (g.facing * Math.PI) / 180, gf = [-Math.sin(ga), Math.cos(ga)], gl = [Math.cos(ga), Math.sin(ga)], m = men[men.length - 1], v = (g.speed ?? 0.12) * (0.92 + 0.16 * R());
+        // the file he walks in: his own side of the ranks, so nobody crosses another's way
+        const rows = Math.ceil(h.n / per), big = h.units[unit].mob === "golem" ? 0.5 : 1, side_ = lf[0] * gl[0] + lf[1] * gl[1] < 0 ? -1 : 1;
+        const u = side_ * (inRow > 1 ? (2 * col) / (inRow - 1) - 1 : 0) * 0.5 * g.w * big, t = g.f0 + ((row + 0.75 * R()) / rows) * (g.f1 - g.f0);
+        const on = (d: number): V3 => [g.at[0] + gl[0] * u + gf[0] * d, y, g.at[1] + gl[1] * u + gf[1] * d], out = on(2.4), dx = at[0] - out[0], dz = at[1] - out[2], far = Math.hypot(dx, dz);
+        const from = on(-30 * v), face = m.keys[0].facing ?? h.facing, arr = t + 2.4 / v + far / v;
+        m.keys = [{ f: -1000, at: from, facing: g.facing }, { f: t - 30, at: from, facing: g.facing }, { f: t + 2.4 / v, at: out, facing: far > 0.8 ? (yawTo([out[0], out[2]], at) + g.facing) / 2 : g.facing }];
+        if (Math.abs(yawTo([out[0], out[2]], at) - g.facing) > 180) m.keys[2].facing = g.facing;
+        if (far > 0.8) m.keys.push({ f: arr, at: [at[0], y, at[1]], facing: yawTo([out[0], out[2]], at) });
+        m.keys.push({ f: arr + 10, at: [at[0], y, at[1]], facing: face });
+      }
       if (h.march) {
         const { f0, f1, dist } = h.march, o = R() * 5, to = inside(s, [at[0] + fw[0] * dist, at[1] + fw[1] * dist]), m = men[men.length - 1];
         m.keys.push({ f: f0 + o, at: [at[0], y, at[1]], facing: h.facing }, { f: f1 + o, at: [to[0], y, to[1]], facing: h.facing }); m.home = to;
@@ -267,7 +289,7 @@ const buildKind = (u: ArmyUnit, lw: LoadedWorld, cap: number): Kind | null => {
   let model: MobModel, root: THREE.Group, parts: Map<string, THREE.Group>;
   if (u.mob === "golem") ({ root, parts, model } = golemParts());
   else {
-    const tpl = lw.world.mobs.find((m) => m.id === u.mob), mm = tpl && modelFor(tpl.mob, tpl.textures[0]);
+    const tpl = lw.world.mobs.find((m) => m.id === u.mob), mm = tpl && (u.armed && tpl.mob === "villager" ? VILLAGER_ARMED : modelFor(tpl.mob, tpl.textures[0]));
     if (!tpl || !mm) return null;
     model = mm;
     const b = buildMob(mm, [stackSkins(tpl.textures.map((t) => lw.textures[t])), ...tpl.slots.map((t) => lw.textures[t])], [undefined, ...(mm.slots ?? []).map((s) => s.tint)]);
@@ -307,13 +329,13 @@ export const bodyAt = (m: Soldier, f: number): V3 => {
   return [p[0] + mv[0] * u, p[1], p[2] + mv[1] * u];
 };
 /** the soldiers who would stand in the lens or between it and what it frames: out for the whole shot, so nobody pops */
-export const inTheWay = (men: Soldier[], clock: number, v: ArmyView | undefined, big: (m: Soldier) => boolean): Set<Soldier> => {
+export const inTheWay = (men: Soldier[], clock: number, v: ArmyView | undefined, big: (m: Soldier) => boolean, reach = 9): Set<Soldier> => {
   const out = new Set<Soldier>();
   if (!v) return out;
   for (let f = 0; f <= v.len; f += 3) {
     const c = v.at(f);
     if (!c) continue;
-    const a = new THREE.Vector3(...c.pos), d = new THREE.Vector3(...c.focus).sub(a), L = d.length(), far = Math.min(L * 0.82, 9);
+    const a = new THREE.Vector3(...c.pos), d = new THREE.Vector3(...c.focus).sub(a), L = d.length(), far = Math.min(L * 0.82, reach);
     d.normalize();
     for (const m of men) {
       if (out.has(m)) continue;
@@ -327,8 +349,17 @@ const HIP = 0.75, WHITE = new THREE.Color(1, 1, 1);
 const ArmyOne: React.FC<{ s: ArmySpec; lw: LoadedWorld; view?: ArmyView }> = ({ s, lw, view }) => {
   const f = useMcFrame() + (s.clock ?? 0);
   const { men, clashes } = useMemo(() => blasted({ ...s, clock: 0 }), [s]);
-  const gone = useMemo(() => inTheWay(men, s.clock ?? 0, view, (m) => (m.side ? s.b : s.a).units[m.unit].mob === "golem"), [men]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gone = useMemo(() => inTheWay(men, s.clock ?? 0, view, (m) => (m.side ? s.b : s.a).units[m.unit].mob === "golem", s.lens), [men]); // eslint-disable-line react-hooks/exhaustive-deps
   const kinds = useMemo(() => ([s.a, s.b] as const).map((h, side) => h.units.map((u, i) => buildKind(u, lw, Math.max(1, men.filter((m) => m.side === side && m.unit === i).length)))), [s, lw, men]);
+  // men still behind their gate's plane are cut away, a limb at a time as they step through
+  const { gl } = useThree();
+  useLayoutEffect(() => {
+    ([s.a, s.b] as const).forEach((h, i) => {
+      if (!h.gate) return;
+      const pl = gatePlane(h.gate.at, h.gate.facing); gl.localClippingEnabled = true;
+      for (const k of kinds[i]) for (const q of k?.pieces ?? []) clipTo(q.mesh.material, pl);
+    });
+  }, [kinds, s, gl]);
   const bursts = useMemo(() => clashes.map((c): SparkBurst => ({ f: c.f, at: c.at, n: c.big ? 26 : 12, dir: [0, 0.35, 0], speed: c.big ? 0.42 : 0.26, size: c.big ? 0.045 : 0.028, spread: 0.7, color: "#ffc05a", len: c.big ? 16 : 11 })), [clashes]);
   const puffs: Puff3[] = [], dust = new THREE.Color("#cbb390");
   useLayoutEffect(() => {
