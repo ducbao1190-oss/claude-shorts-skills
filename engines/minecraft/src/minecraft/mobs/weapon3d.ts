@@ -9,7 +9,7 @@ import { sculpt, type Box, type Swatch } from "./armor3d";
 export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
   | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
   | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer"
-  | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt";
+  | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt" | "hunter_bow" | "bread";
 type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
@@ -179,6 +179,12 @@ const DEFS: Record<WeaponId, Def> = {
     ...runes(-0.4, 1.6, 2, 1.5, 0.8)] },
   frost_shield: { kind: "shield", reach: 0, glow: "#9fe4ff", spec: "#dff2ff", pal: ICE, boxes: () => shield(6.0, 9.5, false) },
   stormbow: { kind: "bow", reach: 0, glow: "#8ff0c8", spec: "#d8e6d0", pal: { ...STEEL, plate: "#6f4a30", trim: "#e2ab3c", bone: "#e8f4e6", leather: "#2f5f4c", glow: "#8ff0c8" }, boxes: bow },
+  // the piglins' bow: black wood, bone tips, a dull red string
+  hunter_bow: { kind: "bow", reach: 0, glow: "#c8643c", spec: "#8a6a50", pal: { ...BLACK, plate: "#5a3a28", trim: "#8a5a34", glow: "#c8643c" }, boxes: bow },
+  // not a weapon: a round loaf with three cuts in its crust, the hand under its middle
+  bread: { kind: "melee", reach: 0, glow: "#ffe0a0", spec: "#a07040", pal: { ...TOOL, plate: "#dba25a", dark: "#a86c30", bone: "#f6deab" }, boxes: () => [
+    { m: "plate", at: [0, -5.6, 0], size: [4.2, 6.4, 3.8] }, { m: "plate", at: [0, -1.7, 0], size: [4.0, 1.6, 3.6], taper: [0.6, 0.6] }, { m: "plate", at: [0, -9.5, 0], size: [4.0, 1.6, 3.6], rot: [Math.PI, 0, 0], taper: [0.6, 0.6] },
+    { m: "dark", at: [0, -5.6, -0.6], size: [4.5, 5.8, 2.9] }, ...[-7.6, -5.6, -3.6].flatMap((y): Box[] => [{ m: "bone", at: [0, y, 1.8], size: [3.4, 0.7, 0.7], rot: [0, 0, 0.35] }, { m: "bone", at: [1.95, y, 0], size: [0.7, 0.7, 2.6], rot: [0.35, 0, 0] }])] },
   tower_shield: { kind: "shield", reach: 0, glow: "#5fd2ff", spec: "#9fb0c8", pal: { ...STEEL, plate: "#9aa6b8" }, boxes: () => shield(6.5, 11, false) },
   brute_shield: { kind: "shield", reach: 0, glow: "#ff7a1c", spec: "#8a6a50", pal: { ...BLACK, trim: "#d79a38" }, boxes: () => shield(6.5, 9.5, true) },
 };

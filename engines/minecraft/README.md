@@ -90,11 +90,12 @@ Each key changes only the fields it names; the others carry on from the key befo
   `trident`, `shield`, ...), or `null` for no item (an illager keeps its own
   axe or crossbow; `"none"` empties its hands and lets the arms hang). The item is the game's sprite, extruded 1 px. It hangs on the
   hand at the end of the forearm bone, so it follows a bent elbow.
-  Twenty-four sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
+  Our own sculpted 3D weapons need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
   `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
   `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`,
   the northern `ice_spear`, `frostbrand` and `frost_shield`, the shadows' `void_scythe` and `void_blade`,
-  a `broken_blade`, the crystal blade cracked and gone (`crystal_cracked`, `crystal_hilt`), and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their slash trail
+  a `broken_blade`, the crystal blade cracked and gone (`crystal_cracked`, `crystal_hilt`), the piglins' `hunter_bow`, the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`,
+  `smith_hammer`, and a loaf of `bread` to hold out. Their slash trail
   takes the weapon's own length and glow. A villager with a `heldItem` gets two free arms.
   Illagers (and that villager) also play the everyday acts `tap`, `reach`, `point`, `wave`, `talk`, `pose`, `nod`,
   `headDrop`, `lookUp`, `kneel` and `panicJump`; a villager with folded arms plays `nod`, `headDrop`, `lookUp`, `panicJump`.
