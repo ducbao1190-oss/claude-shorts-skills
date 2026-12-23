@@ -71,6 +71,8 @@ export type RaidState = {
   look: { at: [number, number, number]; w: number } | null;
   /** illagers: crossbow sprite index (models CROSSBOW_TEX) or -1, separate arms shown (else the crossed "arms") */
   crossbow: number; armed: boolean;
+  /** gear `heldItem: "none"`: empty hands, the arms hang */
+  empty?: boolean;
   /** illager arm weights: aim, charge (with its pull 0..1), fire recoil, axe attack time (-1 = none), cast */
   aim: number; charge: number; pull: number; recoil: number; attack: number; cast: number;
   /** ravager: bite attack ticks left (10..0, -1 none), stun 0..1 (+ its ticks), roar 0..1, charge 0..1 */
@@ -404,6 +406,8 @@ export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: R
         r[0] -= 0.28 * rs.recoil; l[0] -= 0.24 * rs.recoil;
         // a breath on the aim so it is never frozen
         r[0] += Math.sin(age * 0.12 + seed) * 0.015; l[0] += Math.sin(age * 0.12 + seed + 0.4) * 0.015;
+      } else if (rs.empty) {
+        r = [bobX - 0.06, 0, bobZ]; l = [-bobX - 0.06, 0, -bobZ];
       } else if (model.arms === "axe" || rs.cast <= 0) {
         // swingWeaponDown: the axe raised, the free arm swaying; the attack chops down through it
         const at = rs.attack >= 0 ? rs.attack : 0, f = Math.sin(at * Math.PI), f1 = Math.sin((1 - (1 - at) * (1 - at)) * Math.PI);

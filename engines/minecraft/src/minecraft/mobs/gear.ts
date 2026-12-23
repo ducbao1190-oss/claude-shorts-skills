@@ -37,6 +37,8 @@ export type GearState = {
   held: string | null; offhand: string | null;
   glint: { held: number; offhand: number }; glintColor: string; phase: number;
   emissive: { held: number; offhand: number }; bowPull: number;
+  /** heldItem "none": the hand is empty on purpose (an illager puts its axe away and lets the arms hang) */
+  empty?: boolean;
   /** the main-hand item's pop-in scale (a swordDraw act; 1 = in the hand) */
   pop?: number;
   tex: Record<string, THREE.Texture>;
@@ -73,9 +75,10 @@ export const gearAt = (base: GearSpec | undefined, keys: GearKey[] | undefined, 
   const eg = g.enchantGlint, on = eg === true ? ALL_ON : Array.isArray(eg) ? { held: +eg.includes("held"), offhand: +eg.includes("offhand"), armor: +eg.includes("armor") } : null;
   const em = typeof g.emissive === "number" ? { held: g.emissive, offhand: g.emissive } : { held: g.emissive?.held ?? 0, offhand: g.emissive?.offhand ?? 0 };
   const color = g.glintColor ?? "#9a5cff", phase = shortFrame / 40;
-  const held = g.heldItem ? gearTexKey(g.heldItem) : null, offhand = g.offhandItem ? gearTexKey(g.offhandItem) : null;
-  const state: GearState | null = held || offhand ? {
-    held, offhand, glint: { held: on?.held ?? 0, offhand: on?.offhand ?? 0 }, glintColor: color, phase, emissive: em,
+  const empty = g.heldItem === "none";
+  const held = g.heldItem && !empty ? gearTexKey(g.heldItem) : null, offhand = g.offhandItem ? gearTexKey(g.offhandItem) : null;
+  const state: GearState | null = held || offhand || empty ? {
+    held, offhand, empty, glint: { held: on?.held ?? 0, offhand: on?.offhand ?? 0 }, glintColor: color, phase, emissive: em,
     bowPull: Math.max(0, Math.min(3, Math.round(g.bowPull ?? 0))), tex,
   } : null;
   let armor: Omit<ArmorCue, "tex"> | null = null;

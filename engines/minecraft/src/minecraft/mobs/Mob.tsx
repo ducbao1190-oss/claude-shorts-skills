@@ -117,11 +117,16 @@ export type MobPose = { age: number; action: MobAction; seed: number; look: THRE
 const clamp = (v: number, a: number) => Math.max(-a, Math.min(a, v));
 const isZombie = (model: MobModel) => model.rig === "humanoid" && model.defaultTexture.startsWith("entity/zombie");
 
-/** the acting offsets for this moment (humanoids only) */
+/** the everyday acts an illager (or a villager with free arms) plays like a humanoid, and the ones of a villager with folded arms */
+const ILLAGER_ACTS = new Set<string>([...COMBAT_KINDS, "tap", "reach", "point", "wave", "talk", "pose", "nod", "headDrop", "lookUp", "panicJump", "kneel"]);
+const VILLAGER_ACTS = new Set<string>(["nod", "headDrop", "lookUp", "panicJump"]);
+const only = (acts: Act[], kinds: Set<string>) => acts.filter((a) => kinds.has(a.kind));
+/** the acting offsets for this moment (humanoids; illagers and villagers: the sets above) */
 export const mobActs = (model: MobModel, parts: Map<string, THREE.Group>, at: THREE.Vector3, yawRad: number, acts: Act[] | undefined, frame: number) =>
   model.rig === "humanoid" ? actOffsets(acts, frame, at, yawRad, parts.get("right_arm")?.position.y ?? 2, isZombie(model))
-    // an illager fights with the same combat acts (its own acts, swing / aim / cast, stay with mobs/raid.ts)
-    : model.rig === "illager" && acts?.some((a) => COMBAT_KINDS.has(a.kind)) ? actOffsets(acts.filter((a) => COMBAT_KINDS.has(a.kind)), frame, at, yawRad, 2) : null;
+    // an illager's own acts (swing / aim / cast) stay with mobs/raid.ts
+    : acts?.length && model.rig === "illager" ? actOffsets(only(acts, ILLAGER_ACTS), frame, at, yawRad, 2)
+    : acts?.length && model.rig === "villager" ? actOffsets(only(acts, VILLAGER_ACTS), frame, at, yawRad, 2) : null;
 
 /** motion "vanilla" idle head: like a mob's random look-around, it turns to a new spot every ~2.5 s (about a third of
  *  them straight ahead), gets there in ~0.4 s and holds still (yaw, pitch in rad) */
@@ -230,7 +235,7 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   // head: toward the look target, or a slow look-around (never frozen), acting on top
   const head = parts.get(model.head);
   if (head) {
-    const [yaw, pitch] = headAngles(model, at, yawRad, pose, model.rig === "humanoid" || model.rig === "illager" ? ac : null);
+    const [yaw, pitch] = headAngles(model, at, yawRad, pose, model.rig === "humanoid" || model.rig === "illager" || model.rig === "villager" ? ac : null);
     head.rotation.y += -yaw;
     head.rotation.x += pitch;
     if (model.rig === "humanoid" && ac?.headRoll) head.rotation.z += ac.headRoll;
@@ -520,6 +525,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   // mc-raid: the raid mobs' state (items, banner, tag, glow, motes, a body off its path: bed, throw, rear)
   const rs: RaidState = raidState(model, pose.acts, frame, pose.age, pose.seed, at, yawRad, bs0, raid);
   if (model.rig === "illager" && ac && Math.max(ac.rW, ac.lW) > 0) rs.armed = true;    // a combat act unfolds the arms
+  rs.empty = !!gear?.empty;
   // itw-02: tumble (a body off its path), sneeze dust, the see-through peek glow (mobs/itw2.ts)
   const i2 = itw2State(pose.acts, frame, bs0);
   // mc-chickenfall: the fall rig's body, head snaps, chicken acting, the far read and the ghost look (mobs/chick.ts)
@@ -590,12 +596,12 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     // hand items: crossbow sprite, axe, sword, the player's act items (pop-in scale, the shield's block blend)
     const hs = built.hands;
-    hs.crossbow.forEach((g, i) => { g.visible = rs.armed && rs.crossbow === i && !gear?.held; g.scale.setScalar(1); });
+    hs.crossbow.forEach((g, i) => { g.visible = rs.armed && rs.crossbow === i && !gear?.held && !gear?.empty; g.scale.setScalar(1); });
     for (const [key, e] of hs.items) {
       const [side, item] = key.split("|");
       if (item.startsWith("item/crossbow")) continue;
       let k = 0;
-      if (item === "item/iron_axe") k = rs.armed && !gear?.held ? 1 : 0;
+      if (item === "item/iron_axe") k = rs.armed && !gear?.held && !gear?.empty ? 1 : 0;
       else if (model.rig === "vex") k = 1;
       else { const h = rs.hands[side as "r" | "l"]; k = h && h.key === item ? h.k : 0; }
       // the gear already holds this item in that hand (a shield): the gear draws it

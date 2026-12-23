@@ -87,7 +87,8 @@ Each key changes only the fields it names; the others carry on from the key befo
 ```
 
 - `heldItem`, `offhandItem`: an item id (`diamond_sword`, `iron_sword`, `netherite_sword`, `golden_axe`, `bow`,
-  `trident`, `shield`, ...), or `null` for an empty hand. The item is the game's sprite, extruded 1 px. It hangs on the
+  `trident`, `shield`, ...), or `null` for no item (an illager keeps its own
+  axe or crossbow; `"none"` empties its hands and lets the arms hang). The item is the game's sprite, extruded 1 px. It hangs on the
   hand at the end of the forearm bone, so it follows a bent elbow.
   Twenty-four sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
   `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
@@ -95,6 +96,8 @@ Each key changes only the fields it names; the others carry on from the key befo
   the northern `ice_spear`, `frostbrand` and `frost_shield`, the shadows' `void_scythe` and `void_blade`,
   a `broken_blade`, the crystal blade cracked and gone (`crystal_cracked`, `crystal_hilt`), and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their slash trail
   takes the weapon's own length and glow. A villager with a `heldItem` gets two free arms.
+  Illagers (and that villager) also play the everyday acts `tap`, `reach`, `point`, `wave`, `talk`, `pose`, `nod`,
+  `headDrop`, `lookUp`, `kneel` and `panicJump`; a villager with folded arms plays `nod`, `headDrop`, `lookUp`, `panicJump`.
 - `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
   Illagers wear it too, cut to their taller head and deeper chest.
   Eleven sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
