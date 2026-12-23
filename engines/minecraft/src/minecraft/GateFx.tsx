@@ -75,7 +75,11 @@ void main(){
   vec2 p = (vUv - 0.5) * 2.4 * R; float rr = length(p) / R, a = atan(p.y, p.x);
   float ragged = (vn(vec2(cos(a), sin(a)) * 4.0 + vec2(40.0, 40.0 + t * 0.12)) - 0.5) * 0.07 + (vn(vec2(cos(a), sin(a)) * 11.0 + vec2(90.0, 60.0 + t * 0.2)) - 0.5) * 0.03;
   if (rr > k * (0.985 + ragged)) discard;
-  vec3 c0 = vec3(cam.xy, max(abs(cam.z), 0.05)), d = normalize(vec3(p, 0.0) - c0); float dz = max(-d.z, 0.02);
+  // from afar or high up a true window shows a few blown-up blocks: the lens is taken nearer and level, so the land stays readable
+  vec3 c0 = vec3(cam.xy, max(abs(cam.z), 0.05)); float dist = length(c0), low = gy + 0.42 * R, mid = 0.5 * (low + 0.3 * R), span = 0.3 * R - mid;
+  vec3 c1 = c0 * (2.6 * R / dist); c1 = vec3(0.7 * R * tanh(c1.x / (1.4 * R)), mid + span * tanh((c1.y - mid) / (2.0 * span)), 2.4 * R);
+  c0 = mix(c0, c1, smoothstep(2.6, 5.0, dist / R));
+  vec3 d = normalize(vec3(p, 0.0) - c0); float dz = max(-d.z, 0.02);
   // the sky, then the land in three depths, then the ground
   vec3 c = mix(hor, top, smoothstep(0.0, 0.85, d.y / dz));
   c += hor * 0.22 * exp(-dot(d.xy / dz - vec2(0.25, 0.3), d.xy / dz - vec2(0.25, 0.3)) * 7.0);
@@ -144,13 +148,13 @@ const stoneTex = (seed: number, col: string) => {
   return [a, b].map((c, i) => { const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; if (!i) t.colorSpace = THREE.SRGBColorSpace; return t; });
 };
 /** a unit stone; its instance picks one of four rune faces (attribute `face`) */
-const stoneMesh = (seed: number, look: Look, color: string) => {
+const stoneMesh = (seed: number, look: Look, color: string, shadow: boolean) => {
   const geo = new THREE.BoxGeometry(1, 1, 1), [map, emissiveMap] = stoneTex(seed, look.stone);
   geo.setAttribute("face", new THREE.InstancedBufferAttribute(new Float32Array(STONES).map((_, i) => Math.floor(rnd(seed + i, 7) * 4)), 1));
   const m = new THREE.MeshLambertMaterial({ map, emissiveMap, emissive: new THREE.Color(color) });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("void main() {", "attribute float face;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n vMapUv.x = (vMapUv.x + face) * 0.25; vEmissiveMapUv.x = (vEmissiveMapUv.x + face) * 0.25;"); };
   const im = new THREE.InstancedMesh(geo, m, STONES + 1);
-  im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+  im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false;   // a far gate's ring of shadow on a roof reads as a second ring
   return im;
 };
 const airMesh = (look: Look) => {
@@ -186,7 +190,7 @@ export const Gate: React.FC<{ s: GateSpec; f: number }> = ({ s, f }) => {
     const view = mat({ frag: viewFrag, add: false, uniforms: { col: hdr(color, 1.5), top: c(look.top), hor: c(look.hor), far: c(look.far), near: c(look.near), g1: c(look.g1), g2: c(look.g2), path: c(look.path), lit: c(look.lit), acc: c(look.acc), cam: new THREE.Vector3(0, 0, 9), R: r, gy: -cy, k: 0, clear: 0, t: 0, crowd: s.crowd ?? 0, seed: (seed % 13) + 1, place: PLACES.indexOf(place) } });
     // the view is solid: it writes depth, so the lens, the haze and the motion blur take it for a real surface
     view.transparent = false; view.depthWrite = true;
-    return { view, rim: mat({ frag: rimFrag, uniforms: { col: hdr(color, 1.9), R: r, k: 0, t: 0, amt: 1 } }), floor: mat({ frag: glowFrag, uniforms: { col: hdr(color, 0.32), k: 0, t: 0 } }), stones: stoneMesh(seed * 5 + 3, look, color), air: airMesh(look) };
+    return { view, rim: mat({ frag: rimFrag, uniforms: { col: hdr(color, 1.9), R: r, k: 0, t: 0, amt: 1 } }), floor: mat({ frag: glowFrag, uniforms: { col: hdr(color, 0.32), k: 0, t: 0 } }), stones: stoneMesh(seed * 5 + 3, look, color, s.light !== 0), air: airMesh(look) };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { k, clear, flash } = openAt(s, f), on = f >= s.f && k > 0.004;
   useLayoutEffect(() => {
