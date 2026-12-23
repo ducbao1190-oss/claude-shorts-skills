@@ -1178,6 +1178,8 @@ export type VolleySpec = { f0: number; f1: number; n?: number; from: I4V3[]; to:
 export type SnowfallSpec = { density?: number; keys?: [number, number][];
   /** wind push in blocks per second [x, z] (driving snow ~[4, -1]); flake size (default 0.06); radius (default 22) */
   drive?: [number, number]; size?: number; radius?: number;
+  /** no flakes in here: a place under a roof [x0, z0, x1, z1] */
+  dry?: [number, number, number, number];
   /** powder sparkle: tiny glints twinkling on a surface box [x0, z0, x1, z1] at y (n, default 60) */
   sparkle?: { y: number; box: [number, number, number, number]; n?: number } };
 /** R4 the pour-back slump: dug cells (block coords) refill from the sides with falling powder, from f over len (20 f)

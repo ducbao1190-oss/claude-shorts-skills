@@ -165,7 +165,7 @@ const volleyFrame = (v: VolleySpec, f: number, draws: EggDraw[], motes: Mote[]) 
 
 // ------------------------------------------------------------------ R2 snowfall
 const FLAKE_CAP = 14000;
-export const Snowfall: React.FC<{ spec: SnowfallSpec; k?: number; cam?: { pos: V3; look: V3 } | null }> = ({ spec, k = 1 }) => {
+export const Snowfall: React.FC<{ spec: SnowfallSpec; k?: number; cam?: { pos: V3; look: V3 } | null }> = ({ spec, k = 1, cam }) => {
   const f = useMcFrame();
   const { camera } = useThree();
   const mesh = useMemo(() => {
@@ -174,10 +174,12 @@ export const Snowfall: React.FC<{ spec: SnowfallSpec; k?: number; cam?: { pos: V
     return m;
   }, []);
   const dens = (spec.density ?? 0.3) * keyAt(spec.keys, f, 1) * k, R = spec.radius ?? 14, H = 14, sz = spec.size ?? 0.085;
-  const [wx, wz] = spec.drive ?? [0.3, 0], t = f / 30, cp = camera.position;
+  const [wx, wz] = spec.drive ?? [0.3, 0], t = f / 30;
+  // the shot's own camera of this frame when it is known: the three.js camera is still the last frame's while we draw
+  const cp = cam ? new THREE.Vector3(...cam.pos) : camera.position;
   // 2026-11-29: denser (light 0.3 = ~2900 flakes in the lens volume), far flakes kept above a pixel, wind streaks
   const n = Math.min(FLAKE_CAP, Math.round(dens * 9600));
-  const mx = new THREE.Matrix4(), q = camera.quaternion, wrap = (x: number, m: number) => ((x % m) + m) % m;
+  const mx = new THREE.Matrix4(), q = cam ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(cp, new THREE.Vector3(...cam.look), new THREE.Vector3(0, 1, 0))) : camera.quaternion, wrap = (x: number, m: number) => ((x % m) + m) % m;
   const wind = Math.hypot(wx, wz), fall = 0.9 + 2.2 * Math.min(1, wind / 4);
   // the flake quad turned (about the view axis) along the fall + wind on screen and stretched by the wind speed
   const vc = new THREE.Vector3(wx, -fall, wz).applyQuaternion(q.clone().invert());
@@ -192,6 +194,7 @@ export const Snowfall: React.FC<{ spec: SnowfallSpec; k?: number; cam?: { pos: V
     const y = cp.y - 6 + wrap(rnd(i, 5) * H - v * t, H);
     const d = Math.hypot(x - cp.x, y - cp.y, z - cp.z);
     if (d < (streak > 1.05 ? 1.8 : 0.7) || d > R) continue;
+    if (spec.dry && x > spec.dry[0] && x < spec.dry[2] && z > spec.dry[1] && z < spec.dry[3]) continue;
     const s = sz * (0.7 + 0.6 * rnd(i, 6)) * (d < 2 ? 0.6 + 0.2 * d : 1 + 0.05 * (d - 2));
     mx.compose(new THREE.Vector3(x, y, z), streak > 1.05 ? qs : q, new THREE.Vector3(streak > 1.05 ? s * 0.55 : s, s * streak, s));
     mesh.setMatrixAt(c++, mx);
@@ -318,7 +321,7 @@ const BlockProp: React.FC<{ s: BlockPropSpec; fx: FxTex }> = ({ s, fx }) => {
 
 // ------------------------------------------------------------------ the layer
 export const hasItw04Fx = (d: ShotDirection | undefined) => !!(d && (d.eggs?.length || d.volley?.length || d.snowfall || d.slumps?.length || d.snifferEggs?.length || d.bootProps?.length || d.blockProps?.length));
-export const Itw04Layers: React.FC<{ d: ShotDirection; fx: FxTex }> = ({ d, fx }) => {
+export const Itw04Layers: React.FC<{ d: ShotDirection; fx: FxTex; cam?: { pos: V3; look: V3 } | null }> = ({ d, fx, cam }) => {
   const f = useMcFrame();
   const draws: EggDraw[] = [], motes: Mote[] = [], dents: { p: V3; r: number }[] = [];
   d.eggs?.forEach((e, i) => eggFrame(e, f, i, draws, motes, dents));
@@ -328,7 +331,7 @@ export const Itw04Layers: React.FC<{ d: ShotDirection; fx: FxTex }> = ({ d, fx }
       {draws.length ? <EggSprites eggs={draws} fx={fx} /> : null}
       {motes.length ? <Motes motes={motes} /> : null}
       {dents.map((h, i) => h.r > 0.005 ? <mesh key={`dent${i}`} position={h.p} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[h.r, 12]} /><meshLambertMaterial color="#c9d8e6" polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-4} /></mesh> : null)}
-      {d.snowfall && <Snowfall spec={d.snowfall} />}
+      {d.snowfall && <Snowfall spec={d.snowfall} cam={cam} />}
       {d.slumps?.length ? <Slumps specs={d.slumps} fx={fx} /> : null}
       {d.snifferEggs?.map((s, i) => <SnifferEgg key={`se${i}`} s={s} fx={fx} />)}
       {d.bootProps?.map((s, i) => <BootProp key={`bp${i}`} s={s} fx={fx} />)}
