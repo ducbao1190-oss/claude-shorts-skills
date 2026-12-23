@@ -57,7 +57,9 @@ export const mat = (o: { frag: string; uniforms: Record<string, unknown>; add?: 
   uniforms: Object.fromEntries(Object.entries(o.uniforms).map(([k, v]) => [k, new THREE.Uniform(v)])),
   vertexShader: o.vert ?? "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
   fragmentShader: NOISE + o.frag.replace("void main(){", "void paint(){") + FINITE_OUT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  blending: o.add === false ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: false,
+  // light is added to the picture's colour only: plain additive blending also piles up the picture's alpha, and the
+  // finish then shows the whole quad as a pale square on bright ground (snow)
+  ...(o.add === false ? { blending: THREE.NormalBlending } : { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), toneMapped: false,
 });
 // Antialiasing on a real GPU samples a little outside a triangle, so a uv that should stop at 0 comes out below it and
 // pow() of it is not a number. One such pixel becomes a big black block once the bloom has spread it: only finite,
