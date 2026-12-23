@@ -29,6 +29,8 @@ export type AnimeSpec = Base & (
   | { kind: "bolt"; from: V3; to: V3; dur?: number; w?: number; forks?: number }
   /** a ball of power flying from -> to by f1 (arc = height), then a hit there */
   | { kind: "orb"; from: V3; to: V3; f1: number; size?: number; arc?: number; burst?: boolean }
+  /** a splinter of crystal: at `at` (keys: [frame, x, y, z]), turning; lit = [frame, 0..1] keys (0 = gone out: grey stone) */
+  | { kind: "shard"; at: V3 | [number, number, number, number][]; f1?: number; size?: number; lit?: [number, number][]; spin?: number; light?: number }
   | { kind: "pillar"; at: V3; f1: number; r?: number; h?: number }
   /** light streaks behind a dashing mob between f and f1 */
   | { kind: "dash"; actor: string; f1: number; len?: number; h?: number }
@@ -447,6 +449,32 @@ const Orb: React.FC<{ s: Extract<AnimeSpec, { kind: "orb" }>; f: number }> = ({ 
   return <><Board at={p} w={sz * 3.4} m={m} /><Ribbons cap={80} lines={[0, 2.1, 4.2].map((ph): Line3 => ({ pts: tail(ph ? 0.8 : 0, ph), w: (u) => sz * (ph ? 0.12 : 0.42) * (1 - u), c: (u) => hdr(c, 1.5 * (1 - u) ** 1.5) }))} />
     <pointLight position={p} color={c} intensity={14 * sz} distance={9} decay={1.5} /></>;
 };
+const shardGeo = (() => {
+  // six sides, a long point up, a short one down, the waist a little off true
+  const n = 6, ring = Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * 2 * Math.PI, r = 0.3 + 0.07 * Math.sin(i * 2.4); return [Math.cos(a) * r, 0.08 * Math.sin(i * 1.7) - 0.1, Math.sin(a) * r * 0.8]; }), pos: number[] = [];
+  for (let i = 0; i < n; i++) { const p = ring[i], q = ring[(i + 1) % n]; pos.push(0.06, 0.95, 0, ...q, ...p, -0.04, -0.7, 0, ...p, ...q); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+})();
+const haloFrag = /* glsl */ `
+uniform vec3 col; uniform float k, t;
+void main(){ vec2 p = (vUv - 0.5) * 2.0; float r = length(p), a = atan(p.y, p.x), ray = pow(0.5 + 0.5 * cos(a * 4.0), 24.0) * exp(-r * 3.4);
+  gl_FragColor = vec4(col * k * (exp(-r * r * 9.0) * 0.9 + ray * 0.8) * smoothstep(1.0, 0.6, r) * (0.92 + 0.08 * sin(t * 0.23)), 1.0); }`;
+/** [frame, ...values] keys, eased */
+const keyed = (ks: number[][], f: number): number[] => {
+  const i = ks.findIndex((q) => q[0] > f);
+  if (i <= 0) return (i === 0 ? ks[0] : ks[ks.length - 1]).slice(1);
+  const a = ks[i - 1], b = ks[i], u = smooth((f - a[0]) / (b[0] - a[0]));
+  return a.slice(1).map((v, j) => v + (b[j + 1] - v) * u);
+};
+const Shard: React.FC<{ s: Extract<AnimeSpec, { kind: "shard" }>; f: number }> = ({ s, f }) => {
+  const c = s.color ?? "#eef6ff", sz = s.size ?? 0.4;
+  const m = useMemo(() => ({ body: new THREE.MeshPhongMaterial({ flatShading: true, shininess: 60, specular: new THREE.Color("#8899aa") }), halo: mat({ frag: haloFrag, uniforms: { col: hdr(c, 0.8), k: 0, t: 0 } }) }), [c]);
+  if (f < s.f || (s.f1 !== undefined && f > s.f1)) return s.light ? <pointLight intensity={0} color={c} /> : null;
+  const p = (Array.isArray(s.at[0]) ? keyed(s.at as number[][], f) : s.at) as V3, k = s.lit ? keyed(s.lit, f)[0] : 1;
+  m.body.color.set("#5a6470").lerp(new THREE.Color(c), 0.25 + 0.6 * k); m.body.emissive.set(c).multiplyScalar(0.04 + 0.85 * k); setU(m.halo, { k, t: f });
+  return <><mesh geometry={shardGeo} material={m.body} position={p} scale={sz} rotation={[0.25, (f - s.f) * (s.spin ?? 0.05), 0.12]} castShadow />
+    <Board at={p} w={sz * 3.4} m={m.halo} pull={0.2} />{s.light ? <pointLight position={p} color={c} intensity={s.light * k} distance={14} decay={1.5} /> : null}</>;
+};
 const pillarFrag = /* glsl */ `
 uniform vec3 col; uniform float t, k;
 void main(){ float x = abs(vUv.x - 0.5) * 2.0, n = fbm(vec2(vUv.x * 9.0, vUv.y * 3.0 - t * 0.22));
@@ -524,6 +552,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "circle": return <Circle key={i} s={s} f={f} actorAt={actorAt} />;
         case "bolt": return <React.Fragment key={i}><Bolt s={s} f={f} /><Star at={s.to} f={s.f} t={f - s.f} size={1.8} color={s.color ?? "#9fd0ff"} /></React.Fragment>;
         case "orb": return <React.Fragment key={i}><Orb s={s} f={f} />{s.burst !== false && <Star at={s.to} f={s.f1} t={f - s.f1} size={2.2 * (s.size ?? 0.6) + 0.6} color={s.color ?? "#b56bff"} dur={9} />}</React.Fragment>;
+        case "shard": return <Shard key={i} s={s} f={f} />;
         case "pillar": return <Pillar key={i} s={s} f={f} />;
         case "dash": return <Dash key={i} s={s} f={f} actorAt={actorAt} />;
         case "gate": return <Gate key={i} s={s} f={f} />;

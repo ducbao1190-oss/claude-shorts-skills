@@ -73,7 +73,7 @@ export const vividShadow = (keys: { pos: V3; look: V3 }[], look: V3) => {
 };
 
 /** key and rim, placed against this frame's camera (no shadows: the sun casts those) */
-export const VividLights: React.FC<{ v: VividLook; cam: Cam; sun: V3 }> = ({ v, cam, sun }) => {
+export const VividLights: React.FC<{ v: VividLook; cam: Cam; sun: V3; face?: number }> = ({ v, cam, sun, face = 1 }) => {
   const [key, rim, target] = useMemo(() => [new THREE.DirectionalLight(), new THREE.DirectionalLight(), new THREE.Object3D()], []);
   useLayoutEffect(() => {
     const look = new THREE.Vector3(...cam.look), back = new THREE.Vector3(...cam.pos).sub(look).setY(0).normalize();
@@ -85,7 +85,7 @@ export const VividLights: React.FC<{ v: VividLook; cam: Cam; sun: V3 }> = ({ v, 
     key.color.set(v.key[0]); 
     // a face the sun already lights (camera with its back to the sun) needs little key
     const s = new THREE.Vector3(sun[0], 0, sun[2]).normalize();
-    key.intensity = v.key[1] * THREE.MathUtils.lerp(0.2, 1, THREE.MathUtils.smoothstep(-back.dot(s), -0.6, 0.4)); rim.color.set(v.rim[0]); rim.intensity = v.rim[1];
+    key.intensity = face * v.key[1] * THREE.MathUtils.lerp(0.2, 1, THREE.MathUtils.smoothstep(-back.dot(s), -0.6, 0.4)); rim.color.set(v.rim[0]); rim.intensity = v.rim[1];
   });
   return <><primitive object={target} /><primitive object={key} /><primitive object={rim} /></>;
 };

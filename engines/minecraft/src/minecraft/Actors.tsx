@@ -11,7 +11,7 @@ import { blockGeometry } from "./geometry";
 import { makeMaterial, type LoadedWorld } from "./VoxelWorld";
 import { Mob, type Bend, type HeldGrip } from "./mobs/Mob";
 import type { Act } from "./mobs/acts";
-import { modelFor } from "./mobs/models";
+import { modelFor, VILLAGER_ARMED } from "./mobs/models";
 import { syncArmor, syncObjectGlint } from "./mobs/armor";
 import { itemMesh } from "./props/Item";
 import { handCube } from "./props/HandCube";
@@ -246,7 +246,7 @@ const strobeCopies = (id: string, cue: MobCue | undefined, gframe: number, cueAt
 const MobActor: React.FC<{ m: CompiledWorld["mobs"][number]; lw: LoadedWorld; age: number; held: Prop[]; cue?: MobCue;
   /** itw-02: hand the posed parts to Actors (a carrier) */
   reg?: (id: string, parts: Map<string, THREE.Group>) => void; vanilla?: boolean }> = ({ m, lw, age, held, cue, reg, vanilla }) => {
-  const model = modelFor(m.mob, m.textures[0]);
+  const model = m.mob === "villager" && cue?.gear?.held ? VILLAGER_ARMED : modelFor(m.mob, m.textures[0]);   // a villager with a tool has two free arms
   const skin = useMemo(() => m.textures.map((t) => lw.textures[t]), [m, lw]);
   const slots = useMemo(() => m.slots.map((t) => lw.textures[t]), [m, lw]);
   const lookAt = cue && cue.look !== undefined ? cue.look : m.look;

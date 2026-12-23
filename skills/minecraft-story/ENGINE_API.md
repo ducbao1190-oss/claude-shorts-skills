@@ -15,8 +15,9 @@ later short), never patch src/ from a keying agent.
 - `smoothMove` boolean — mobs run through their path keys on one continuous curve, turn gradually, steps match the distance
 - `haze` number — how thick the air of `style: "vivid"` is (default 1; 0.3 = a far castle still reads)
 - `army` ArmySpec[] — two hosts of hundreds of soldiers (`src/minecraft/Army.tsx`): {a, b: {units: [{mob | "golem", armor, weapon, offhand, share, scale, armed?}], n, at, facing, width, spacing?, cheer?}, clock, charge, clash?, win, clear?, blasts?, seed}; same spec + `clock` = many shots of one battle
-- `anime` AnimeSpec[] — anime battle effects (`src/minecraft/AnimeFx.tsx`), each {kind, f, color?, ...}: slash hit sparks shock crack aura circle bolt orb pillar dash volley smoke gate, and over the picture lines flash impact
+- `anime` AnimeSpec[] — anime battle effects (`src/minecraft/AnimeFx.tsx`), each {kind, f, color?, ...}: slash hit sparks shock crack aura circle bolt orb pillar dash volley smoke shard gate, and over the picture lines flash impact
 - `gate` (`src/minecraft/GateFx.tsx`): {at, stand, r?, f1?, open?, place: forest|city|village|nether|snow, crowd?, light?, sparks?, seed?}; an army side comes out of it with `gate: {at: [x, z], facing, w, f0, f1, speed?}`, a lead with the shot key `throughGate: {id: {at: [x, z], facing}}`
+- `faceLight` number — with `style: "vivid"`: the key light on the figures (default 1; about 2 for a face against a bright gate or the sun)
 - `grade` "night" | "cinematic" | "day" | "none" — the colour grade (default night)
 - `bloom` number — bloom strength x (default 1, 0 = none)
 - `vignette` number — vignette strength 0..1 (overrides the grade's)
@@ -38,7 +39,7 @@ later short), never patch src/ from a keying agent.
 - `bursts` { f: number; at: V3; colors: string[]; … — block-break debris: n cubes thrown up from `at` on frame f, falling under gravity
 - `acts` Record<string, Act[]> — acting beats per mob id (mobs/acts.ts). Player: tap, wave, talk, point, headDrop, nod, doubleTake, shrug, lif…
 - `emotion` Record<string, EmotionKey[]> — the face rig per mob id (mobs/face.ts): brows, moving pupils, lids and mouth over the painted face, for heads…
-- `gear` Record<string, GearKey[]> — gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it…; `armor` also takes the sculpted 3D sets `knight`, `crystal`, `warlord`, `guard`, `horde` (mobs/armor3d.ts), `heldItem` / `offhandItem` the sculpted weapons `runeblade`, `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`, `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow`, `tower_shield`, `brute_shield` (mobs/weapon3d.ts)
+- `gear` Record<string, GearKey[]> — gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it…; `armor` also takes the sculpted 3D sets `knight`, `crystal`, `warlord`, `guard`, `horde`, `frost`, `farm`, `void`, `overlord`, `hero`, `hero_dark` (mobs/armor3d.ts), `heldItem` / `offhandItem` the sculpted weapons `runeblade`, `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`, `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow`, `tower_shield`, `brute_shield`, `ice_spear`, `frostbrand`, `frost_shield`, `void_scythe`, `void_blade`, `broken_blade`, `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer` (mobs/weapon3d.ts)
 - `held` Record<string, HeldKey[]> — the held item per mob id over time: [{f: 0, item: "dirt"}, {f: 40, item: null}, {f: 52, item: "pick"}]; witho…
 - `tip` Record<string, [number, number][]> — a held item's tip angle per mob id: [frame, degrees] keys (eased), + = the top tips forward (a bucket pouring)
 - `blockfx` BlockFxSpec[]

@@ -59,7 +59,7 @@ vec3 land(float x, float h, float s, float big){
   }
   if (place == 3) {
     float n = vn(vec2(bx * 0.13, s)), H = floor(3.0 + 30.0 * n * n * n * big), roof = 30.0 * big - floor(22.0 * vn(vec2(bx * 0.17, s + 8.0)) * big);
-    float fall = step(0.93, h21(vec2(floor(bx / 2.0), s + 4.0))) * step(h, 22.0 * big);
+    float fall = step(0.94, h21(vec2(bx, s + 4.0))) * step(h, 22.0 * big) * (0.55 + 0.45 * h21(vec2(bx, floor(h * 0.5))));
     return vec3(max(step(h, H), max(step(roof, h), fall)), fall, 0.0);
   }
   float m = abs(fract(x * 0.021 / big + s * 0.37) - 0.5) * 2.0, H = floor((6.0 + 26.0 * m + 6.0 * vn(vec2(bx * 0.3, s))) * big);
@@ -83,7 +83,7 @@ void main(){
   if (d.y < -0.0005) {
     s = (gy - p.y) / d.y; vec2 g = vec2(p.x + d.x * s, dz * s);
     vec3 e = mix(g1, g2, h21(floor(g + seed))); e = mix(e, path * (0.9 + 0.2 * h21(floor(g) + 3.0)), step(abs(floor(g.x) + 0.5), 2.6));
-    if (place == 3) e = mix(e, lit * 1.05, step(0.66, vn(floor(g) * 0.16 + 4.0)) * step(3.0, abs(g.x)));
+    if (place == 3) e = mix(e, lit * 1.05, step(0.7, vn(floor(g) * 0.33 + 4.0)) * step(4.0, abs(g.x)) * exp(-max(g.y, 0.0) * 0.03));
     c = mix(e, hor, 1.0 - exp(-max(g.y, 0.0) * 0.012));
   }
   for (int i = 0; i < 3; i++) {
@@ -91,7 +91,7 @@ void main(){
     vec2 q = p + d.xy * (z / dz); float h = q.y - gy;
     // the nearest row leaves the road open
     if (h < 0.0 || (i == 2 && abs(q.x) < 8.0)) continue;
-    vec3 l = land(q.x + seed * 13.0, h, seed + float(i) * 11.0, big);
+    vec3 l = land(q.x + seed * 13.0, place == 4 && i == 2 ? h / max(0.02, smoothstep(6.0, 26.0, abs(q.x))) : h, seed + float(i) * 11.0, big);
     float hz = i == 0 ? 0.62 : i == 1 ? 0.3 : 0.06;
     vec3 b = mix(near, far, i == 0 ? 0.9 : i == 1 ? 0.5 : 0.12) * (0.88 + 0.24 * h21(floor(q)));
     b = mix(b, acc * (0.85 + 0.3 * h21(floor(q) + 9.0)), l.z * 0.9);

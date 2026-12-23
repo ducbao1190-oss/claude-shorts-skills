@@ -89,17 +89,19 @@ Each key changes only the fields it names; the others carry on from the key befo
 - `heldItem`, `offhandItem`: an item id (`diamond_sword`, `iron_sword`, `netherite_sword`, `golden_axe`, `bow`,
   `trident`, `shield`, ...), or `null` for an empty hand. The item is the game's sprite, extruded 1 px. It hangs on the
   hand at the end of the forearm bone, so it follows a bent elbow.
-  Twenty-one sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
+  Twenty-four sculpted 3D weapons of our own need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
   `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
   `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`,
-  the northern `ice_spear`, `frostbrand` and `frost_shield`, and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their
-  slash trail takes the weapon's own length and glow.
+  the northern `ice_spear`, `frostbrand` and `frost_shield`, the shadows' `void_scythe` and `void_blade`,
+  a `broken_blade`, and the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`, `smith_hammer`. Their slash trail
+  takes the weapon's own length and glow. A villager with a `heldItem` gets two free arms.
 - `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
   Illagers wear it too, cut to their taller head and deeper chest.
-  Seven sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
+  Eleven sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
   cape), `crystal` (the same in pale diamond), `warlord` (black iron, horns, spikes, ember light), `guard` (a soldier's kit),
   `horde` (the same kit in black, red and gold with tusks), `frost` (pale steel, fur, a crest of ice), `farm` (a straw hat,
-  apron and gloves).
+  apron and gloves), `void` (a hooded shadow with burning eyes), `overlord` (the same with a crown of spikes and a cloak),
+  `hero` (`knight` with a lit crystal on the chest) and `hero_dark` (the crystal gone out).
 - `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
 - `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
 - `bowPull`: 0..3, the bow drawn back.
@@ -180,7 +182,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   of walls), `march: { f0, f1, dist }` on a side walks its ranks forward in formation, and soldiers standing in the lens, or thrown into it, are left out of that shot.
 - `anime`: battle effects (`src/minecraft/AnimeFx.tsx`), a list of `{ "kind", "f", ... }`: `slash` (a crescent of light,
   `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks), `aura`, `circle` (a
-  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, and over the picture `lines`, `flash` and
+  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows), `smoke`, `shard`
+  (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), and over the picture `lines`, `flash` and
   `impact` (two frames of torn black and white).
 - Gates to other places (`src/minecraft/GateFx.tsx`): anime kind `gate` bursts from a spark, floating rune stones fly out
   into a ring and another land shows in it: `place` = `forest`, `city`, `village`, `nether` or `snow` (each with its own
@@ -224,7 +227,8 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
   (the act's `shake`: [amp, len] or `false`).
 - `style: "vivid"` (day, sunset, night and nether sets): an animated-film finish in one switch (`src/minecraft/Vivid.tsx`):
   coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
-  backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun.
+  backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun,
+  `faceLight` (default 1) lifts the key light on the figures when they stand against a bright gate or sun.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
   so the camera, mobs, acts and effects slow down together.
 - `focusMob` (a mob id, its head) or `focusPoint` (a world point): where the lens focuses. A shot that uses either one

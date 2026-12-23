@@ -60,6 +60,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   dream?: [number, number][];
   /** style "vivid": how thick the air is (default 1; 0.3 = a far castle still reads clearly) */
   haze?: number;
+  /** style "vivid": the light on the faces from the lens's side (default 1); 2 for people with a bright gate or the sun behind them */
+  faceLight?: number;
   /** two hosts of hundreds of soldiers: ranks, charge, melee (Army.tsx) */
   army?: import("./Army").ArmySpec[];
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed

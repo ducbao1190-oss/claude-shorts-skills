@@ -8,7 +8,8 @@ import { sculpt, type Box, type Swatch } from "./armor3d";
 
 export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
   | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
-  | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer";
+  | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer"
+  | "void_scythe" | "void_blade" | "broken_blade";
 type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
@@ -17,6 +18,7 @@ const BLACK: Record<Swatch, string> = { plate: "#3a3540", dark: "#1f1b25", trim:
 const GOLD: Record<Swatch, string> = { plate: "#f2c23f", dark: "#8a5a1c", trim: "#5b3b22", cloth: "#8e2b22", leather: "#46301f", bone: "#fff0a8", fur: "#6b4a2e", glow: "#ffb03a" };
 
 const ICE: Record<Swatch, string> = { plate: "#cfe6f8", dark: "#3f5a80", trim: "#8fb4d8", cloth: "#f4f8fd", leather: "#33435c", bone: "#eefaff", fur: "#f0f4f8", glow: "#9fe4ff" };
+const VOID: Record<Swatch, string> = { plate: "#2a2436", dark: "#120f1a", trim: "#5a3f8c", cloth: "#2b1c46", leather: "#1d1826", bone: "#8f86a8", fur: "#2a2436", glow: "#b14cff" };
 const TOOL: Record<Swatch, string> = { plate: "#8f959e", dark: "#4a4e56", trim: "#6b4526", cloth: "#a4502c", leather: "#8a6238", bone: "#c9ced6", fur: "#c9a24c", glow: "#ffd28a" };
 /** the box and its mirror across the blade's middle */
 const both = (b: Box): Box[] => [b, { ...b, at: [-b.at[0], b.at[1], b.at[2]], rot: b.rot ? [b.rot[0], -b.rot[1], -b.rot[2]] : undefined }];
@@ -148,6 +150,26 @@ const DEFS: Record<WeaponId, Def> = {
     ...pole(-14, 10), { m: "dark", at: [0, 8.6, 0], size: [2.6, 3.8, 2.4] }, { m: "plate", at: [3.0, 8.6, 0], size: [4.0, 4.6, 1.5] }, { m: "bone", at: [5.4, 8.4, 0], size: [1.5, 7.4, 0.8] }] },
   smith_hammer: { kind: "melee", reach: 12, glow: "#ffd28a", spec: "#8a8f98", pal: TOOL, boxes: () => [
     ...pole(-12, 9), { m: "plate", at: [0, 9.6, 0], size: [9.0, 4.6, 4.4], edge: "rim" }, { m: "dark", at: [5.0, 9.6, 0], size: [1.4, 5.2, 5.0] }, { m: "bone", at: [-5.4, 9.6, 0], size: [2.4, 3.0, 2.0], rot: [0, 0, 0.1] }] },
+  // the lord of the Void and his shadows
+  void_scythe: { kind: "melee", reach: 21, glow: "#b14cff", spec: "#7a6a9a", pal: VOID, boxes: () => [
+    ...pole(-24, 17, "dark"), { m: "bone", at: [0, -25.4, 0], size: [1.4, 3.6, 1.4], rot: [Math.PI, 0, 0], taper: [0.05, 0.05] },
+    { m: "plate", at: [0, 17.6, 0], size: [3.6, 4.4, 3.2] }, { m: "glow", at: [0, 17.6, 0], size: [1.5, 1.5, 3.9], rot: [0, 0, Math.PI / 4] }, { m: "bone", at: [-2.4, 19.0, 0], size: [3.6, 1.5, 1.3], rot: [0, 0, -0.5] },
+    // the blade: five plates in a long hook, a lit edge under each
+    ...([[3.6, 19.6, 5.6, 4.0, 0.1], [8.4, 19.2, 5.6, 3.6, -0.22], [12.8, 17.4, 5.4, 3.0, -0.52], [16.4, 14.4, 5.0, 2.3, -0.86], [18.8, 10.8, 4.4, 1.4, -1.14]] as const).flatMap(([x, y, w, h, r]): Box[] => [
+      { m: "plate", at: [x, y, 0], size: [w, h, 1.3], rot: [0, 0, r] }, { m: "bone", at: [x + Math.sin(r) * h * 0.5, y - Math.cos(r) * h * 0.5, 0], size: [w, 0.9, 0.7], rot: [0, 0, r] },
+      { m: "glow", at: [x + Math.sin(r) * h * 0.08, y - Math.cos(r) * h * 0.08, 0], size: [w * 0.8, 0.5, 1.5], rot: [0, 0, r] }]),
+    ...([[2.2, 22.6, 0.25], [7.6, 21.8, -0.1]] as const).map(([x, y, r]): Box => ({ m: "bone", at: [x, y, 0], size: [1.3, 3.4, 0.9], rot: [0, 0, r], taper: [0.05, 0.5] }))] },
+  void_blade: { kind: "melee", reach: 15, glow: "#b14cff", spec: "#7a6a9a", pal: VOID, boxes: () => [
+    ...grip(-11, -5, 1.4, false), { m: "bone", at: [0, -11.8, 0], size: [2.0, 2.0, 2.0], rot: [0, 0, Math.PI / 4] }, { m: "trim", at: [0, -4.4, 0], size: [6.4, 1.4, 2.2] }, ...both({ m: "bone", at: [3.8, -5.2, 0], size: [1.2, 2.8, 1.2], rot: [Math.PI, 0, 0], taper: [0.1, 0.1] }),
+    { m: "plate", at: [0, 1.0, 0], size: [3.4, 9.6, 1.1] }, { m: "plate", at: [0.7, 8.6, 0], size: [3.6, 7.0, 1.0], rot: [0, 0, -0.12] }, { m: "plate", at: [1.6, 13.6, 0], size: [3.0, 5.0, 0.9], rot: [0, 0, -0.2], taper: [0.05, 0.6] },
+    ...([[2.0, 1.4], [2.6, 5.4], [3.1, 9.4]] as const).map(([x, y]): Box => ({ m: "bone", at: [x, y, 0], size: [1.6, 2.6, 0.7], rot: [0, 0, -0.7], taper: [0.05, 0.6] })),
+    { m: "glow", at: [-0.2, 3.4, 0], size: [0.6, 12.0, 1.3], rot: [0, 0, -0.05] }] },
+  // what is left of the runeblade: a hand of steel, a torn end, the last rune still faintly lit
+  broken_blade: { kind: "melee", reach: 8, glow: "#5fd2ff", spec: "#c8d8ff", pal: STEEL, boxes: () => [
+    ...sword(20, 4.4).slice(0, -5), { m: "plate", at: [0, -2.4, 0], size: [6.0, 2.2, 1.4], taper: [0.75, 0.9] },
+    { m: "bone", at: [0, 1.0, 0], size: [4.4, 7.0, 0.7] }, { m: "plate", at: [0, 1.0, 0], size: [3.1, 7.0, 1.15] }, { m: "dark", at: [0, 0.4, 0], size: [1.0, 6.0, 1.3] },
+    { m: "bone", at: [-1.4, 5.9, 0], size: [1.7, 3.6, 0.8], taper: [0.05, 0.6] }, { m: "plate", at: [0.3, 5.3, 0], size: [1.7, 2.4, 1.0], taper: [0.1, 0.6] }, { m: "bone", at: [1.6, 6.6, 0], size: [1.3, 5.0, 0.7], rot: [0, 0, 0.08], taper: [0.05, 0.6] },
+    ...runes(-0.4, 1.6, 2, 1.5, 0.8)] },
   frost_shield: { kind: "shield", reach: 0, glow: "#9fe4ff", spec: "#dff2ff", pal: ICE, boxes: () => shield(6.0, 9.5, false) },
   stormbow: { kind: "bow", reach: 0, glow: "#8ff0c8", spec: "#d8e6d0", pal: { ...STEEL, plate: "#6f4a30", trim: "#e2ab3c", bone: "#e8f4e6", leather: "#2f5f4c", glow: "#8ff0c8" }, boxes: bow },
   tower_shield: { kind: "shield", reach: 0, glow: "#5fd2ff", spec: "#9fb0c8", pal: { ...STEEL, plate: "#9aa6b8" }, boxes: () => shield(6.5, 11, false) },

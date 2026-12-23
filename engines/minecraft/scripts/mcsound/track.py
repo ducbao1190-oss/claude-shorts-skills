@@ -123,7 +123,7 @@ class Track:
                 return fam                   # a single, unnumbered file (mob/zombie/death)
             assert k, fam
         last = self.rr.get(fam)
-        c = [i for i in range(1, k + 1) if i != last]
+        c = [i for i in range(1, k + 1) if i != last] or [1]                   # a family of one file repeats it
         i = int(self.r.choice(c))
         self.rr[fam] = i
         return f"{fam}{i}"
