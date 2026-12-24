@@ -383,7 +383,7 @@ const throwRoot = (A: Act[], frame: number, s: number): RootPose | null => {
 // ------------------------------------------------------------------ poses (after poseMob's generic pass)
 const clampV = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 /** set the new rigs' part rotations for this moment (age in ticks); parts were reset by poseMob */
-export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: RaidState, age: number, seed: number, action: "idle" | "walk" | "run", ac: ActOffsets | null = null) => {
+export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: RaidState, age: number, seed: number, action: "idle" | "walk" | "run", ac: ActOffsets | null = null, gait?: { stride?: number; amt?: number }) => {
   const P = (n: string) => parts.get(n);
   if (model.rig === "illager") {
     const arms = P("arms"), ra = P("right_arm"), la = P("left_arm"), head = P("head");
@@ -445,7 +445,9 @@ export const poseRaid = (model: MobModel, parts: Map<string, THREE.Group>, rs: R
     for (const g of parts.values()) { const b = g.userData.basePos as THREE.Vector3 | undefined; if (b) g.position.copy(b); else g.userData.basePos = g.position.clone(); }
     const neck = P("neck"), mouth = P("mouth"), head = P("head"), body = P("body");
     const run = action === "run" || rs.rush > 0.5, walk = action !== "idle";
-    const ls = run ? age * 0.75 : walk ? age * 0.55 : 0, amt = run ? 0.62 : walk ? 0.38 : 0;
+    // smoothMove: the legs (2.3 blocks long) follow the ground they cover, so no paw slides
+    const synced = gait?.stride !== undefined && gait.amt !== undefined;
+    const ls = synced ? gait!.stride! * 0.6 : run ? age * 0.75 : walk ? age * 0.55 : 0, amt = synced ? Math.min(0.62, 0.78 * gait!.amt!) : run ? 0.62 : walk ? 0.38 : 0;
     const sw = Math.cos(ls * 0.6662) * amt, an = Math.cos(ls * 0.6662 + Math.PI) * amt;
     const L = (n: string, v: number) => { const g = P(n); if (g) g.rotation.x += v; };
     L("right_hind_leg", sw); L("left_hind_leg", an); L("right_front_leg", an); L("left_front_leg", sw);

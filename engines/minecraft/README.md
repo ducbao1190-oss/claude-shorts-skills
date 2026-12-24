@@ -88,7 +88,7 @@ Each key changes only the fields it names; the others carry on from the key befo
 
 - `heldItem`, `offhandItem`: an item id (`diamond_sword`, `iron_sword`, `netherite_sword`, `golden_axe`, `bow`,
   `trident`, `shield`, ...), or `null` for no item (an illager keeps its own
-  axe or crossbow; `"none"` empties its hands and lets the arms hang). The item is the game's sprite, extruded 1 px. It hangs on the
+  axe or crossbow; `"none"` empties its hands and lets the arms hang, also a villager's, who otherwise keeps them folded). The item is the game's sprite, extruded 1 px. It hangs on the
   hand at the end of the forearm bone, so it follows a bent elbow.
   Our own sculpted 3D weapons need no game texture either (`src/minecraft/mobs/weapon3d.ts`): `runeblade`,
   `crystal_blade`, `guard_sword`, `magma_cleaver`, `earthsplitter`, `war_hammer`, `war_spear`, `halberd`,
@@ -189,6 +189,9 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   that slams, a shutter, a dead torch on the floor. `turn: [[frame, degrees], ...]` swings it.
   `path: [[frame, x, y, z, rx, ry, rz], ...]` moves and turns it (a bolt in the air), and `on: "<mob id>"` puts `at` and
   `path` in that mob's own frame (x to its left, z ahead of it), so a thing carried in both arms goes where the mob goes.
+  `weapon: "war_spear"` (and `size`) instead of `boxes` puts one of the sculpted weapons there, upright about its middle:
+  a spear that leans on a wall, a shield on somebody's back.
+- `fires` take `power: [[frame, 0..1], ...]`: the fire dies down or is fed (its height and its light).
 - anime kind `armor`: a loose helmet that flies and rolls, keys `[frame, x, y, z, lean, yaw, roll]`; `lit: false` = its eyes are out.
 - `eyes`: `dy: 1` puts the glow right on the eyes of a player skin. `dim` below 0 makes the hour lighter.
 

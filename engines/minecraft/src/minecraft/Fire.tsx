@@ -10,6 +10,7 @@
 // and random small pops over a lake surface.
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { keysAt } from "./direction";
 import { KEY_FPS, keyNoise, useMcFrame } from "./mcTime";
 import { Motes, blockAt, breakMotes, protoOf, type Mote } from "./Build";
 import type { LoadedWorld } from "./VoxelWorld";
@@ -36,6 +37,8 @@ export type FireSpec = {
   smoke?: boolean;
   /** flame height in blocks (default 1.4, the game's) */
   h?: number;
+  /** [frame, 0..1] keys: how much of its height and light the fire has (it dies down, it is fed) */
+  power?: [number, number][];
 };
 
 export type EmberSpec = {
@@ -200,7 +203,7 @@ const Fire: React.FC<{ lw: LoadedWorld; spec: FireSpec; fx: FxTex; si: number }>
   const quads: { p: THREE.Vector3[]; flip: boolean }[][] = [[], []];
   const motes: Mote[] = [], nodes: React.ReactNode[] = [];
   const lit: THREE.Vector3[] = [];
-  const life = spec.life ?? Infinity;
+  const life = spec.life ?? Infinity, power = spec.power?.length ? Math.max(0, keysAt(spec.power, frame)) : 1;
   cells.forEach((cell, ci) => {
     const u = frame - cell.f;
     const goneAt = spec.gone ?? Infinity, end = Math.min(life, goneAt + 6);
@@ -213,7 +216,7 @@ const Fire: React.FC<{ lw: LoadedWorld; spec: FireSpec; fx: FxTex; si: number }>
       }
       breakMotes(motes, cell.c, u - goneAt, ci % 3 ? "#2a2420" : "#4a3e36", 6, cell.seed, cell.c[1] >= 0 ? 0 : cell.c[1] + 1);
     }
-    const k = flameK(u, end);
+    const k = flameK(u, end) * power;
     if (k <= 0.01) return;
     lit.push(cell.emit);
     // a slow per-cell height flicker (every 3 f a new target), on top of the texture's own animation
@@ -250,7 +253,7 @@ const Fire: React.FC<{ lw: LoadedWorld; spec: FireSpec; fx: FxTex; si: number }>
     const c = lit.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / lit.length);
     const flick = 0.82 + 0.1 * Math.sin(frame * 1.7 + si) + 0.08 * Math.sin(frame * 3.1) + 0.08 * (keyNoise((k) => rnd(si, k), frame) - 0.5);
     const spread = Math.max(...lit.map((p) => p.distanceTo(c)));
-    light = <pointLight position={[c.x, c.y + 0.4, c.z]} color="#ff9440" intensity={L * (14 + 9 * Math.sqrt(lit.length)) * flick} distance={10 + spread * 1.5} decay={1.6} />;
+    light = <pointLight position={[c.x, c.y + 0.4, c.z]} color="#ff9440" intensity={L * Math.sqrt(power) * (14 + 9 * Math.sqrt(lit.length)) * flick} distance={10 + spread * 1.5} decay={1.6} />;
   }
   return (
     <>

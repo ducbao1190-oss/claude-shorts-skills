@@ -5,13 +5,15 @@ import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { keyed, keysAt } from "./direction";
 import { useMcFrame } from "./mcTime";
+import { buildWeapon, weaponOf } from "./mobs/weapon3d";
 
 type V3 = [number, number, number];
 /** one box: centre and size in blocks, from the pivot; block = a texture of the set (a block's name), color = the tint, or the flat colour without a block; glow = it lights itself */
 export type PieceBox = { c: V3; s: V3; r?: V3; block?: string; color?: string; glow?: number };
 export type PieceSpec = {
   /** the pivot (a door's hinge at the floor) */ at: V3;
-  boxes: PieceBox[];
+  boxes?: PieceBox[];
+  /** or one of the sculpted weapons (mobs/weapon3d.ts), upright about its middle: a shield on somebody's back, one that leans on a wall, half of one in the air */ weapon?: string; /** its size (default 1) */ size?: number;
   /** how it stands or lies: degrees about x, y, z */ rot?: V3;
   /** [frame, degrees] keys about y, on top of rot: a door that swings */ turn?: [number, number][];
   /** [frame, x, y, z, rx, ry, rz] keys: where it is and how it is turned, in place of at and rot (a bolt in the air, an egg in somebody's hands) */
@@ -32,8 +34,16 @@ const boxGeo = (s: V3) => {
 type MobAt = (id: string, f: number) => { at: V3; facing?: number } | null;
 const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: number; mobAt?: MobAt }> = ({ p, tex, f, mobAt }) => {
   const obj = useMemo(() => {
-    const g = new THREE.Group();
-    for (const b of p.boxes) {
+    const g = new THREE.Group(), w = p.weapon ? buildWeapon(p.weapon) : null;
+    if (w) {
+      const up = new THREE.Group(), k = (p.size ?? 1) / 16;
+      if (weaponOf(p.weapon!)?.kind !== "shield") w.obj.rotation.z = Math.PI / 4;            // out of the sprite's diagonal
+      up.add(w.obj); up.updateMatrixWorld(true);
+      w.obj.position.sub(new THREE.Box3().setFromObject(up).getCenter(new THREE.Vector3()));
+      up.scale.setScalar(k); up.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+      g.add(up);
+    }
+    for (const b of p.boxes ?? []) {
       const src = b.block ? tex[`block/${b.block}`] : undefined;
       let map: THREE.Texture | null = null;
       if (src) { map = src.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.magFilter = THREE.NearestFilter; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
@@ -44,8 +54,8 @@ const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: num
       g.add(m);
     }
     return g;
-  }, [p.boxes, tex]);
-  useEffect(() => () => obj.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshLambertMaterial; m.map?.dispose(); m.dispose(); } }), [obj]);
+  }, [p.boxes, p.weapon, p.size, tex]);
+  useEffect(() => () => obj.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (!p.weapon) { const m = o.material as THREE.MeshLambertMaterial; m.map?.dispose(); m.dispose(); } } }), [obj, p.weapon]);
   if (f < (p.f0 ?? -1e9) || f > (p.f1 ?? 1e9)) return null;
   const on = p.path?.length ? [1, 2, 3, 4, 5, 6].map((i) => keysAt(p.path!.map((k) => [k[0], k[i]] as [number, number]), f)) : null;
   const r = on ? on.slice(3) : p.rot ?? [0, 0, 0];

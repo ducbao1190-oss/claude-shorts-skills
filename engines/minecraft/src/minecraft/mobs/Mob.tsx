@@ -193,7 +193,7 @@ export const poseMob = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
     // legs: walk swing (dropped under a pose), the knee folding as the leg swings forward, a soft idle knee; legs
     // cancel the body lean (posed against world vertical: a lean never swings the feet off the floor)
     const sprint = model.rig === "illager" ? pose.runK ?? 0 : 0;       // smoothMove: a robed mob strides out when it runs
-    const legK = 1 - (ac?.legW ?? 0), vk0 = model.rig !== "humanoid" ? (model.legSwing ?? 0.5) : 1, vk = vk0 + (0.85 - vk0) * sprint;
+    const legK = 1 - (ac?.legW ?? 0), vk0 = model.rig !== "humanoid" ? (model.legSwing ?? 0.5) : 1, sm = model.rig !== "humanoid" && model.idle !== "witch" && pose.runK !== undefined, vk = sm ? Math.max(vk0, 0.62) + 0.23 * (pose.runK ?? 0) : vk0 + (0.85 - vk0) * sprint;
     rx("right_leg", swing * 1.4 * amt * vk * legK - lean); rx("left_leg", anti * 1.4 * amt * vk * legK - lean);
     if (ac) {
       rx("right_leg", ac.rLeg[0]); ry("right_leg", ac.rLeg[1]); rz("right_leg", ac.rLeg[2]);
@@ -548,6 +548,14 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     else if (pose.action === "run") { const ph = a * 0.85 * 0.6662; body.pitch += 0.22; body.dy += 0.05 * Math.abs(Math.sin(ph)); body.roll += 0.04 * Math.sin(ph); }
     else if (pose.action === "idle") { body.roll += Math.sin(a * 0.04 + sd) * 0.018; body.dy += Math.sin(a * 0.13 + sd) * 0.004; body.pitch += Math.sin(a * 0.13 + sd + 1) * 0.008; }
+  } else if ((model.rig === "villager" || model.rig === "illager") && model.idle !== "witch" && pose.runK !== undefined && pose.stride !== undefined) {
+    // smoothMove: a robe hides most of the legs, so every step shows in the body: it rises, rocks from foot to foot and
+    // turns with the hips (without it a robed mob slides over the ground)
+    const ph = pose.stride * 0.6662, w = Math.min(1, (pose.amt ?? 0) / 0.4), a = pose.age, sd = pose.seed;
+    body.dy += (0.055 + 0.03 * pose.runK) * w * Math.abs(Math.sin(ph)) + Math.sin(a * 0.13 + sd) * 0.004 * (1 - w);
+    body.roll += 0.075 * w * Math.sin(ph) + Math.sin(a * 0.04 + sd) * 0.016 * (1 - w);
+    body.yaw += 0.1 * w * Math.cos(ph);
+    body.pitch += (0.03 + 0.16 * pose.runK) * w;
   } else if (model.idle === "witch" && pose.action === "idle") {
     // a witch's weight shift and breath (the villager rig has no body idle of its own)
     const a = pose.age, sd = pose.seed;
@@ -588,7 +596,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     // lying down: the head mostly rests
     if (headG && hb && root && root.lie > 0) { const d = 1 - 0.75 * root.lie; headG.rotation.y = hb.y + (headG.rotation.y - hb.y) * d; headG.rotation.x = hb.x + (headG.rotation.x - hb.x) * d; }
-    poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action, ac);
+    poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action, ac, pose);
     // a villager sitting / lying in bed: the robe's skirt follows the legs (over the lap)
     if (root && model.rig === "villager") {
       const jb = built.parts.get("jacket")?.userData.bend as Bend | undefined;

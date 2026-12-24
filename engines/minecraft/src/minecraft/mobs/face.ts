@@ -75,7 +75,7 @@ export const faceAt = (keys: EmotionKey[] | undefined, f: number): FaceState | n
 // ------------------------------------------------------------------ reading the face off the skin
 type RGB = [number, number, number];
 type Eye = { x: number; white: RGB; pupil: RGB; pupilAt: number };
-export type FaceLayout = { row: number; /** the painted mouth's row (texel v; 14 when none is found) and its texel span (u, face-relative) */ mouthRow: number; mouthSpan: [number, number] | null; eyes: [Eye, Eye]; lid: RGB; brow: RGB; mouth: RGB;
+export type FaceLayout = { row: number; /** the painted mouth's row (texel v; 14 when none is found) and its texel span (u, face-relative) */ mouthRow: number; mouthSpan: [number, number] | null; eyes: [Eye, Eye]; /** a brow painted in the row over the eyes (per eye): the rig's brow covers it */ painted: [boolean, boolean]; lid: RGB; brow: RGB; mouth: RGB;
   /** model-pixel origin of the face (texel u 8, v 8) and the face plane z */
   ox: number; oy: number; z: number };
 
@@ -122,7 +122,8 @@ export const readFace = (model: MobModel, skin: THREE.Texture): FaceLayout | nul
   const diff = (u: number) => { const [c] = px(u, mouthRow); return Math.abs(c[0] - lid[0]) + Math.abs(c[1] - lid[1]) + Math.abs(c[2] - lid[2]); };
   const span = [9, 10, 11, 12, 13, 14].filter((u) => diff(u) > 60);
   const mouthSpan: [number, number] | null = span.length ? [span[0] - 8, span[span.length - 1] - 8 + 1] : null;
-  return { row, mouthRow, mouthSpan, eyes: [eR, eL], lid, brow, mouth, ox: cube.o[0], oy: cube.o[1], z: cube.o[2] };
+  const drawn = (e: Eye) => row > 9 && [0, 1].every((k) => lum(px(e.x + 8 + k, row - 1)[0]) < lum(lid) * 0.75);
+  return { row, painted: [drawn(eR), drawn(eL)], mouthRow, mouthSpan, eyes: [eR, eL], lid, brow, mouth, ox: cube.o[0], oy: cube.o[1], z: cube.o[2] };
 };
 
 // ------------------------------------------------------------------ the overlay meshes (in the head part's space)
@@ -157,6 +158,7 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
     add(`pupil${i}`, quad, mat(e.pupil));
     add(`lidT${i}`, quad, mat(layout.lid));
     add(`lidB${i}`, quad, mat(layout.lid));
+    add(`browCover${i}`, quad, mat(layout.lid));
     add(`brow${i}`, box, mat(layout.brow));
     for (const k of [0, 1, 2]) add(`tear${i}${k}`, quad, tearMat());
   });
@@ -168,6 +170,9 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
   head.add(g);
   return { g, layout, parts };
 };
+
+/** the width of the skin patch over a painted brow (0 = nothing is painted there) */
+const layoutCover = (L: FaceLayout, i: number) => (L.painted[i] ? 2.04 : 0);
 
 /** pose the overlay for a face state; `blink` 0..1 (the blink act) closes the lids on top of the emotion; `frame` runs the tears */
 export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, frame = 0) => {
@@ -205,6 +210,7 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, f
     // brows: a thin raised block over the eye; tilt about the eye centre (+ = the inner end down)
     const b = P[`brow${i}`], inner = i === 0 ? 1 : -1;   // eye 0 = the mob's right (model -x); its inner end is +x
     const k = s.brow;
+    place(P[`browCover${i}`], x0 + 1, ey - 1, layoutCover(L, i) * Math.min(1, k * 3), 1.0, 0.012);
     b.visible = k > 0.02;
     b.position.set(x0 + 1, ey - 1.35 - s.browUp[i], z0 - 0.15 * k);
     b.scale.set(2.3, 0.62 * k, 0.3 * k);

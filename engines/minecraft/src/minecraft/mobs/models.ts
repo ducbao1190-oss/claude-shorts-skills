@@ -251,7 +251,9 @@ const illager = (): Part[] => [
 export const VILLAGER_ARMED: MobModel = {
   tex: [64, 64], rig: "illager", head: "head", defaultTexture: "entity/villager/villager", textures: () => false, scale: 0.9375, legSwing: 0.28,
   parts: illager().map((p) => p.name === "right_arm" ? { ...p, cubes: [c(44, 22, [-3, -2, -2], [4, 8, 4]), c(44, 38, [-3, 6, -2], [4, 4, 4])] }
-    : p.name === "left_arm" ? { ...p, cubes: [c(44, 22, [-1, -2, -2], [4, 8, 4], { mirror: true }), c(44, 38, [-1, 6, -2], [4, 4, 4], { mirror: true })] } : p),
+    : p.name === "left_arm" ? { ...p, cubes: [c(44, 22, [-1, -2, -2], [4, 8, 4], { mirror: true }), c(44, 38, [-1, 6, -2], [4, 4, 4], { mirror: true })] }
+    // the villager's own hat (its trade's skin draws it): it stays on when the hands get busy
+    : p.name === "head" ? { ...p, kids: [...(p.kids ?? []), { name: "hat", cubes: [c(32, 0, [-4, -10, -4], [8, 10, 8], { g: 0.51 })], kids: [{ name: "hat_rim", rot: [-PI / 2, 0, 0], cubes: [c(30, 47, [-8, -8, -6], [16, 16, 1])] }] }] } : p),
 };
 /** the crossbow's sprites: standby, pulling 0-2, charged (Mob.tsx looks the slots up by key; a set staged before
  *  these existed simply draws no crossbow / banner) */

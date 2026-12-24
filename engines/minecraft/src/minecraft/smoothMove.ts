@@ -54,9 +54,10 @@ const box = (a: number[], r: number) => a.map((_, i) => { let s = 0, n = 0; for 
 const gaitOf = (keys: PathKey[]): Gait => {
   let g = gaits.get(keys);
   if (g) return g;
+  const size = Math.max(0.2, keys[0].scale ?? 1);                  // a small mob has short legs: more steps for the same ground
   const f0 = Math.floor(keys[0].f) - 4, f1 = Math.ceil(keys[keys.length - 1].f) + 6, amt: number[] = [], run: number[] = [], spd: number[] = [];
   for (let f = f0; f <= f1; f++) {
-    const p = ground(keys, f), v = p.air || p.warp ? 0 : Math.hypot(p.vx, p.vz);
+    const p = ground(keys, f), v = p.air || p.warp ? 0 : Math.hypot(p.vx, p.vz) / size;
     spd.push(v);
     run.push(c01((v - 0.12) / 0.08));
   }

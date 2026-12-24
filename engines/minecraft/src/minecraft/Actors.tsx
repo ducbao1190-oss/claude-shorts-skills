@@ -249,7 +249,7 @@ const strobeCopies = (id: string, cue: MobCue | undefined, gframe: number, cueAt
 const MobActor: React.FC<{ m: CompiledWorld["mobs"][number]; lw: LoadedWorld; age: number; held: Prop[]; cue?: MobCue;
   /** itw-02: hand the posed parts to Actors (a carrier) */
   reg?: (id: string, parts: Map<string, THREE.Group>) => void; vanilla?: boolean }> = ({ m, lw, age, held, cue, reg, vanilla }) => {
-  const model = m.mob === "villager" && cue?.gear?.held ? VILLAGER_ARMED : modelFor(m.mob, m.textures[0]);   // a villager with a tool has two free arms
+  const model = m.mob === "villager" && (cue?.gear?.held || cue?.gear?.empty) ? VILLAGER_ARMED : modelFor(m.mob, m.textures[0]);   // a villager with a tool (or heldItem "none") has two free arms
   const skin = useMemo(() => m.textures.map((t) => lw.textures[t]), [m, lw]);
   const slots = useMemo(() => m.slots.map((t) => lw.textures[t]), [m, lw]);
   const lookAt = cue && cue.look !== undefined ? cue.look : m.look;
