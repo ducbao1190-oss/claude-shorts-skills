@@ -3,7 +3,7 @@
 integrated with true peak <= -1 dBTP. Writes the stems render_final.mjs muxes.
 
     python scripts/mcsound/mix.py <slug> [--base short] [--music FILE ...] [--loop] [--voice FILE] [--sfx DIR]
-        [--out DIR] [--lufs -14] [--tp -1] [--music-lu -8] [--duck 9] [--dip 7] [--fade-in .5] [--fade-out 3]
+        [--out DIR] [--lufs -14] [--tp -1] [--music-lu -8] [--music-lufs -22] [--duck 9] [--dip 7] [--fade-in .5] [--fade-out 3]
 
 Inputs (all optional but one): the voice (project.json `voice`, default projects/<slug>/audio/vo.wav), the SFX stems
 (audio/build/out/sfx_main.wav + sfx_boom.wav + thunder_frames.json from cues.py), the music (--music, repeatable = a
@@ -12,8 +12,8 @@ playlist to the end (long-form). Music is yours or licensed for the upload: noth
 Output (default out/<slug>/final/stems/): vo.wav, sfx.wav, music.wav, mix_no_music.wav, mix.wav (24-bit 48 kHz) and
 mix_report.json. The stems carry the master gain, so vo + sfx + music = mix before the limiter.
 
-Music level: its loudness under speech sits --music-lu LU below the voice (default -8; with no voice: -22 LUFS
-before mastering), --duck dB lower while the voice speaks (attack 70 ms, release 450 ms), --dip dB lower from 0.1 s
+Music level: its loudness under speech sits --music-lu LU below the voice (default -8; with no voice:
+--music-lufs, -22, before mastering), --duck dB lower while the voice speaks (attack 70 ms, release 450 ms), --dip dB lower from 0.1 s
 before a `dip` cue, back over 1.5 s. Long inputs are measured in blocks (a 12 min mix fits in memory).
 """
 import argparse, json, subprocess, sys
@@ -165,6 +165,7 @@ def main():
     ap.add_argument("--lufs", type=float, default=-14.0)
     ap.add_argument("--tp", type=float, default=-1.0, help="true-peak ceiling, dBTP (default -1)")
     ap.add_argument("--music-lu", type=float, default=-8.0, help="music under the voice, LU (default -8)")
+    ap.add_argument("--music-lufs", type=float, default=-22.0, help="the music's loudness when there is no voice, LUFS (default -22; louder: -17)")
     ap.add_argument("--duck", type=float, default=9.0, help="extra music cut while the voice speaks, dB (default 9)")
     ap.add_argument("--dip", type=float, default=7.0, help="music cut on a `dip` cue, dB (default 7)")
     ap.add_argument("--fade-in", type=float, default=0.5)
@@ -216,7 +217,7 @@ def main():
             g[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)
         # the music's own loudness, set --music-lu under the voice; the duck then takes it further down under speech
         mI = integrated(m, np, sig)
-        want = (vI + a.music_lu) if np.isfinite(vI) else -22.0
+        want = (vI + a.music_lu) if np.isfinite(vI) else a.music_lufs
         m = m * np.float32(10 ** ((want - mI) / 20)) * g[None, :]
         log(f"music {mI:.1f} LUFS raw -> {want:.1f} under speech, ducked {a.duck:.0f} dB, dips {a.dip:.0f} dB")
     vo = v if v is not None else np.zeros((2, n), np.float32)

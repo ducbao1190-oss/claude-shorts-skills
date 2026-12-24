@@ -218,7 +218,7 @@ Akhiri sesi "pre".
      `audio/build/out/sfx_main.wav`, `sfx_boom.wav`, `sfx_cues.json`, `thunder_frames.json` (baris `dip`).
      Gambar berubah setelah ini → jalankan lagi saja, frame ikut direction yang baru.
    - **Mix = `python scripts/mcsound/mix.py <slug>`** (musik dari `audio/music/` urut nama, atau `--music <file>`
-     berulang = playlist, `--loop` untuk video panjang): musik `--music-lu` -8 LU di bawah VO, di-duck 9 dB saat VO
+     berulang = playlist, `--loop` untuk video panjang): musik `--music-lu` -8 LU di bawah VO (tanpa VO: `--music-lufs` -22), di-duck 9 dB saat VO
      bicara (sidechain dari level VO), turun 7 dB di cue `dip`, master -14 LUFS, true peak ≤ -1 dBTP →
      `out/<slug>/final/stems/` `vo / sfx / music / mix_no_music / mix` + `mix_report.json` (HARD LIMITS 16).
      - [ ] Sumber musik ada di `audio/music/` + `SOURCE.md` (milik user / berlisensi; tidak diunduh atau dibuat).

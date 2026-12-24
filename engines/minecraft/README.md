@@ -332,7 +332,7 @@ where that moment plays.
 **Music and mix.** `python scripts/mcsound/mix.py <slug> --music <your track> [--music <next>] [--loop]` mixes the
 voice, the SFX stems and your music:
 
-- The music sits `--music-lu` (-8) LU under the voice.
+- The music sits `--music-lu` (-8) LU under the voice. With no voice it sits at `--music-lufs` (-22): use -17 for quiet, low music that phone speakers would lose.
 - It ducks a further `--duck` (9) dB while the voice speaks: a sidechain on the voice's level, 70 ms attack and 450 ms release.
 - It dips `--dip` (7) dB on every `dip` cue.
 - Several files play as a playlist with crossfades, and `--loop` repeats it to the end.

@@ -212,8 +212,10 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, f
   });
   // the mouth: two halves meeting in the middle, each turned by the corner curve (+ = corners up), plus a tilt
   // (model space is y down: a half's far end goes to side * (cos a, sin a), so a negative angle lifts the + side)
-  const my = fy(L.mouthRow - 8) + 0.5 + s.mouthY, mx = fx(4) + s.mouthX, m = s.mouth;
-  const hw = (s.mouthW * m) / 2, mh = s.mouthH * m;
+  const mx = fx(4) + s.mouthX, m = s.mouth, hw = (s.mouthW * m) / 2, mh = s.mouthH * m;
+  // a beard on the chin's last row reads as the painted mouth: an open mouth there would hang below the face, so it moves up
+  const low = Math.max(0, ...[-1, 1].map((d) => d * hw * Math.sin(-d * s.curve + s.tilt))) + mh / 2;
+  const my = Math.min(fy(L.mouthRow - 8) + 0.5 + s.mouthY, fy(8) - 0.2 - low);
   for (const [name, side] of [["mouthR", -1], ["mouthL", 1]] as const) {
     const a = -side * s.curve + s.tilt;
     place(P[name], mx + side * (hw / 2) * Math.cos(a), my + side * (hw / 2) * Math.sin(a), hw + 0.12, mh, 0.03, a);
