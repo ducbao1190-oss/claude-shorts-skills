@@ -39,7 +39,7 @@ const FLAME: [number, number, number] = [0, 5.6, 3.2];
 const MOTES = 4, SMOKE = 2;
 
 /** a held torch (origin = the grip). `light`: give it its own warm point light (cap the count in a crowd) */
-export const torchObject = (tex: THREE.Texture | undefined, light = true, lightI = 2.2): THREE.Group => {
+export const torchObject = (tex: THREE.Texture | undefined, light = true, lightI = 1.4): THREE.Group => {
   const o = itemMesh(tex ?? standIn(), 16 * 0.85, [0, 3]);
   o.children[0].position.z = 3.2;
   const mesh = o.children[0] as THREE.Mesh, mat = mesh.material as THREE.MeshLambertMaterial;
@@ -70,7 +70,7 @@ export const syncTorch = (o: THREE.Object3D | null | undefined, age: number, see
   if (!t) return;
   const flick = 0.82 + 0.1 * Math.sin(age * 1.35 + seed) + 0.06 * Math.sin(age * 3.1 + seed * 2.7) + 0.04 * Math.sin(age * 7.3 + seed);
   t.glow.scale.setScalar(6.5 + 1.4 * flick);
-  (t.glow.material as THREE.SpriteMaterial).opacity = 0.5 * flick * k;
+  (t.glow.material as THREE.SpriteMaterial).opacity = 0.4 * flick * k;
   if (t.light) t.light.intensity = t.lightI * flick * k;
   t.motes.forEach((m, i) => {
     const smoke = i >= MOTES, per = smoke ? 26 : 11 + (i % 3) * 3;

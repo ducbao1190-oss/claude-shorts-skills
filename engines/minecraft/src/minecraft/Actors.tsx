@@ -70,7 +70,10 @@ const heldObject = (p: Prop, lw: LoadedWorld): { obj: THREE.Object3D | null; gri
   if (p.model) {
     // bottom centre at the origin -> centred on the grip point below the fist
     const g = blockObject(p.model, lw.textures); g.scale.setScalar(16 * s * 0.3);
-    const w = new THREE.Group(); w.add(g); return { obj: w, grip: "block" };
+    const w = new THREE.Group(); w.add(g);
+    // a flower stands up in the fist like a torch, its stem in the hand, whatever the arm does
+    if (p.model.elements.every((e) => e.from[0] === e.to[0] || e.from[2] === e.to[2])) { g.position.set(g.position.x, g.position.y - 1.5, g.position.z + 2.4); return { obj: w, grip: "hang" }; }
+    return { obj: w, grip: "block" };
   }
   return { obj: null, grip: "tool" };
 };
