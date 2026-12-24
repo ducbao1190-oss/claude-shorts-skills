@@ -596,6 +596,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     // hand items: crossbow sprite, axe, sword, the player's act items (pop-in scale, the shield's block blend)
     const hs = built.hands;
+    // a `block` with a sculpted shield in that hand raises that shield, not the game's
+    for (const sd of ["r", "l"] as const) if (/sculpt\/.*shield/.test((sd === "r" ? gear?.held : gear?.offhand) ?? "") && rs.hands[sd]?.key.includes("shield")) rs.hands[sd] = null;
     hs.crossbow.forEach((g, i) => { g.visible = rs.armed && rs.crossbow === i && !gear?.held && !gear?.empty; g.scale.setScalar(1); });
     for (const [key, e] of hs.items) {
       const [side, item] = key.split("|");

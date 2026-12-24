@@ -100,13 +100,15 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   //   cheer (a watching crowd: the weapon arm pumps, hops). Illagers take every combat act too
   // raiseBlade: the weapon slowly lifted overhead, point to the sky, and held there
   | "stance" | "cheer" | "raiseBlade"
-  // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw
+  // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw.
+  // On the ground: `perch` = it stands on four legs, wings folded (`at` y = the floor), with it `headDrop` (`amt`) brings the head
+  // down to someone small, `wings` spreads them high, `block` closes them in front of it like a tent
   | "glide";
 /** a full-body pose: arm / leg euler offsets (rad, model space ZYX) and joint bends (rad; elbows - = forearm forward,
  *  knees + = shin back), head [yaw, pitch]. Poses blend by weight (normalised when they overlap). */
 export type Joints = {
   r_arm?: [number, number, number]; l_arm?: [number, number, number]; r_leg?: [number, number, number]; l_leg?: [number, number, number];
-  r_elbow?: number; l_elbow?: number; r_knee?: number; l_knee?: number; head?: [number, number];
+  r_elbow?: number; l_elbow?: number; r_knee?: number; l_knee?: number; /** yaw, pitch and roll (+ = tips to its left) */ head?: [number, number, number?];
 };
 export type Act = {
   /** frame of the beat's key moment: tap / punch / knock contact, the pose reached (idea, sit ...), the blast (fallBack) */
@@ -1275,7 +1277,7 @@ export const actOffsets = (acts: Act[] | undefined, frame: number, at: THREE.Vec
     for (let k = 0; k < 3; k++) { o.rLeg[k] += (j.r_leg?.[k] ?? 0) * w; o.lLeg[k] += (j.l_leg?.[k] ?? 0) * w; }
     o.rKn += (j.r_knee ?? 0) * w; o.lKn += (j.l_knee ?? 0) * w;
     o.legW = Math.min(1, o.legW + w);
-    if (j.head) { o.head[0] += j.head[0] * w; o.head[1] += j.head[1] * w; }
+    if (j.head) { o.head[0] += j.head[0] * w; o.head[1] += j.head[1] * w; if (j.head[2]) o.headRoll = (o.headRoll ?? 0) + j.head[2] * w; }
   });
   for (const a of acts) {
     const t = frame - a.f, k = a.amt ?? 1, side = a.side ?? "r", len = a.len ?? 0;

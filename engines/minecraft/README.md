@@ -95,7 +95,9 @@ Each key changes only the fields it names; the others carry on from the key befo
   `piglin_glaive`, `piglin_axe`, `ember_staff`, `stormbow` (drawn by `bowPull`), `tower_shield`, `brute_shield`,
   the northern `ice_spear`, `frostbrand` and `frost_shield`, the shadows' `void_scythe` and `void_blade`,
   a `broken_blade`, the crystal blade cracked and gone (`crystal_cracked`, `crystal_hilt`), the piglins' `hunter_bow`, the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`,
-  `smith_hammer`, and a loaf of `bread` to hold out. Their slash trail
+  `smith_hammer`, a loaf of `bread` to hold out, an armful of `firewood`, a `log`, a burning `firebrand`, and an old guard's
+  shield with two, three or four claw marks (`old_shield`, `old_shield_3`, `old_shield_4`) that breaks in two
+  (`half_shield_l`, `half_shield_r`). Their slash trail
   takes the weapon's own length and glow. A villager with a `heldItem` gets two free arms.
   Illagers (and that villager) also play the everyday acts `tap`, `reach`, `point`, `wave`, `talk`, `pose`, `nod`,
   `headDrop`, `lookUp`, `kneel` and `panicJump`; a villager with folded arms plays `nod`, `headDrop`, `lookUp`, `panicJump`.
@@ -111,7 +113,7 @@ Each key changes only the fields it names; the others carry on from the key befo
 - `bowPull`: 0..3, the bow drawn back.
 
 An act that puts its own item in a hand (`hold`, `block`, `drink`, `totem`) wins on that side. A `block` act raises a
-gear shield. The item textures come from `scripts/mc_fx_textures.py`. The demo's `McGear` (16:9) shows a sword and
+gear shield, sculpted ones too. The item textures come from `scripts/mc_fx_textures.py`. The demo's `McGear` (16:9) shows a sword and
 shield, gold and diamond armor, a glint, a glowing sword and a bow.
 
 ## Combat acts
@@ -185,6 +187,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   that move with the limb (`{part, at, dir, f, f1}`: they hit on frame `f` and snap off on `f1`).
 - `pieces` (`src/minecraft/Pieces.tsx`): boxes in the set's block textures that turn on a pivot or lie about: a plank door
   that slams, a shutter, a dead torch on the floor. `turn: [[frame, degrees], ...]` swings it.
+  `path: [[frame, x, y, z, rx, ry, rz], ...]` moves and turns it (a bolt in the air), and `on: "<mob id>"` puts `at` and
+  `path` in that mob's own frame (x to its left, z ahead of it), so a thing carried in both arms goes where the mob goes.
 - anime kind `armor`: a loose helmet that flies and rolls, keys `[frame, x, y, z, lean, yaw, roll]`; `lit: false` = its eyes are out.
 - `eyes`: `dy: 1` puts the glow right on the eyes of a player skin. `dim` below 0 makes the hour lighter.
 
@@ -286,6 +290,9 @@ Six more mobs (`src/minecraft/mobs/models.ts`, motion in `mobs/nether.ts`):
 - `ghast`: the 4.5 x cube with nine swaying tentacles. A `charge` act opens its eyes and mouth (the shooting face).
 - `ender_dragon`: it flies. The wings beat, the legs trail back, five neck segments arc up to the head and twelve tail
   segments wave behind. A `roar` act opens the jaw, and `glide` holds the wings out. The eyes glow.
+  A `perch` act stands it on the ground (`at` y = the floor): four legs, wings folded, neck up, tail along the ground. With
+  it, `headDrop` brings the head down to someone small, `wings` spreads the wings high, and `block` closes them round what
+  stands before it (`amt` 0..1: how far).
 
 These mobs fly: key their height in the path (`at` y). The set check (`flyers` in `src/director/config/minecraft.json`)
 does not ask for a floor under them.

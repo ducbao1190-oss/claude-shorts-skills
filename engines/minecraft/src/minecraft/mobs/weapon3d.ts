@@ -9,7 +9,8 @@ import { sculpt, type Box, type Swatch } from "./armor3d";
 export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
   | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
   | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer"
-  | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt" | "hunter_bow" | "bread";
+  | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt" | "hunter_bow" | "bread"
+  | "old_shield" | "old_shield_3" | "old_shield_4" | "half_shield_l" | "half_shield_r" | "log" | "firewood" | "firebrand";
 type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
@@ -90,6 +91,28 @@ const shield = (w: number, h: number, spikes: boolean): Box[] => [
   ...(spikes ? [...both({ m: "bone", at: [w - 0.4, -h - 1.2, -1.7], size: [1.4, 3.4, 1.4] }), ...both({ m: "bone", at: [w - 2, h * 0.4, -3.0], size: [1.2, 1.2, 2.0] }), ...both({ m: "bone", at: [w - 2, -h * 0.7, -3.0], size: [1.2, 1.2, 2.0] })] : []),
 ];
 
+const OAK: Record<Swatch, string> = { plate: "#8a6038", dark: "#4a3220", trim: "#7d848e", cloth: "#7c3226", leather: "#3a281a", bone: "#ecd6a6", fur: "#6f4c2c", glow: "#ff9a3c" };
+/** an old guard's shield: five boards in an iron rim, a boss, and `n` claw marks (three deep furrows each, raw wood in them); side = only that half of it, torn down the middle */
+const CLAWS: [number, number, number][] = [[-2.6, -4.6, 0.5], [2.9, 3.4, 0.38], [2.7, -4.4, -0.55], [-2.7, 3.9, -0.4]];
+const oldShield = (n: number, side = 0): Box[] => {
+  const keep = (x: number) => !side || Math.sign(x) === side || Math.abs(x) < 0.1, out: Box[] = [];
+  [-5, -2.5, 0, 2.5, 5].forEach((x, i) => {
+    if (!keep(x)) return;
+    const h = 17 - Math.abs(x) * 0.6, torn = side && x === 0;
+    if (torn) [-6.4, -2.2, 2.4, 6.2].forEach((y, j) => out.push({ m: j % 2 ? "bone" : "plate", at: [side * (0.55 + 0.5 * (j % 2)), y, -1.5], size: [1.0 + 0.8 * (j % 2), 3.4, 1.1], rot: [0, 0, side * (j % 2 ? 0.5 : -0.35)], taper: [0.1, 0.8] }));
+    else out.push({ m: i % 2 ? "fur" : "plate", at: [x, 0, -1.5], size: [2.42, h, 1.2] }, { m: "dark", at: [x + 1.24, 0, -1.6], size: [0.18, h - 0.6, 1.2] });
+  });
+  for (const y of [-7.6, 7.6]) for (const x of [-3.2, 3.2]) if (keep(x)) out.push({ m: "trim", at: [x, y, -1.7], size: [6.6, 1.5, 1.7], rot: [0, 0, Math.sign(x * y) * -0.1] });
+  for (const x of [-6.3, 6.3]) if (keep(x)) out.push({ m: "trim", at: [x, 0, -1.6], size: [1.2, 14.4, 1.8] });
+  for (const x of [-3.2, 3.2]) if (keep(x)) out.push({ m: "cloth", at: [x, 0, -2.2], size: [5.6, 2.2, 0.4] });
+  if (!side) out.push({ m: "trim", at: [0, 0, -2.7], size: [4.4, 4.4, 1.5], rot: [0, 0, Math.PI / 4] }, { m: "dark", at: [0, 0, -3.5], size: [2.0, 2.0, 0.9], rot: [0, 0, Math.PI / 4] });
+  if (side >= 0) out.push({ m: "leather", at: [side * 2, 0, 1.4], size: [2, 6, 4] });
+  CLAWS.slice(0, n).forEach(([x, y, r]) => {
+    if (keep(x)) for (const d of [-1.25, 0, 1.25]) out.push({ m: "bone", at: [x + d * Math.cos(r), y + d * Math.sin(r), -2.22], size: [0.95, 5.2 - Math.abs(d), 0.5], rot: [0, 0, r], taper: [0.35, 1] }, { m: "leather", at: [x + d * Math.cos(r), y + d * Math.sin(r), -2.42], size: [0.5, 4.6 - Math.abs(d), 0.4], rot: [0, 0, r], taper: [0.3, 1] });
+  });
+  return out;
+};
+const billet = (x: number, y: number, z: number, l: number, r: number): Box[] => [{ m: "plate", at: [x, y, z], size: [l, r, r] }, { m: "bone", at: [x, y, z], size: [l + 0.3, r * 0.72, r * 0.72] }, { m: "dark", at: [x, y + r * 0.3, z], size: [l - 0.6, r * 0.5, r + 0.2] }];
 const CRYSTAL: Record<Swatch, string> = { ...STEEL, plate: "#7fe9e8", dark: "#2aa3b4", bone: "#d8fffb", cloth: "#f2f5fa", glow: "#a6fff4" };
 const crystal = (): Box[] => [...sword(22, 4.8), ...both({ m: "plate", at: [2.9, 1.2, 0], size: [2.0, 5.0, 0.9], rot: [0, 0, -0.42], taper: [0.1, 0.5] })];
 /** a crack across the crystal: short dark strokes (x, y, length, slant) with light in them */
@@ -185,6 +208,18 @@ const DEFS: Record<WeaponId, Def> = {
   bread: { kind: "melee", reach: 0, glow: "#ffe0a0", spec: "#a07040", pal: { ...TOOL, plate: "#dba25a", dark: "#a86c30", bone: "#f6deab" }, boxes: () => [
     { m: "plate", at: [0, -5.6, 0], size: [4.2, 6.4, 3.8] }, { m: "plate", at: [0, -1.7, 0], size: [4.0, 1.6, 3.6], taper: [0.6, 0.6] }, { m: "plate", at: [0, -9.5, 0], size: [4.0, 1.6, 3.6], rot: [Math.PI, 0, 0], taper: [0.6, 0.6] },
     { m: "dark", at: [0, -5.6, -0.6], size: [4.5, 5.8, 2.9] }, ...[-7.6, -5.6, -3.6].flatMap((y): Box[] => [{ m: "bone", at: [0, y, 1.8], size: [3.4, 0.7, 0.7], rot: [0, 0, 0.35] }, { m: "bone", at: [1.95, y, 0], size: [0.7, 0.7, 2.6], rot: [0.35, 0, 0] }])] },
+  old_shield: { kind: "shield", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => oldShield(2) },
+  old_shield_3: { kind: "shield", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => oldShield(3) },
+  old_shield_4: { kind: "shield", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => oldShield(4) },
+  half_shield_l: { kind: "shield", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => oldShield(4, -1) },
+  half_shield_r: { kind: "shield", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => oldShield(4, 1) },
+  // an armful of split logs across the hands, and one log that burns at its end
+  firewood: { kind: "melee", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => [...billet(0, -4.4, 0, 15, 2.7), ...billet(0.6, -7.2, 1.2, 14, 2.6), ...billet(-0.5, -7.2, -1.6, 15, 2.6), ...billet(0.3, -1.8, -0.8, 13, 2.4), { m: "leather", at: [-3.6, -5.2, 0], size: [0.7, 7.4, 6.2] }, { m: "leather", at: [3.8, -5.2, 0], size: [0.7, 7.4, 6.2] }] },
+  log: { kind: "melee", reach: 0, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => billet(0, -5.6, 0, 18, 4.4) },
+  firebrand: { kind: "melee", reach: 12, glow: "#ff9a3c", spec: "#6a5a48", pal: OAK, boxes: () => [
+    { m: "plate", at: [0, -2, 0], size: [2.2, 18, 2.2] }, { m: "dark", at: [0.5, -3, 0.3], size: [1.6, 13, 2.0] }, { m: "leather", at: [0, 7.6, 0], size: [2.6, 6, 2.6] },
+    { m: "glow", at: [0, 10.4, 0], size: [3.4, 5.4, 3.4], rot: [0, 0.5, 0], taper: [0.55, 0.55] }, { m: "glow", at: [0.5, 14.0, 0.3], size: [2.2, 5.0, 2.2], rot: [0.1, 0.2, -0.16], taper: [0.05, 0.05] }, { m: "glow", at: [-1.2, 12.6, -0.4], size: [1.4, 3.6, 1.4], rot: [0, 0.8, 0.3], taper: [0.05, 0.05] },
+    { m: "bone", at: [0, 9.9, 0], size: [1.8, 3.4, 3.7] }] },
   tower_shield: { kind: "shield", reach: 0, glow: "#5fd2ff", spec: "#9fb0c8", pal: { ...STEEL, plate: "#9aa6b8" }, boxes: () => shield(6.5, 11, false) },
   brute_shield: { kind: "shield", reach: 0, glow: "#ff7a1c", spec: "#8a6a50", pal: { ...BLACK, trim: "#d79a38" }, boxes: () => shield(6.5, 9.5, true) },
 };

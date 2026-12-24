@@ -3,7 +3,7 @@
 // (Doors.tsx) needs the game's door block; this one is built from whatever planks the set has. Pure functions of the frame.
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { keyed } from "./direction";
+import { keyed, keysAt } from "./direction";
 import { useMcFrame } from "./mcTime";
 
 type V3 = [number, number, number];
@@ -14,6 +14,9 @@ export type PieceSpec = {
   boxes: PieceBox[];
   /** how it stands or lies: degrees about x, y, z */ rot?: V3;
   /** [frame, degrees] keys about y, on top of rot: a door that swings */ turn?: [number, number][];
+  /** [frame, x, y, z, rx, ry, rz] keys: where it is and how it is turned, in place of at and rot (a bolt in the air, an egg in somebody's hands) */
+  path?: [number, number, number, number, number, number, number][];
+  /** a mob's id: at, rot and path are in that mob's own frame (x to its left, z ahead of it) and go where it goes: something carried in both arms */ on?: string;
   /** the frames it is there */ f0?: number; f1?: number;
 };
 const RAD = Math.PI / 180;
@@ -26,7 +29,8 @@ const boxGeo = (s: V3) => {
   return g;
 };
 
-const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: number }> = ({ p, tex, f }) => {
+type MobAt = (id: string, f: number) => { at: V3; facing?: number } | null;
+const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: number; mobAt?: MobAt }> = ({ p, tex, f, mobAt }) => {
   const obj = useMemo(() => {
     const g = new THREE.Group();
     for (const b of p.boxes) {
@@ -43,11 +47,15 @@ const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: num
   }, [p.boxes, tex]);
   useEffect(() => () => obj.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const m = o.material as THREE.MeshLambertMaterial; m.map?.dispose(); m.dispose(); } }), [obj]);
   if (f < (p.f0 ?? -1e9) || f > (p.f1 ?? 1e9)) return null;
-  const r = p.rot ?? [0, 0, 0];
-  return <primitive object={obj} position={p.at} rotation={[r[0] * RAD, (r[1] + (p.turn?.length ? keyed(p.turn, f, 0) : 0)) * RAD, r[2] * RAD, "YXZ"]} />;
+  const on = p.path?.length ? [1, 2, 3, 4, 5, 6].map((i) => keysAt(p.path!.map((k) => [k[0], k[i]] as [number, number]), f)) : null;
+  const r = on ? on.slice(3) : p.rot ?? [0, 0, 0];
+  const body = <primitive object={obj} position={on ? (on.slice(0, 3) as V3) : p.at} rotation={[r[0] * RAD, (r[1] + (p.turn?.length ? keyed(p.turn, f, 0) : 0)) * RAD, r[2] * RAD, "YXZ"]} />;
+  if (!p.on) return body;
+  const m = mobAt?.(p.on, f);
+  return m ? <group position={m.at} rotation={[0, -(m.facing ?? 0) * RAD, 0]}>{body}</group> : null;
 };
 
-export const Pieces: React.FC<{ list: PieceSpec[]; tex: Record<string, THREE.Texture> }> = ({ list, tex }) => {
+export const Pieces: React.FC<{ list: PieceSpec[]; tex: Record<string, THREE.Texture>; mobAt?: MobAt }> = ({ list, tex, mobAt }) => {
   const f = useMcFrame();
-  return <>{list.map((p, i) => <Piece key={i} p={p} tex={tex} f={f} />)}</>;
+  return <>{list.map((p, i) => <Piece key={i} p={p} tex={tex} f={f} mobAt={mobAt} />)}</>;
 };

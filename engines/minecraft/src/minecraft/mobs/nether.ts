@@ -2,7 +2,8 @@
 //   blaze   BlazeModel.setupAnim: three rings of rods circling at their own speeds and bobbing; drawn full bright
 //   ghast   GhastModel.setupAnim: the tentacles sway; a `charge` act opens the mouth (the shooting face, slot 1)
 //   dragon  the flying dragon: wings flap (DragonModel), legs trail back, the neck arcs up to the head and the tail
-//           waves behind; a `roar` act opens the jaw; the eyes layer (slot 1) glows
+//           waves behind; a `roar` act opens the jaw; the eyes layer (slot 1) glows. A `perch` act stands it on the ground
+//           (four bent legs, wings folded, neck up), and with it `headDrop`, `wings` and `block` move the neck and the wings
 // Parts move in model pixels (y down, the mob faces -z); `age` is in ticks like the game's ageInTicks.
 import * as THREE from "three";
 import type { Act } from "./acts";
@@ -40,6 +41,57 @@ const poseBlaze = (parts: Map<string, THREE.Group>, age: number) => {
 /** GhastModel.setupAnim: each tentacle swings 0.4 + 0.2 sin(age * 0.3 + i) */
 const poseGhast = (parts: Map<string, THREE.Group>, age: number) => {
   for (let i = 0; i < 9; i++) { const g = parts.get(`tentacle${i}`); if (g) g.rotation.x = 0.2 * Math.sin(age * 0.3 + i) + 0.4; }
+};
+
+/** a wing's turn: `bone` = the way it reaches from the shoulder, `skin` = the way its skin hangs (model space: y down, -z ahead), left side */
+const wingQ = (side: 1 | -1, bone: [number, number, number], skin: [number, number, number]) => {
+  const x = new THREE.Vector3(...bone).normalize(), z = new THREE.Vector3(...skin);
+  z.addScaledVector(x, -z.dot(x)).normalize();
+  if (side < 0) { x.y *= -1; x.z *= -1; z.x *= -1; }                  // the right wing's box lies along -x: mirror it
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z));
+};
+const WING = {                                                         // shoulder: bone, skin; tip (relative to the bone): bone, skin
+  perch: [[0.34, -0.5, 0.8], [0.12, 0.9, 0.42], [-0.93, 0.12, 0.34], [0.3, 0, 0.95]],
+  wings: [[0.8, -0.62, 0.05], [0.05, 0.25, 1], [0.92, 0.38, 0], [0, 0, 1]],
+  block: [[0.45, -0.15, -0.88], [0.08, 0.98, 0.06], [0.54, 0.84, 0.05], [0, 0, 1]],
+} as const;
+const LIFT = 38.8;                                                     // px from the flying body's floor line to its soles when it stands
+/** standing on the ground: k = how far it has landed */
+const standDragon = (parts: Map<string, THREE.Group>, pose: Pose, k: number) => {
+  const { age, seed, acts } = pose, fr = pose.frame ?? 0, br = Math.sin(age * 0.07 + seed);
+  const up = LIFT * k, by = (kind: string) => Math.max(0, ...(acts ?? []).filter((a) => a.kind === kind).map((a) => actK([a], a.kind, fr) * (a.amt ?? 1)));
+  const open = by("wings"), tent = by("block"), low = by("headDrop");
+  const turn = (n: string, x: number) => { const g = parts.get(n); if (g) g.rotation.x += (x - g.rotation.x) * k; };
+  for (const s of ["left", "right"] as const) {
+    turn(`${s}_front_leg`, 0.5); turn(`${s}_front_leg_tip`, -0.9); turn(`${s}_front_foot`, 0.4);
+    turn(`${s}_hind_leg`, -1.05); turn(`${s}_hind_leg_tip`, 1.75); turn(`${s}_hind_foot`, -0.7);
+    const side = s === "left" ? 1 : -1, w = parts.get(`${s}_wing`), tip = parts.get(`${s}_wing_tip`);
+    const q = [0, 2].map((i) => { const at = (p: keyof typeof WING) => wingQ(side, [...WING[p][i]], [...WING[p][i + 1]]); return at("perch").slerp(at("wings"), open).slerp(at("block"), tent); });
+    if (w) w.quaternion.slerp(q[0], k);
+    if (tip) tip.quaternion.slerp(q[1], k);
+  }
+  for (const n of ["body", "left_wing", "right_wing", "left_front_leg", "right_front_leg", "left_hind_leg", "right_hind_leg"]) {
+    const g = parts.get(n); if (g) g.position.y = pos0(g).y - up + (g.position.y - pos0(g).y) * (1 - k) + (n.includes("leg") ? 0 : br * 0.35 * k);
+  }
+  // the neck: an S held high, or let down until the head is at the height of a child
+  const HIGH = [-1.0, -0.85, -0.55, -0.15, 0.2], LOW = [0.75, 1.0, 1.05, 0.85, 0.5];
+  let x = 0, y = 10 - up, z = -10, pitch = 0;
+  for (let i = 0; i < 5; i++) {
+    const a = HIGH[i] + (LOW[i] - HIGH[i]) * low + br * 0.02, yaw = Math.sin(age * 0.03 + seed * 2 - i * 0.3) * 0.04;
+    x += Math.sin(yaw) * 10; y += Math.sin(a) * 10; z -= Math.cos(a) * 10;
+    const g = parts.get(`neck${i}`);
+    if (g) { g.position.lerp(new THREE.Vector3(x, y, z), k); g.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(-a, -yaw, 0, "ZYX")), k); }
+    pitch = a;
+  }
+  const head = parts.get("head");
+  if (head) { head.position.lerp(new THREE.Vector3(x, y + Math.sin(pitch) * 6, z - Math.cos(pitch) * 6 - 4), k); head.rotation.x += (0.12 + 0.05 * low - head.rotation.x) * k; }
+  x = 0; y = 10 - up; z = 56;                                          // the tail: down to the ground, then along it with a slow sweep
+  for (let i = 0; i < 12; i++) {
+    const a = i < 5 ? 0.75 - 0.05 * i : i < 7 ? 0.3 : 0.0, yaw = Math.sin(age * 0.04 + seed * 3 - i * 0.4) * (0.05 + i * 0.02);
+    x += Math.sin(yaw) * 10; y = Math.min(18, y + Math.sin(a) * 10); z += Math.cos(a) * 10;
+    const g = parts.get(`tail${i}`);
+    if (g) { g.position.lerp(new THREE.Vector3(x, y, z), k); g.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(-a, yaw, 0, "ZYX")), k); }
+  }
 };
 
 /** the flying dragon. Flap: one beat every ~40 ticks (`glide` act: wings held out, a slow sway). Wings / legs: the
@@ -89,6 +141,8 @@ const poseDragon = (parts: Map<string, THREE.Group>, pose: Pose) => {
     const g = parts.get(`tail${i}`);
     if (g) { g.position.set(x, y, z); g.rotation.set(a, yaw, 0, "ZYX"); }
   }
+  const down = actK(pose.acts, "perch", fr);
+  if (down > 0) standDragon(parts, pose, down);
 };
 
 /** pose a Nether rig (after poseMob's generic head look) */
