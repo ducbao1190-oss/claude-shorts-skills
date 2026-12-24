@@ -51,7 +51,7 @@ export type AnimeSpec = Base & (
   | { kind: "volley"; from: V3; to: V3; n?: number; dur?: number; spread?: number; high?: number; stagger?: number; fire?: boolean; puff?: string; /** frames the shafts stay where they came down (default 60; 0 = gone with the hit, for a target that keeps its own: Giant.tsx `stuck`) */ stay?: number }
   /** a burst of dust in the air (a wall breaks): `n` puffs thrown out of a ball of radius r in `dur` frames */
   | { kind: "dust"; at: V3; r?: number; n?: number; dur?: number; fall?: number; k?: number }
-  /** a standing column of smoke (a burning house far off) */
+  /** a standing column of smoke (a burning house far off). `f` > 0: it starts to climb there; else it has always stood */
   | { kind: "smoke"; at: V3; h?: number; r?: number; glow?: number }
   /** a gate to another place: a ring of floating rune stones bursts from a spark and the far land shows in it (GateFx.tsx) */
   | GateSpec
@@ -625,8 +625,9 @@ const Volley: React.FC<{ s: Extract<AnimeSpec, { kind: "volley" }>; f: number }>
 const smokePuffs = (s: Extract<AnimeSpec, { kind: "smoke" }>, f: number): Puff3[] => {
   const h = s.h ?? 18, r = s.r ?? 2.4, N = 26, out: Puff3[] = [], dark = new THREE.Color(s.color ?? "#3a3036"), hot = new THREE.Color("#ff8a3c");
   for (let i = 0; i < N; i++) {
-    const u = ((i + f * 0.045) / N) % 1, id = i, w = 1 - u;
-    out.push({ p: [s.at[0] + 0.3 * h * u * u + Math.sin(id * 2.1 + u * 5) * r * 0.35, s.at[1] + h * u, s.at[2] + Math.cos(id * 1.7 + u * 4) * r * 0.35], s: r * (1 + 2.6 * u), a: 0.62 * Math.min(1, u * 9) * w ** 0.8, c: dark.clone().lerp(hot, (s.glow ?? 0.7) * Math.max(0, 1 - u * 6)).lerp(new THREE.Color("#b08a84"), u * 0.4), roll: id * 1.3 + u * 1.5 });
+    const u = ((i + f * 0.045) / N) % 1, id = i, w = 1 - u, up = s.f > 0 ? c01(((f - s.f) / 45 - u) * 5) : 1;
+    if (!up) continue;
+    out.push({ p: [s.at[0] + 0.3 * h * u * u + Math.sin(id * 2.1 + u * 5) * r * 0.35, s.at[1] + h * u, s.at[2] + Math.cos(id * 1.7 + u * 4) * r * 0.35], s: r * (1 + 2.6 * u), a: 0.62 * up * Math.min(1, u * 9) * w ** 0.8, c: dark.clone().lerp(hot, (s.glow ?? 0.7) * Math.max(0, 1 - u * 6)).lerp(new THREE.Color("#b08a84"), u * 0.4), roll: id * 1.3 + u * 1.5 });
   }
   return out;
 };
