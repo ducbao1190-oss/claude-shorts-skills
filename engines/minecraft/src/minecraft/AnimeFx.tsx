@@ -9,6 +9,8 @@ import { useThree } from "@react-three/fiber";
 import { useMcFrame } from "./mcTime";
 import { c01, rnd, smooth, softDot, type V3 } from "./fxCommon";
 import { Gate, gateSparks, type GateSpec } from "./GateFx";
+import type { ArmorPiece } from "./mobs/armor";
+import { buildSculpted, isSculpted } from "./mobs/armor3d";
 import { buildWeapon } from "./mobs/weapon3d";
 
 type Base = { f: number; color?: string };
@@ -40,6 +42,9 @@ export type AnimeSpec = Base & (
   | { kind: "eyes"; at: V3; rows?: number; n?: number; gap?: number; deep?: number; every?: number; facing?: number; size?: number; seed?: number; rise?: number; body?: boolean }
   /** a sculpted weapon (mobs/weapon3d.ts) nobody holds: its lowest point at `at`, upright, turned by rot (deg: lean, yaw, roll) */
   | { kind: "weapon"; id: string; at: V3; f1?: number; rot?: V3; size?: number }
+  /** a piece of a sculpted armour set (default the helmet) nobody wears: keys [frame, x, y, z, lean, yaw, roll] (deg; y = its underside), it
+   *  turns and moves between them; lit = false: its glowing eyes are out */
+  | { kind: "armor"; tier: string; piece?: ArmorPiece; keys: [number, number, number, number, number, number, number][]; f1?: number; size?: number; lit?: boolean }
   /** light streaks behind a dashing mob between f and f1 */
   | { kind: "dash"; actor: string; f1: number; len?: number; h?: number }
   /** n arrows from a box round `from` to a box round `to`, in the air dur frames; puff = the colour of the smoke they turn into there */
@@ -343,6 +348,25 @@ const Loose: React.FC<{ s: Extract<AnimeSpec, { kind: "weapon" }>; f: number }> 
   return <primitive object={obj} position={s.at} rotation={[x, -y, z, "YXZ"]} scale={k} />;
 };
 
+// ------------------------------------------------------------------ a helmet rolling away
+const LooseArmor: React.FC<{ s: Extract<AnimeSpec, { kind: "armor" }>; f: number }> = ({ s, f }) => {
+  const obj = useMemo(() => {
+    const top = new THREE.Group(), part = new THREE.Group(), names = ["head", "body", "left_arm", "right_arm", "left_leg", "right_leg"];
+    if (!isSculpted(s.tier)) return top;
+    buildSculpted(new Map(names.map((n) => [n, part])), s.tier, s.piece ?? "helmet");
+    part.rotation.x = Math.PI;                                         // the models are built y down, face to -z
+    part.traverse((o) => { if (s.lit === false && o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial) o.material.color.set("#1a1622"); });
+    top.add(part); top.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(top), mid = box.getCenter(new THREE.Vector3());
+    part.position.set(-mid.x, -mid.y, -mid.z); top.userData.half = (box.max.y - box.min.y) / 2;
+    return top;
+  }, [s.tier, s.piece, s.lit]);
+  const ks = s.keys, i = ks.findIndex((k) => f <= k[0]), b = ks[i < 0 ? ks.length - 1 : i], a = ks[Math.max(0, (i < 0 ? ks.length : i) - 1)];
+  if (f < s.f || (s.f1 !== undefined && f > s.f1)) return null;
+  const u = b[0] > a[0] ? Math.max(0, Math.min(1, (f - a[0]) / (b[0] - a[0]))) : 1, v = a.map((p, j) => p + (b[j] - p) * u), k = (s.size ?? 1) / 16, d = Math.PI / 180;
+  return <primitive object={obj} position={[v[1], v[2] + (obj.userData.half ?? 0) * k, v[3]]} rotation={[v[4] * d, -v[5] * d, v[6] * d, "YXZ"]} scale={k} />;
+};
+
 // ------------------------------------------------------------------ aura
 const auraFrag = /* glsl */ `
 uniform vec3 col; uniform float t, k, seed, front;
@@ -642,6 +666,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "shard": return <Shard key={i} s={s} f={f} />;
         case "eyes": return <Eyes key={i} s={s} f={f} />;
         case "weapon": return <Loose key={i} s={s} f={f} />;
+        case "armor": return <LooseArmor key={i} s={s} f={f} />;
         case "pillar": return <Pillar key={i} s={s} f={f} />;
         case "dash": return <Dash key={i} s={s} f={f} actorAt={actorAt} />;
         case "gate": return <Gate key={i} s={s} f={f} />;

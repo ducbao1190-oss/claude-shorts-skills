@@ -786,7 +786,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     if ((pose.face || built.face.rig) && head) {
       if (built.face.rig === undefined) { const L = readFace(model, built.skin0); built.face.rig = L ? buildFaceRig(head, L) : null; }
       if (built.face.rig) {
-        syncFaceRig(built.face.rig, pose.face ?? null, blinkLid(pose.acts, frame));
+        syncFaceRig(built.face.rig, pose.face ?? null, blinkLid(pose.acts, frame), frame);
         if (built.blink.skins) syncBlink(head, built.skin0, 0, built.blink);
         return;
       }

@@ -72,9 +72,10 @@ export const vividShadow = (keys: { pos: V3; look: V3 }[], look: V3) => {
   return { at: look, r: Math.max(20, Math.min(56, 14 + d * 1.5)) };
 };
 
-/** a darker hour of the same look: k 0 = untouched, 1 = hardly any light but the lamps, the fires and the effects */
+/** a darker hour of the same look: k 0 = untouched, 1 = hardly any light but the lamps, the fires and the effects; below 0 = brighter shade (-0.3: a dawn that stays readable) */
 export const vividDim = (v: VividLook, k: number): VividLook => {
-  if (k <= 0) return v;
+  if (k === 0) return v;
+  if (k < 0) return { ...v, light: { ...v.light, hemi: (v.light.hemi ?? 1) * (1 - k), sunI: (v.light.sunI ?? 1) * (1 - 0.4 * k) } };
   const d = (c: string | undefined, by: number) => `#${new THREE.Color(c ?? "#000000").multiplyScalar(1 - by * k).getHexString()}`, l = v.light;
   return { ...v, light: { ...l, sky: d(l.sky, 0.75), fog: d(l.fog, 0.75), hemi: (l.hemi ?? 1) * (1 - 0.75 * k), sunI: (l.sunI ?? 1) * (1 - 0.7 * k) },
     atmo: { ...v.atmo, color: d(v.atmo.color, 0.75) }, key: [v.key[0], v.key[1] * (1 - 0.35 * k)], rim: [v.rim[0], v.rim[1] * (1 - 0.55 * k)],

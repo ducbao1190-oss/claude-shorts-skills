@@ -76,7 +76,7 @@ const heldObject = (p: Prop, lw: LoadedWorld): { obj: THREE.Object3D | null; gri
 };
 
 /** per-frame direction for a mob: path position / facing (walks while moving), look target, glowing eyes 0..1 */
-export type MobCue = { gate?: { at: [number, number]; facing: number }; at?: [number, number, number]; facing?: number; walk?: boolean; look?: [number, number, number] | null; glow?: number; glowColor?: string; aim?: number; scale?: number; hidden?: boolean; acts?: import("./mobs/acts").Act[]; frame?: number; tilt?: [number, number];
+export type MobCue = { gate?: { at: [number, number]; facing: number }; at?: [number, number, number]; facing?: number; walk?: boolean; look?: [number, number, number] | null; glow?: number; glowColor?: string; glowDy?: number; aim?: number; scale?: number; hidden?: boolean; acts?: import("./mobs/acts").Act[]; frame?: number; tilt?: [number, number];
   /** N5 creeper fuse: body scale [width/depth, height] and the white flash 0..1 */
   swell?: [number, number]; white?: number;
   /** sprinting (the path key's gait "run") */
@@ -258,6 +258,7 @@ const MobActor: React.FC<{ m: CompiledWorld["mobs"][number]; lw: LoadedWorld; ag
   const armorOn = !!cue?.armor || !!cue?.backHouse || !!partsRef.current;
   useLayoutEffect(() => { if (partsRef.current) syncArmor(partsRef.current, cue?.armor); });
   if (glow) {
+    glow.position.y = cue?.glowDy ?? 0;
     const k = Math.max(0, Math.min(1.15, cue?.glow ?? 0));
     for (const o of glow.children) { o.scale.set(1, o.name === "core" ? Math.max(0.001, k) : Math.max(0.001, k), 1); o.visible = k > 0.01; }
   }

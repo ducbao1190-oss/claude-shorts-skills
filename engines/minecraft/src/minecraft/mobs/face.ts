@@ -6,13 +6,13 @@
 //
 // direction.json, per shot:  "emotion": { "hero": [{ "f": 0, "emotion": "determined" },
 //                                                  { "f": 40, "emotion": "shocked", "len": 3, "pupils": [0.6, 0] }] }
-//   emotion  neutral | angry | determined | shocked | pain | smirk
+//   emotion  neutral | angry | determined | shocked | pain | smirk | sad | cry (tears run down) | smile
 //   len      frames to blend in from the key before (default 5); k = strength 0..1 (default 1)
 //   pupils   [x, y] -1..1: where the pupils sit in the eye (x + = the mob's left, y + = down); default the painted spot
 import * as THREE from "three";
 import type { MobModel } from "./models";
 
-export const EMOTIONS = ["neutral", "angry", "determined", "shocked", "pain", "smirk"] as const;
+export const EMOTIONS = ["neutral", "angry", "determined", "shocked", "pain", "smirk", "sad", "cry", "smile"] as const;
 export type Emotion = (typeof EMOTIONS)[number];
 export type EmotionKey = { f: number; emotion: Emotion; len?: number; k?: number; pupils?: [number, number] };
 
@@ -26,10 +26,12 @@ export type FaceState = {
   pupilX: number; pupilY: number; pupilS: number;
   /** mouth shown 0..1, width / height (px), centre offset [x, y] (px), corner curve (+ = corners up, rad), tilt, teeth 0..1 */
   mouth: number; mouthW: number; mouthH: number; mouthX: number; mouthY: number; curve: number; tilt: number; teeth: number;
+  /** tears shown 0..1 */
+  tears: number;
 };
 
 const N: FaceState = { brow: 0, browUp: [0, 0], browTilt: [0, 0], lidTop: 0, lidBot: 0, pupilX: 0, pupilY: 0, pupilS: 1,
-  mouth: 0, mouthW: 2, mouthH: 0.5, mouthX: 0, mouthY: 0, curve: 0, tilt: 0, teeth: 0 };
+  mouth: 0, mouthW: 2, mouthH: 0.5, mouthX: 0, mouthY: 0, curve: 0, tilt: 0, teeth: 0, tears: 0 };
 /** the emotions: what changes from neutral (neutral = the painted face, nothing drawn over it) */
 const TABLE: Record<Emotion, Partial<FaceState>> = {
   neutral: {},
@@ -38,6 +40,9 @@ const TABLE: Record<Emotion, Partial<FaceState>> = {
   shocked: { brow: 1, browUp: [0.75, 0.75], browTilt: [-0.12, -0.12], pupilS: 0.6, mouth: 1, mouthW: 1.6, mouthH: 1.5, mouthY: 0.2 },
   pain: { brow: 1, browUp: [0.15, 0.15], browTilt: [-0.45, -0.45], lidTop: 0.55, lidBot: 0.3, mouth: 1, mouthW: 3.2, mouthH: 0.9, curve: -0.3, teeth: 1 },
   smirk: { brow: 1, browUp: [0.45, -0.1], browTilt: [-0.1, 0.18], lidTop: 0.15, mouth: 1, mouthW: 2.2, mouthH: 0.45, mouthX: 0.7, curve: 0.1, tilt: -0.28 },
+  sad: { brow: 1, browUp: [0.2, 0.2], browTilt: [-0.38, -0.38], lidTop: 0.32, pupilY: 0.5, mouth: 1, mouthW: 2.2, mouthH: 0.42, curve: -0.3 },
+  cry: { brow: 1, browUp: [0.25, 0.25], browTilt: [-0.5, -0.5], lidTop: 0.42, lidBot: 0.18, mouth: 1, mouthW: 2.5, mouthH: 0.85, curve: -0.34, tears: 1 },
+  smile: { brow: 1, browUp: [0.35, 0.35], browTilt: [-0.08, -0.08], lidBot: 0.2, mouth: 1, mouthW: 2.9, mouthH: 0.5, curve: 0.3 },
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -126,6 +131,7 @@ const mat = (c: RGB | string) => {
   const m = new THREE.MeshLambertMaterial({ color: typeof c === "string" ? new THREE.Color(c) : color(c), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return m;
 };
+const tearMat = () => new THREE.MeshBasicMaterial({ color: "#8fd4ff", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 const quad = new THREE.PlaneGeometry(1, 1);
 const box = new THREE.BoxGeometry(1, 1, 1);
 
@@ -152,6 +158,7 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
     add(`lidT${i}`, quad, mat(layout.lid));
     add(`lidB${i}`, quad, mat(layout.lid));
     add(`brow${i}`, box, mat(layout.brow));
+    for (const k of [0, 1, 2]) add(`tear${i}${k}`, quad, tearMat());
   });
   // a skin-coloured patch over the painted mouth while the rig's mouth shows
   add("mouthCover", quad, mat(layout.lid));
@@ -162,8 +169,8 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
   return { g, layout, parts };
 };
 
-/** pose the overlay for a face state; `blink` 0..1 (the blink act) closes the lids on top of the emotion */
-export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number) => {
+/** pose the overlay for a face state; `blink` 0..1 (the blink act) closes the lids on top of the emotion; `frame` runs the tears */
+export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, frame = 0) => {
   const { layout: L, parts: P } = rig;
   const on = !!st || blink > 0;
   rig.g.visible = on;
@@ -188,6 +195,13 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number) =
     place(P[`pupil${i}`], px, ey + s.pupilY * 0.25, pw, Math.min(1, pw * 1.0), 0.04);
     place(P[`lidT${i}`], x0 + 1, ey - 0.5 + lidT / 2, 2.02, lidT, 0.06);
     place(P[`lidB${i}`], x0 + 1, ey + 0.5 - lidB / 2, 2.02, lidB, 0.06);
+    // tears: a wet line under the eye and two drops that run down the cheek, one after the other
+    const cheek = L.oy + 8 - (ey + 0.5), tx = x0 + (i === 0 ? 0.6 : 1.4);
+    place(P[`tear${i}0`], x0 + 1, ey + 0.56, 1.7 * s.tears, 0.2, 0.045);
+    for (const k of [1, 2]) {
+      const u = ((frame / 34 + 0.5 * k + 0.23 * i) % 1 + 1) % 1, fall = u * u, h = 0.5 + 0.9 * u * (1 - u);
+      place(P[`tear${i}${k}`], tx + (k - 1.5) * 0.3, ey + 0.6 + (cheek - 0.6) * fall, 0.36 * s.tears * Math.min(1, (1 - u) * 6), h * s.tears, 0.05);
+    }
     // brows: a thin raised block over the eye; tilt about the eye centre (+ = the inner end down)
     const b = P[`brow${i}`], inner = i === 0 ? 1 : -1;   // eye 0 = the mob's right (model -x); its inner end is +x
     const k = s.brow;

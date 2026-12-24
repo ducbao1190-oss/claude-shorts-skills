@@ -62,7 +62,7 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   dream?: [number, number][];
   /** style "vivid": how thick the air is (default 1; 0.3 = a far castle still reads clearly) */
   haze?: number;
-  /** style vivid: [frame, 0..1] keys, how dark the hour is (0 = the look as it is, 1 = hardly any light but lamps and effects) */
+  /** style vivid: [frame, 0..1] keys, how dark the hour is (0 = the look as it is, 1 = hardly any light but lamps and effects; below 0, e.g. -0.3, = lighter shade) */
   dim?: [number, number][];
   /** style "vivid": the light on the faces from the lens's side (default 1); 2 for people with a bright gate or the sun behind them */
   faceLight?: number;
@@ -70,6 +70,10 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   faceColor?: string;
   /** two hosts of hundreds of soldiers: ranks, charge, melee (Army.tsx) */
   army?: import("./Army").ArmySpec[];
+  /** stone giants with a full rig: hands that close, eyes and runes that wake, cracks, snow, limbs that break off (Giant.tsx) */
+  giants?: import("./Giant").GiantSpec[];
+  /** loose pieces of the set made of boxes in its own block textures: a plank door that slams, a shutter, a dead torch (Pieces.tsx) */
+  pieces?: import("./Pieces").PieceSpec[];
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed
    *  lines, impact pictures (AnimeFx.tsx) */
   anime?: import("./AnimeFx").AnimeSpec[];
@@ -100,7 +104,7 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
    *  the lens is turned on (inputProps { post: { lens: true } }); it is OFF by default since 2026-11-25 (user rule) */
   dof?: number;
   /** glowing eyes: tease = half-lit slit before they snap open on `open` */
-  eyes?: { mob: string; open: number; tease?: number; color?: string; /** [frame, glow] keys override open/tease (snap: keys 1-2 frames apart) */ keys?: [number, number][] }[];
+  eyes?: { mob: string; open: number; tease?: number; color?: string; /** head pixels lower: 1 = right on the eyes of a player skin (default 0) */ dy?: number; /** [frame, glow] keys override open/tease (snap: keys 1-2 frames apart) */ keys?: [number, number][] }[];
   /** block-break debris: n cubes thrown up from `at` on frame f, falling under gravity */
   bursts?: { f: number; at: V3; colors: string[]; n?: number; speed?: number; size?: number }[];
   /** block states over time (BlockFx.tsx): glassy / gone / taps per block or box */
@@ -114,7 +118,7 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** the face rig per mob id (mobs/face.ts): brows, moving pupils, lids and mouth over the painted face, for heads with
    *  the humanoid 8x8x8 face (player, zombie, skeleton). Keys blend in over `len` frames (default 5):
    *  [{f: 0, emotion: "determined"}, {f: 40, emotion: "shocked", len: 3, pupils: [0.6, 0]}]; emotion = neutral (the
-   *  painted face) | angry | determined | shocked | pain | smirk; k = strength 0..1; pupils [x, y] -1..1 in the eye */
+   *  painted face) | angry | determined | shocked | pain | smirk | sad | cry | smile; k = strength 0..1; pupils [x, y] -1..1 in the eye */
   emotion?: Record<string, import("./mobs/face").EmotionKey[]>;
   /** gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it
    *  names. [{f: 0, heldItem: "diamond_sword", offhandItem: "shield", armor: "netherite", enchantGlint: ["held"]},

@@ -70,7 +70,7 @@ The demo builds both: `McDemo` (9:16) and `McDemoWide` (16:9), plus `McPreviewWi
                       { "f": 40, "emotion": "shocked", "len": 3, "pupils": [0.6, 0] }] }
 ```
 
-`emotion`: `neutral`, `angry`, `determined`, `shocked`, `pain`, `smirk`. `len` = blend frames from the key before
+`emotion`: `neutral`, `angry`, `determined`, `shocked`, `pain`, `smirk`, `smile`, `sad`, `cry` (tears that run down). `len` = blend frames from the key before
 (default 5), `k` = strength 0..1, `pupils` = [x, y] -1..1 inside the eye. A `blink` act closes the rig's lids.
 The demo's `McFaces` (16:9) shows all six on a player and a zombie in the `demo-arena` set.
 
@@ -174,6 +174,25 @@ tracked the way the engine moves the bodies. `python scripts/mcshort/duel.py "a 
 The moves of `jumpSlash`, `dodgeRoll` and `knockback` stay after the act, fixed in the world at the act's frame. The gate
 follows them, and its `OVERLAP` rule fails two standing bodies inside each other (tag `contact:<id>` for a hug or a
 grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchange duel with hit-stop and hit reactions.
+
+## Stone giants and loose pieces
+
+- `giants` (`src/minecraft/Giant.tsx`): a stone colossus about eleven blocks tall, built from the set's own block textures.
+  Its keys set joints in degrees, and a joint a key leaves out keeps its last value: `hip` (height of the pelvis), `body`,
+  `waist`, `head`, `r_arm`/`l_arm`, `r_elbow`, `r_wrist`, `r_leg`, `r_knee`, `r_curl` (0 open hand .. 1 fist) and `r_fingers`
+  (one number per finger, on top of the curl). `eyes`, `runes`, `crack` and `snow` are `[frame, amount]` keys, `gone` breaks
+  a part off, `band` ties a cloth round a finger.
+- `pieces` (`src/minecraft/Pieces.tsx`): boxes in the set's block textures that turn on a pivot or lie about: a plank door
+  that slams, a shutter, a dead torch on the floor. `turn: [[frame, degrees], ...]` swings it.
+- anime kind `armor`: a loose helmet that flies and rolls, keys `[frame, x, y, z, lean, yaw, roll]`; `lit: false` = its eyes are out.
+- `eyes`: `dy: 1` puts the glow right on the eyes of a player skin. `dim` below 0 makes the hour lighter.
+
+```json
+"giants": [{ "id": "golem", "at": [0, 0, 0], "facing": 180, "eyes": [[0, 0], [20, 1]],
+             "keys": [{ "f": 0, "pose": { "r_arm": [-60, 0, 0], "r_curl": 0 } }, { "f": 30, "pose": { "r_curl": 1 }, "ease": "easeIn" }] }],
+"pieces": [{ "at": [4, 0, 0.7], "turn": [[0, 80], [13, 80], [19, 0]],
+             "boxes": [{ "c": [-0.5, 1, 0], "s": [1, 2, 0.14], "block": "spruce_planks" }] }]
+```
 
 ## Armies, anime effects, smooth movement
 
