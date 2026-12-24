@@ -50,7 +50,7 @@ export const gearTexKey = (id: string): string => {
   if (weaponOf(s)) return `sculpt/${s}`;                           // a sculpted weapon (mobs/weapon3d.ts): no texture
   return s === "shield" ? "entity/shield/shield_base_nopattern" : `item/${s}`;
 };
-type Kind = "shield" | "bow" | "crossbow" | "handheld" | "generated";
+type Kind = "shield" | "bow" | "crossbow" | "handheld" | "generated" | "gun";
 const sculptId = (key: string) => (key.startsWith("sculpt/") ? key.slice(7) : null);
 const kindOf = (key: string): Kind => { const w = sculptId(key), d = w ? weaponOf(w) : undefined; return d ? (d.kind === "melee" ? "handheld" : d.kind) : itemKind(key); };
 const itemKind = (key: string): Kind =>
@@ -61,8 +61,10 @@ const itemKind = (key: string): Kind =>
 const BOW: Display = { r: [-80, 260, -40], t: [-1, -2, 2.5], s: 0.9 };
 const SHIELD_R: Display = { r: [0, 90, 0], t: [10, 6, -4], s: 1 };
 const SHIELD_BLOCK_R: Display = { r: [45, 135, 0], t: [3.51, 11, -2], s: 1 };
+/** a gun: its barrel runs on along the forearm, its top is up when the arm points ahead (weapon3d.ts, kind "gun") */
+const GUN: Display = { r: [0, 0, 0], t: [0, -2, 0], s: 0.9 };
 const displayOf = (kind: Kind, left: boolean): Display =>
-  kind === "shield" ? (left ? DISPLAY.shieldL : SHIELD_R) : kind === "bow" ? BOW : kind === "crossbow" ? DISPLAY.crossbow
+  kind === "gun" ? GUN : kind === "shield" ? (left ? DISPLAY.shieldL : SHIELD_R) : kind === "bow" ? BOW : kind === "crossbow" ? DISPLAY.crossbow
     : kind === "handheld" ? DISPLAY.handheld : DISPLAY.generated;
 
 const ALL_ON = { held: 1, offhand: 1, armor: 1 };

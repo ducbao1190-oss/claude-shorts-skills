@@ -31,6 +31,11 @@ export type AnimeSpec = Base & (
   /** a magic circle: flat on the ground, or standing (stand = the yaw it faces) */
   | { kind: "circle"; at: V3; actor?: string; f1: number; r?: number; stand?: number; seed?: number }
   | { kind: "bolt"; from: V3; to: V3; dur?: number; w?: number; forks?: number }
+  /** a laser shot: a dart of light from -> to, `speed` blocks a frame (5), `len` long; it lands with sparks unless hit = false; muzzle = a flare
+   *  where it starts (default true); light = it lights what it passes (use it on a few) */
+  | { kind: "laser"; from: V3; to: V3; speed?: number; len?: number; w?: number; hit?: boolean; muzzle?: boolean; light?: number }
+  /** a standing beam, f .. f1: it shoots out in `grow` frames (4), rings run along it; to1 = its end sweeps there by f1 */
+  | { kind: "ray"; from: V3; to: V3; to1?: V3; f1: number; w?: number; grow?: number; coil?: boolean }
   /** a ball of power flying from -> to by f1 (arc = height), then a hit there */
   | { kind: "orb"; from: V3; to: V3; f1: number; size?: number; arc?: number; burst?: boolean }
   /** a splinter of crystal: at `at` (keys: [frame, x, y, z]), turning; lit = [frame, 0..1] keys (0 = gone out: grey stone) */
@@ -440,7 +445,8 @@ const Circle: React.FC<{ s: Extract<AnimeSpec, { kind: "circle" }>; f: number; a
 };
 
 // ------------------------------------------------------------------ ribbons facing the lens (bolts, dash streaks, tails)
-type Line3 = { pts: V3[]; w: (u: number) => number; c: (u: number) => THREE.Color };
+/** soft: brightest down its middle, nothing at its edges */
+type Line3 = { pts: V3[]; w: (u: number) => number; c: (u: number) => THREE.Color; soft?: boolean };
 const Ribbons: React.FC<{ lines: Line3[]; cap?: number }> = ({ lines, cap = 900 }) => {
   const { camera } = useThree();
   const mesh = useMemo(() => {
@@ -455,10 +461,11 @@ const Ribbons: React.FC<{ lines: Line3[]; cap?: number }> = ({ lines, cap = 900 
     const P = mesh.geometry.getAttribute("position") as THREE.BufferAttribute, C = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
     let k = 0;
     const v = (p: V3) => new THREE.Vector3(...p);
-    for (const L of lines) for (let i = 0; i + 1 < L.pts.length && k < cap; i++, k++) {
+    for (const L of lines) for (const half of L.soft ? [1, -1] : [0]) for (let i = 0; i + 1 < L.pts.length && k < cap; i++, k++) {
       const n = L.pts.length - 1;
       [i, i + 1].forEach((j, e) => {
         const p = v(L.pts[j]), d = v(L.pts[Math.min(n, j + 1)]).sub(v(L.pts[Math.max(0, j - 1)])), s = d.cross(camera.position.clone().sub(p)).normalize().multiplyScalar(L.w(j / n)), c = L.c(j / n);
+        if (half) { P.setXYZ(k * 4 + e * 2, p.x + s.x * half, p.y + s.y * half, p.z + s.z * half); P.setXYZ(k * 4 + e * 2 + 1, p.x, p.y, p.z); C.setXYZ(k * 4 + e * 2, 0, 0, 0); C.setXYZ(k * 4 + e * 2 + 1, c.r, c.g, c.b); return; }
         P.setXYZ(k * 4 + e * 2, p.x + s.x, p.y + s.y, p.z + s.z); P.setXYZ(k * 4 + e * 2 + 1, p.x - s.x, p.y - s.y, p.z - s.z);
         C.setXYZ(k * 4 + e * 2, c.r, c.g, c.b); C.setXYZ(k * 4 + e * 2 + 1, c.r, c.g, c.b);
       });
@@ -485,6 +492,29 @@ const Bolt: React.FC<{ s: Extract<AnimeSpec, { kind: "bolt" }>; f: number }> = (
     add(jag(p, [p[0] + Math.cos(a) * l, p[1] - l * 0.7, p[2] + Math.sin(a) * l], seed + 90 + i, l * 0.12, 6), 0.45);
   }
   return <><Ribbons lines={lines} />{t < dur * 0.7 && <pointLight position={[s.to[0], s.to[1] + 1, s.to[2]]} color={c} intensity={60 * k} distance={16} decay={1.4} />}</>;
+};
+const lerp3 = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+const dist3 = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+export const laserLands = (s: { f: number; from: V3; to: V3; speed?: number }) => s.f + dist3(s.from, s.to) / (s.speed ?? 5);
+const Laser: React.FC<{ s: Extract<AnimeSpec, { kind: "laser" }>; f: number }> = ({ s, f }) => {
+  const L = dist3(s.from, s.to), v = s.speed ?? 5, c = s.color ?? "#3fe6ff", len = Math.min(L, s.len ?? 2.4), w = s.w ?? 0.075, t = f - s.f, T = L / v;
+  if (t < 0 || t > T + len / v + 6) return null;
+  const head = Math.min(L, t * v + 0.4), tail = Math.max(0, Math.min(L, t * v + 0.4 - len)), pts = Array.from({ length: 6 }, (_, i) => lerp3(s.from, s.to, (tail + ((head - tail) * i) / 5) / L)), mid = lerp3(s.from, s.to, head / L);
+  const fly = head - tail > 0.02;
+  return <>{fly && <Ribbons cap={40} lines={[{ pts, w: (u) => w * 6 * Math.sin(Math.PI * (0.12 + 0.8 * u)), c: () => hdr(c, 0.9), soft: true }, { pts, w: (u) => w * 1.7 * Math.sin(Math.PI * (0.1 + 0.8 * u)), c: () => hdr(c, 2.6) }, { pts, w: (u) => w * 0.8 * Math.sin(Math.PI * (0.1 + 0.8 * u)), c: () => hdr("#ffffff", 4) }]} />}
+    {s.muzzle !== false && <Star at={s.from} f={s.f} t={t} size={0.42 + w * 3} color={c} dur={4} />}
+    {(s.light ?? 0) > 0 && fly && <pointLight position={mid} color={c} intensity={10 * s.light!} distance={8} decay={1.5} />}</>;
+};
+const Ray: React.FC<{ s: Extract<AnimeSpec, { kind: "ray" }>; f: number }> = ({ s, f }) => {
+  const t = f - s.f, out = f - s.f1, c = s.color ?? "#3fe6ff", w = (s.w ?? 0.16) * (out > 0 ? Math.max(0, 1 - out / 7) : 1) * (0.9 + 0.1 * Math.sin(f * 2.3));
+  if (t < 0 || out > 7) return null;
+  const end = s.to1 ? lerp3(s.from, s.to1, 0) && lerp3(s.to, s.to1, smooth(c01(t / Math.max(1, s.f1 - s.f)))) : s.to, reach = c01((t + 0.5) / (s.grow ?? 4)), to = lerp3(s.from, end, reach), n = 26, pts = Array.from({ length: n }, (_, i) => lerp3(s.from, to, i / (n - 1))), L = dist3(s.from, to);
+  const d = new THREE.Vector3(to[0] - s.from[0], to[1] - s.from[1], to[2] - s.from[2]).normalize(), a = new THREE.Vector3(0, 1, 0).cross(d); if (a.lengthSq() < 0.01) a.set(1, 0, 0); a.normalize(); const b = a.clone().cross(d);
+  const coil = (ph: number): V3[] => { const m = Math.min(160, Math.max(20, Math.round(L * 5))); return Array.from({ length: m }, (_, i) => { const u = i / (m - 1), g = u * L * 1.5 - f * 0.9 + ph, r = w * (1.9 + 0.7 * Math.sin(u * 23 + f * 0.3)) * Math.min(1, u * 6 + 0.1), p = lerp3(s.from, to, u); return [p[0] + (a.x * Math.cos(g) + b.x * Math.sin(g)) * r, p[1] + (a.y * Math.cos(g) + b.y * Math.sin(g)) * r, p[2] + (a.z * Math.cos(g) + b.z * Math.sin(g)) * r]; }); };
+  const run = (u: number, i: number) => 1 + 0.5 * Math.max(0, Math.sin(u * L * 1.1 - f * 1.1 + i)) ** 6;
+  return <><Ribbons cap={700} lines={[{ pts, w: (u) => w * 4.4 * run(u, 0), c: () => hdr(c, 0.8), soft: true }, { pts, w: (u) => w * 2.4 * run(u, 0), c: () => hdr(c, 3), soft: true }, { pts, w: () => w * 1.2, c: () => hdr("#ffffff", 5), soft: true }, ...(s.coil !== false ? [0, 2.1, 4.2].map((ph): Line3 => ({ pts: coil(ph), w: () => w * 0.22, c: () => hdr(c, 2.2) })) : [])]} />
+    <Star at={s.from} f={s.f} t={1.6 + 0.8 * Math.sin(f * 1.3)} size={w * 7} color={c} />{reach >= 1 && <Star at={to} f={s.f + Math.floor(f / 2)} t={1.2 + (f % 2)} size={w * 10} color={c} />}
+    <pointLight position={to} color={c} intensity={60 * w} distance={12} decay={1.5} /><pointLight position={s.from} color={c} intensity={30 * w} distance={8} decay={1.5} /></>;
 };
 const orbFrag = /* glsl */ `
 uniform vec3 col; uniform float t;
@@ -651,6 +681,8 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
   const bursts = useMemo(() => specs.flatMap((s): SparkBurst[] => s.kind === "hit" ? [{ f: s.f, at: s.at, n: s.n ?? 34, dir: s.dir, speed: s.speed ?? 0.42, size: 0.03 * (s.size ?? 1) ** 0.5, spread: 0.75, color: s.color ?? "#ffb648", len: 18 }]
     : s.kind === "sparks" ? [{ f: s.f, at: s.at, n: s.n ?? 24, dir: s.dir, speed: s.speed ?? 0.35, size: s.size ?? 0.035, spread: s.spread ?? 0.5, color: s.color ?? "#ffb648", len: s.len ?? 16 }]
     : s.kind === "orb" && s.burst !== false ? [{ f: s.f1, at: s.to, n: 46, speed: 0.5, size: 0.05, spread: 1, color: s.color ?? "#b56bff", len: 20 }]
+    : s.kind === "laser" && s.hit !== false ? [{ f: laserLands(s), at: s.to, n: 16, dir: [(s.from[0] - s.to[0]) / dist3(s.from, s.to) * 0.6, 0.35, (s.from[2] - s.to[2]) / dist3(s.from, s.to) * 0.6], speed: 0.3, size: 0.03, spread: 0.7, color: s.color ?? "#3fe6ff", len: 13 }]
+    : s.kind === "ray" ? Array.from({ length: Math.max(1, Math.floor((s.f1 - s.f) / 3)) }, (_, i): SparkBurst => { const g = s.f + (s.grow ?? 4) + i * 3, e = s.to1 ? lerp3(s.to, s.to1, smooth(c01((g - s.f) / Math.max(1, s.f1 - s.f)))) : s.to; return { f: g, at: e, n: 9, speed: 0.36, size: 0.035, spread: 1, color: s.color ?? "#3fe6ff", len: 12 }; })
     : s.kind === "gate" ? gateSparks(s) : []), [specs]);
   const smoke = specs.filter(is("smoke")), dust = specs.filter(is("dust"));
   return <>
@@ -663,6 +695,8 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "aura": return <Aura key={i} s={s} f={f} actorAt={actorAt} />;
         case "circle": return <Circle key={i} s={s} f={f} actorAt={actorAt} />;
         case "bolt": return <React.Fragment key={i}><Bolt s={s} f={f} /><Star at={s.to} f={s.f} t={f - s.f} size={1.8} color={s.color ?? "#9fd0ff"} /></React.Fragment>;
+        case "laser": return <React.Fragment key={i}><Laser s={s} f={f} />{s.hit !== false && <Star at={s.to} f={s.f} t={f - laserLands(s)} size={0.62 + 3 * (s.w ?? 0.075)} color={s.color ?? "#3fe6ff"} />}</React.Fragment>;
+        case "ray": return <Ray key={i} s={s} f={f} />;
         case "orb": return <React.Fragment key={i}><Orb s={s} f={f} />{s.burst !== false && <Star at={s.to} f={s.f1} t={f - s.f1} size={2.2 * (s.size ?? 0.6) + 0.6} color={s.color ?? "#b56bff"} dur={9} />}</React.Fragment>;
         case "shard": return <Shard key={i} s={s} f={f} />;
         case "eyes": return <Eyes key={i} s={s} f={f} />;

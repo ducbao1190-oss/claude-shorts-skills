@@ -10,8 +10,9 @@ export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cl
   | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
   | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer"
   | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt" | "hunter_bow" | "bread"
-  | "old_shield" | "old_shield_3" | "old_shield_4" | "half_shield_l" | "half_shield_r" | "log" | "firewood" | "firebrand";
-type Def = { kind: "melee" | "bow" | "shield"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
+  | "old_shield" | "old_shield_3" | "old_shield_4" | "half_shield_l" | "half_shield_r" | "log" | "firewood" | "firebrand"
+  | "dawn" | "dawn_off" | "longlight" | "sixlight" | "light_shield" | "paper_lantern" | "paper_lantern_off";
+type Def = { kind: "melee" | "bow" | "shield" | "gun"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
 const IRON: Record<Swatch, string> = { plate: "#a9b0bb", dark: "#4e545e", trim: "#8a5a34", cloth: "#b03a2a", leather: "#5a3f2b", bone: "#d9dee6", fur: "#5d5044", glow: "#ffd28a" };
@@ -89,6 +90,51 @@ const shield = (w: number, h: number, spikes: boolean): Box[] => [
   { m: "glow", at: [0, -h * 0.25, -3.4], size: [2.4, 2.4, 0.8], rot: [0, 0, Math.PI / 4] },
   { m: "leather", at: [0, 0, 1.4], size: [2, 6, 4] },
   ...(spikes ? [...both({ m: "bone", at: [w - 0.4, -h - 1.2, -1.7], size: [1.4, 3.4, 1.4] }), ...both({ m: "bone", at: [w - 2, h * 0.4, -3.0], size: [1.2, 1.2, 2.0] }), ...both({ m: "bone", at: [w - 2, -h * 0.7, -3.0], size: [1.2, 1.2, 2.0] })] : []),
+];
+
+const GRAPH: Record<Swatch, string> = { plate: "#343b46", dark: "#171b22", trim: "#e9eef4", cloth: "#f07a22", leather: "#20252d", bone: "#f4f8ff", fur: "#4a525e", glow: "#3fe6ff" };
+const PEARL: Record<Swatch, string> = { plate: "#dfe4ee", dark: "#322c48", trim: "#9d8fc4", cloth: "#4a2a78", leather: "#2a2536", bone: "#ffffff", fur: "#5a5270", glow: "#ff56dc" };
+const MOSS: Record<Swatch, string> = { plate: "#566546", dark: "#23282a", trim: "#a7ab9c", cloth: "#c8862c", leather: "#2f3330", bone: "#d9d2bc", fur: "#3d4838", glow: "#ffb02e" };
+const PAPER: Record<Swatch, string> = { plate: "#f2e2bd", dark: "#4a2f1c", trim: "#b8432e", cloth: "#d8b98a", leather: "#5a3a22", bone: "#fff2d0", fur: "#7a5a3a", glow: "#ffc36a" };
+/** Kai's sword: a hilt of two arms that spring apart when it is lit, and between them a flat blade of light like a broken
+ *  pane: a white-hot plane, a torn edge of splinters on both sides, three loose pieces that float past its point */
+const dawn = (lit: boolean): Box[] => {
+  const o = lit ? 1 : 0, hilt: Box[] = [
+    { m: "leather", at: [0, -7.6, 0], size: [1.5, 5.6, 1.9] }, ...[-9.4, -7.6, -5.8].map((y): Box => ({ m: "dark", at: [0, y, 0], size: [1.75, 0.7, 2.15] })), { m: "trim", at: [0, -10.9, 0], size: [2.0, 1.4, 2.4], taper: [0.7, 0.7] }, { m: "glow", at: [0, -10.9, 0], size: [2.1, 0.4, 1.0] },
+    { m: "plate", at: [0, -4.1, 0], size: [2.6, 1.8, 2.6] }, { m: "glow", at: [0, -4.1, 0], size: [1.0, 1.0, 2.9], rot: [0, 0, Math.PI / 4] },
+    ...both({ m: "plate", at: [1.5 + 1.3 * o, -1.9, 0], size: [1.2, 4.6, 2.2], rot: [0, 0, -0.34 * o], taper: [0.6, 0.7], edge: "rim" }), ...both({ m: "trim", at: [2.5 + 1.7 * o, -2.6 - 0.2 * o, 0], size: [0.6, 3.4, 1.4], rot: [0, 0, -0.55 * o], taper: [0.2, 0.6] }), ...both({ m: "dark", at: [0.9 + 0.8 * o, -2.9, 0], size: [0.9, 2.2, 1.7], rot: [0, 0, -0.2 * o] }),
+  ];
+  if (!lit) return [...hilt, { m: "fur", at: [0, -1.2, 0], size: [1.4, 3.2, 0.6], taper: [0.2, 0.6] }];
+  const tooth = (x: number, y: number, h: number, w: number, a: number): Box => ({ m: "glow", at: [x, y, 0], size: [w, h, 0.36], rot: [0, 0, a], taper: [0.05, 0.5] });
+  return [...hilt,
+    { m: "bone", at: [0, 7.4, 0], size: [1.5, 19.4, 0.62], taper: [0.8, 0.8] }, { m: "glow", at: [0, 7.6, 0], size: [2.5, 20, 0.44], taper: [0.86, 0.9] }, { m: "glow", at: [0.2, 20.0, 0], size: [2.1, 5.2, 0.42], rot: [0, 0, 0.03], taper: [0.02, 0.6] }, { m: "bone", at: [0.1, 18.6, 0], size: [1.1, 4.0, 0.6], taper: [0.05, 0.6] },
+    tooth(1.5, 1.2, 4.4, 1.3, -0.16), tooth(1.55, 5.4, 5.6, 1.4, -0.12), tooth(1.45, 10.6, 5.0, 1.3, -0.14), tooth(1.3, 15.0, 5.4, 1.2, -0.1), tooth(-1.5, 3.4, 5.2, 1.4, 0.13), tooth(-1.55, 8.2, 4.6, 1.3, 0.16), tooth(-1.4, 12.8, 5.8, 1.3, 0.11), tooth(-1.2, 17.0, 4.2, 1.1, 0.14),
+    { m: "glow", at: [2.7, 13.4, 0], size: [0.6, 1.9, 0.34], rot: [0, 0, -0.35], taper: [0.1, 0.6] }, { m: "glow", at: [-2.6, 18.2, 0], size: [0.55, 1.7, 0.34], rot: [0, 0, 0.4], taper: [0.1, 0.6] }, { m: "glow", at: [1.0, 24.2, 0], size: [0.6, 1.8, 0.34], rot: [0, 0, 0.2], taper: [0.05, 0.6] },
+  ];
+};
+/** guns: the barrel runs toward -z from the fist at the origin, y up, x to the left */
+const longlight = (): Box[] => [
+  { m: "leather", at: [0, -1.4, 0.4], size: [1.4, 4.2, 1.8], rot: [0.3, 0, 0] }, { m: "dark", at: [0, 1.6, -0.6], size: [1.7, 2.4, 9.0] }, { m: "plate", at: [0, 2.7, -1.6], size: [2.1, 1.7, 11.4], edge: "rim" }, { m: "plate", at: [0, 1.2, 6.6], size: [1.6, 3.6, 5.8], rot: [-0.1, 0, 0] }, { m: "trim", at: [0, 0.7, 9.6], size: [1.8, 4.4, 0.8] }, { m: "dark", at: [0, 3.0, 5.6], size: [1.2, 0.9, 4.6] },
+  // two rails with the light between them
+  { m: "plate", at: [0, 3.3, -15.6], size: [1.5, 0.9, 18.0] }, { m: "plate", at: [0, 1.2, -14.0], size: [1.5, 0.9, 15.0] }, { m: "glow", at: [0, 2.25, -14.4], size: [0.55, 0.6, 17.6] }, ...[-9, -13, -17, -21].map((z): Box => ({ m: "trim", at: [0, 2.25, z], size: [1.9, 3.3, 0.7] })), { m: "dark", at: [0, 3.0, -24.6], size: [2.0, 2.2, 1.6] }, ...both({ m: "trim", at: [0.9, 3.0, -25.4], size: [0.4, 1.5, 3.2], rot: [0, -0.14, 0] }), { m: "glow", at: [0, 2.6, -25.0], size: [0.9, 0.9, 1.4] },
+  // a long scope, a folded pair of legs
+  { m: "dark", at: [0, 5.4, -1.8], size: [1.5, 1.5, 7.4] }, { m: "trim", at: [0, 5.4, -5.8], size: [2.0, 2.0, 1.2] }, { m: "glow", at: [0, 5.4, -6.4], size: [1.2, 1.2, 0.4] }, { m: "dark", at: [0, 4.3, -1.8], size: [0.8, 1.0, 3.6] }, ...both({ m: "dark", at: [0.8, 0.1, -13.4], size: [0.45, 0.6, 6.6], rot: [0.08, 0, 0] }), { m: "leather", at: [0, 0.1, -7.6], size: [1.8, 1.4, 4.2] }, { m: "cloth", at: [0.95, 2.6, 0.6], size: [0.4, 1.0, 3.6] },
+];
+const sixlight = (): Box[] => [
+  { m: "leather", at: [0, -1.2, 1.2], size: [1.6, 4.0, 2.0], rot: [0.25, 0, 0] }, { m: "plate", at: [0, 2.6, 0.6], size: [5.4, 5.6, 9.6], edge: "rim" }, { m: "dark", at: [0, 2.6, 6.2], size: [4.4, 4.4, 2.4] }, { m: "trim", at: [0, 5.9, 0.6], size: [1.2, 1.2, 7.0] }, { m: "dark", at: [0, 7.0, -1.6], size: [1.4, 1.4, 3.0] }, ...both({ m: "glow", at: [2.75, 2.8, 1.2], size: [0.3, 1.0, 5.0] }), ...both({ m: "trim", at: [2.6, 4.6, -3.0], size: [1.0, 1.0, 1.0] }),
+  { m: "dark", at: [0, 2.6, -5.2], size: [4.8, 4.8, 2.2] }, { m: "plate", at: [0, 2.6, -12.2], size: [5.2, 5.2, 1.4] }, { m: "trim", at: [0, 2.6, -18.6], size: [5.0, 5.0, 1.0] }, { m: "dark", at: [0, 2.6, -12.0], size: [1.5, 1.5, 14.0] },
+  ...[0, 1, 2, 3, 4, 5].flatMap((i): Box[] => { const a = (i / 6) * 2 * Math.PI + 0.26, x = Math.cos(a) * 1.75, y = 2.6 + Math.sin(a) * 1.75; return [{ m: "fur", at: [x, y, -12.8], size: [1.15, 1.15, 14.6] }, { m: "glow", at: [x, y, -20.2], size: [0.7, 0.7, 0.5] }]; }),
+  { m: "plate", at: [0, -2.2, -0.8], size: [3.6, 4.2, 4.6], edge: "rim" }, { m: "glow", at: [0, -2.2, -3.2], size: [1.6, 0.5, 0.3] }, { m: "cloth", at: [0, 0.2, -9.0], size: [2.2, 0.8, 3.0] }, { m: "leather", at: [0, -0.8, -9.0], size: [1.4, 2.4, 1.6] },
+];
+const lantern3 = (lit: boolean): Box[] => [
+  { m: "leather", at: [0, -7, 0], size: [0.9, 6.0, 0.9] }, { m: "leather", at: [0, 0, 0], size: [0.7, 9.0, 0.7], rot: [0, 0, 0.12] }, { m: "dark", at: [-1.8, 4.4, 0], size: [4.0, 0.5, 0.5], rot: [0, 0, 0.1] }, { m: "dark", at: [-3.7, 3.4, 0], size: [0.3, 2.0, 0.3] },
+  { m: "trim", at: [-3.7, 2.2, 0], size: [3.6, 0.6, 3.6] }, { m: lit ? "glow" : "plate", at: [-3.7, -0.4, 0], size: [4.0, 4.6, 4.0] }, ...[-0.4, 1.0, -1.8].map((y): Box => ({ m: "cloth", at: [-3.7, y, 0], size: [4.12, 0.22, 4.12] })), { m: "trim", at: [-3.7, -3.0, 0], size: [3.4, 0.6, 3.4] }, { m: "cloth", at: [-3.7, -4.4, 0], size: [0.5, 2.4, 0.5] },
+];
+/** Boro's shield: a frame of steel, the rest of it is light */
+const lightShield = (): Box[] => [
+  ...both({ m: "plate", at: [7.6, 0, -1.6], size: [1.5, 22, 1.8] }), { m: "plate", at: [0, -11.4, -1.6], size: [16.6, 1.6, 1.8] }, { m: "plate", at: [0, 11.4, -1.6], size: [13.4, 1.6, 1.8] }, { m: "plate", at: [0, 0, -1.2], size: [4.4, 7.4, 1.6], edge: "rim" }, { m: "glow", at: [0, 0, -2.2], size: [1.8, 1.8, 0.5], rot: [0, 0, Math.PI / 4] },
+  ...both({ m: "trim", at: [4.7, 0, -1.4], size: [4.6, 1.0, 1.0] }), ...both({ m: "trim", at: [7.6, -11.4, -1.6], size: [2.6, 2.6, 2.4] }), ...both({ m: "trim", at: [6.9, 11.4, -1.6], size: [2.2, 2.2, 2.2] }), ...both({ m: "glow", at: [6.7, 0, -1.6], size: [0.4, 20, 0.5] }), { m: "glow", at: [0, -10.4, -1.6], size: [13, 0.4, 0.5] }, { m: "glow", at: [0, 10.4, -1.6], size: [12, 0.4, 0.5] },
+  ...[-7.4, -3.7, 3.7, 7.4].map((y): Box => ({ m: "glow", at: [0, y, -1.5], size: [13, 0.16, 0.2] })), ...[-4.4, 4.4].map((x): Box => ({ m: "glow", at: [x, 0, -1.5], size: [0.16, 20.6, 0.2] })), { m: "leather", at: [0, 0, 1.4], size: [2, 6, 4] },
 ];
 
 const OAK: Record<Swatch, string> = { plate: "#8a6038", dark: "#4a3220", trim: "#7d848e", cloth: "#7c3226", leather: "#3a281a", bone: "#ecd6a6", fur: "#6f4c2c", glow: "#ff9a3c" };
@@ -220,6 +266,13 @@ const DEFS: Record<WeaponId, Def> = {
     { m: "plate", at: [0, -2, 0], size: [2.2, 18, 2.2] }, { m: "dark", at: [0.5, -3, 0.3], size: [1.6, 13, 2.0] }, { m: "leather", at: [0, 7.6, 0], size: [2.6, 6, 2.6] },
     { m: "glow", at: [0, 10.4, 0], size: [3.4, 5.4, 3.4], rot: [0, 0.5, 0], taper: [0.55, 0.55] }, { m: "glow", at: [0.5, 14.0, 0.3], size: [2.2, 5.0, 2.2], rot: [0.1, 0.2, -0.16], taper: [0.05, 0.05] }, { m: "glow", at: [-1.2, 12.6, -0.4], size: [1.4, 3.6, 1.4], rot: [0, 0.8, 0.3], taper: [0.05, 0.05] },
     { m: "bone", at: [0, 9.9, 0], size: [1.8, 3.4, 3.7] }] },
+  dawn: { kind: "melee", reach: 23, glow: "#3fe6ff", spec: "#5a6472", pal: GRAPH, boxes: () => dawn(true) },
+  dawn_off: { kind: "melee", reach: 2, glow: "#3fe6ff", spec: "#5a6472", pal: GRAPH, boxes: () => dawn(false).filter((b) => b.m !== "glow") },
+  longlight: { kind: "gun", reach: 25, glow: "#ff56dc", spec: "#a8a4bc", pal: PEARL, boxes: longlight },
+  sixlight: { kind: "gun", reach: 20, glow: "#ffb02e", spec: "#6a7060", pal: MOSS, boxes: sixlight },
+  light_shield: { kind: "shield", reach: 0, glow: "#ffb02e", spec: "#6a7060", pal: MOSS, boxes: lightShield },
+  paper_lantern: { kind: "melee", reach: 4, glow: "#ffc36a", spec: "#2a241c", pal: PAPER, boxes: () => lantern3(true) },
+  paper_lantern_off: { kind: "melee", reach: 4, glow: "#ffc36a", spec: "#2a241c", pal: PAPER, boxes: () => lantern3(false) },
   tower_shield: { kind: "shield", reach: 0, glow: "#5fd2ff", spec: "#9fb0c8", pal: { ...STEEL, plate: "#9aa6b8" }, boxes: () => shield(6.5, 11, false) },
   brute_shield: { kind: "shield", reach: 0, glow: "#ff7a1c", spec: "#8a6a50", pal: { ...BLACK, trim: "#d79a38" }, boxes: () => shield(6.5, 9.5, true) },
 };
@@ -236,8 +289,13 @@ export const buildWeapon = (id: string): { obj: THREE.Group; frames?: THREE.Obje
   if (d.kind === "shield") {
     const inner = new THREE.Group(); inner.scale.set(1, -1, -1); inner.position.set(-8, -8, -8);
     add(inner, 0); obj.add(inner);
+    if (id === "light_shield") {                                      // the pane of light in its frame
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 21), new THREE.MeshBasicMaterial({ color: new THREE.Color(d.glow).multiplyScalar(1.2), transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      m.position.set(0, 0, -1.5); m.renderOrder = 20; inner.add(m);
+    }
     return { obj };
   }
+  if (d.kind === "gun") { add(obj, 0); return { obj }; }
   const turn = new THREE.Group(); turn.rotation.z = -Math.PI / 4; obj.add(turn);
   if (d.kind !== "bow") { add(turn, 0); return { obj }; }
   const frames = [0, 1, 2, 3].map((p) => { const g = new THREE.Group(); add(g, p); g.visible = false; turn.add(g); return g; });

@@ -74,6 +74,12 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   army?: import("./Army").ArmySpec[];
   /** stone giants with a full rig: hands that close, eyes and runes that wake, cracks, snow, limbs that break off (Giant.tsx) */
   giants?: import("./Giant").GiantSpec[];
+  /** the Hollow: black glass people from another sky (stalker, crawler, umbra), and the little lamp robot dot (Hollow.tsx) */
+  hollow?: import("./Hollow").HollowSpec[];
+  /** their ships: a ring, a mother as wide as a city, small darts (Ships.tsx) */
+  ships?: import("./Ships").ShipSpec[];
+  /** loose cloth on somebody's back: a torn scarf, a half cape (Cloth.tsx) */
+  cloths?: import("./Cloth").ClothSpec[];
   /** loose pieces of the set made of boxes in its own block textures: a plank door that slams, a shutter, a dead torch (Pieces.tsx) */
   pieces?: import("./Pieces").PieceSpec[];
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed

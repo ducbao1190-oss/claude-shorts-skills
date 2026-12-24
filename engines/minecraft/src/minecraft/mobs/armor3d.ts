@@ -8,8 +8,8 @@ import * as THREE from "three";
 import type { Bend } from "./Mob";
 import type { ArmorPiece } from "./armor";
 
-export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" | "frost" | "farm" | "void" | "overlord" | "hero" | "hero_dark";
-export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm", "void", "overlord", "hero", "hero_dark"];
+export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" | "frost" | "farm" | "void" | "overlord" | "hero" | "hero_dark" | "dawn" | "vesper" | "bastion";
+export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm", "void", "overlord", "hero", "hero_dark", "dawn", "vesper", "bastion"];
 export const isSculpted = (t: string): t is SculptedTier => (SCULPTED as string[]).includes(t);
 
 type V3 = [number, number, number];
@@ -32,6 +32,9 @@ const PAL: Record<SculptedTier, Record<Swatch, string>> = {
   overlord: { plate: "#231d30", dark: "#0e0b15", trim: "#7a4fc0", cloth: "#2a1548", leather: "#17131f", bone: "#a79cc4", fur: "#1c1628", glow: "#c45cff" },
   hero: { plate: "#c3ccd8", dark: "#5c6675", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#e8e0cc", fur: "#7a6a58", glow: "#eaf6ff" },
   hero_dark: { plate: "#c3ccd8", dark: "#5c6675", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#8fa2b8", fur: "#7a6a58", glow: "#57c8ff" },
+  dawn: { plate: "#2f3641", dark: "#14171d", trim: "#e9eef4", cloth: "#f07a22", leather: "#1f242c", bone: "#f4f8ff", fur: "#454e5a", glow: "#3fe6ff" },
+  vesper: { plate: "#dfe4ee", dark: "#2c2740", trim: "#a08fd0", cloth: "#4a2a78", leather: "#231f33", bone: "#ffffff", fur: "#4a4264", glow: "#ff56dc" },
+  bastion: { plate: "#566546", dark: "#1f2426", trim: "#a7ab9c", cloth: "#c8862c", leather: "#2b2f2c", bone: "#d9d2bc", fur: "#37422f", glow: "#ffb02e" },
   horde: { plate: "#4a3038", dark: "#241a20", trim: "#dd9a2c", cloth: "#a3201f", leather: "#6b2420", bone: "#d8c8a4", fur: "#4d3530", glow: "#ff6a1e" },
 };
 const SHINE: Record<Swatch, number> = { plate: 1, dark: 0.5, trim: 0.9, cloth: 0, leather: 0.1, bone: 0.25, fur: 0, glow: 0 };
@@ -292,7 +295,103 @@ const overlord = (fit: Fit): Record<ArmorPiece, PartBoxes> => {
       arm: [...(w.chest.arm ?? []), { m: "plate", at: [5.0, -5.6, 0], size: [1.4, 7.4, 3.2], rot: [0, 0, 0.62], edge: "rim" }, { m: "glow", at: [5.0, -4.4, 0], size: [0.5, 4.4, 3.6], rot: [0, 0, 0.62] }] },
   };
 };
-const SETS = { void: void_, overlord, hero: hero(true), hero_dark: hero(false), knight, crystal: knight, warlord, guard, horde, frost, farm };
+/** Kai: matte graphite plates cut at sharp angles, white edges, a cyan slit across a closed helmet */
+const dawn = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
+  helmet: { head: [
+    { m: "dark", at: [0, -4.2 + hy, 0], size: [8.9, 8.6, 8.9] },
+    { m: "plate", at: [0, -8.6 + hy, 0.4], size: [8.8, 1.8, 9.0] }, { m: "plate", at: [0, -9.6 + hy, 1.0], size: [6.0, 0.9, 7.0] }, { m: "plate", at: [0, -4.4 + hy, 4.7], size: [9.0, 7.4, 1.2] },
+    // brow: two plates that meet in a point over the slit
+    ...both({ m: "plate", at: [2.45, -6.9 + hy, -4.7], size: [5.4, 2.5, 1.5], rot: [0, -0.1, -0.16] }), ...both({ m: "trim", at: [2.5, -5.75 + hy, -5.25], size: [5.3, 0.45, 0.7], rot: [0, -0.1, -0.16] }),
+    ...both({ m: "glow", at: [2.25, -4.55 + hy, -4.7], size: [4.5, 1.15, 0.7], rot: [0, 0, -0.16] }), ...both({ m: "glow", at: [4.62, -4.95 + hy, -3.6], size: [0.5, 1.0, 1.9] }),
+    // the jaw: cheeks swept forward to a chin
+    ...both({ m: "plate", at: [2.7, -1.7 + hy / 2, -4.7], size: [4.4, 3.7, 1.6], rot: [0, -0.22, 0.22] }), { m: "plate", at: [0, -0.9, -5.3], size: [2.6, 3.0, 1.3], taper: [0.55, 0.8] }, { m: "trim", at: [0, -2.6 + hy / 2, -5.75], size: [0.7, 2.4, 0.5] }, ...both({ m: "dark", at: [1.7, -0.9, -5.75], size: [0.45, 1.6, 0.4], rot: [0, 0, 0.25] }),
+    ...both({ m: "plate", at: [4.7, -3.2 + hy / 2, -0.2], size: [1.2, 6.4, 7.6] }), ...both({ m: "fur", at: [5.3, -4.0 + hy, 1.0], size: [0.9, 3.6, 3.6] }), ...both({ m: "glow", at: [5.75, -4.0 + hy, 1.0], size: [0.3, 0.7, 2.2] }),
+    // a low fin and two swept blades
+    { m: "trim", at: [0, -10.5 + hy, 1.2], size: [1.0, 1.7, 8.0], rot: [-0.1, 0, 0] }, { m: "plate", at: [0, -9.9 + hy, 4.6], size: [1.6, 2.4, 3.6], rot: [-0.35, 0, 0] },
+    ...both({ m: "trim", at: [5.7, -7.2 + hy, 2.6], size: [0.5, 1.2, 6.4], rot: [0.34, 0.14, 0] }), ...both({ m: "plate", at: [5.5, -5.9 + hy, 3.6], size: [0.7, 1.5, 4.8], rot: [0.24, 0.14, 0] }),
+    { m: "dark", at: [0, 0.2, 4.6], size: [8.0, 1.8, 1.4] },
+  ] },
+  chest: {
+    body: [
+      { m: "dark", at: [0, 5.6, 0], size: [8.5, 11.6, 4.7 + 2 * bz] },
+      // the breast: two plates and a keel, the light runs down the seam
+      ...both({ m: "plate", at: [2.35, 2.9, -3.0 - bz], size: [4.5, 5.2, 1.7], rot: [0.08, 0.16, -0.05] }), ...both({ m: "trim", at: [2.5, 5.6, -3.25 - bz], size: [4.0, 0.55, 1.4], rot: [0.08, 0.16, -0.2] }), ...both({ m: "fur", at: [3.0, 1.5, -3.85 - bz], size: [2.0, 1.1, 0.5], rot: [0, 0.16, -0.05] }),
+      { m: "glow", at: [0, 3.0, -3.9 - bz], size: [0.55, 4.2, 0.5] }, { m: "glow", at: [0, 1.2, -4.0 - bz], size: [1.5, 1.5, 0.5], rot: [0, 0, Math.PI / 4] }, ...both({ m: "trim", at: [1.0, 0.9, -3.95 - bz], size: [0.4, 2.8, 0.6], rot: [0, 0, 0.55] }),
+      // the belly in bands, a belt with pouches, hip plates
+      ...[6.9, 8.2, 9.5].map((y, i): Box => ({ m: i % 2 ? "leather" : "fur", at: [0, y, -2.7 - bz], size: [6.6 - 0.4 * i, 1.05, 0.9] })), { m: "leather", at: [0, 10.9, 0], size: [8.9, 1.5, 5.3 + 2 * bz] }, { m: "trim", at: [0, 10.9, -2.9 - bz], size: [1.9, 1.7, 0.7] }, ...both({ m: "fur", at: [3.0, 11.3, -3.0 - bz], size: [1.8, 2.2, 1.0] }),
+      ...both({ m: "plate", at: [4.6, 13.2, 0.1], size: [0.9, 4.2, 4.4 + bz], rot: [0, 0, -0.14], taper: [0.8, 0.6] }), ...both({ m: "trim", at: [4.95, 14.9, 0.1], size: [0.5, 0.7, 3.4 + bz], rot: [0, 0, -0.14] }), { m: "cloth", at: [-2.6, 14.0, -2.9 - bz], size: [2.4, 5.6, 0.4], rot: [-0.04, 0, 0.04] },
+      // back: a slim pack with two lit vents, a spine
+      { m: "plate", at: [0, 3.4, 3.1 + bz], size: [7.6, 6.2, 1.6] }, { m: "fur", at: [0, 3.6, 4.2 + bz], size: [3.4, 5.6, 1.4] }, ...both({ m: "glow", at: [2.6, 3.2, 3.95 + bz], size: [0.6, 3.4, 0.4], rot: [0, 0, 0.2] }), { m: "trim", at: [0, 0.8, 4.0 + bz], size: [5.0, 0.6, 1.2] }, ...[7.4, 8.8].map((y): Box => ({ m: "fur", at: [0, y, 2.9 + bz], size: [2.2, 1.0, 1.1] })),
+      // the scarf round his neck
+      { m: "cloth", at: [0, -0.1, 0.1], size: [8.8, 1.9, 6.6 + bz] }, { m: "cloth", at: [0.6, 0.9, -3.2 - bz], size: [6.4, 1.9, 1.7], rot: [0.2, 0, 0.1] }, { m: "cloth", at: [0, -0.5, 3.4 + bz], size: [7.4, 2.0, 1.8] }, { m: "cloth", at: [1.7, 0.3, 4.5 + bz], size: [2.2, 2.0, 1.4], rot: [0.2, 0, 0.3] },
+    ],
+    arm: [
+      { m: "dark", at: [1.0, 1.0, 0], size: [4.5, 6.0, 4.5] },
+      { m: "plate", at: [2.1, -1.9, 0], size: [4.6, 2.5, 5.8], rot: [0, 0, 0.3], taper: [0.92, 0.8] }, { m: "trim", at: [3.0, -3.0, 0], size: [3.4, 0.55, 5.2], rot: [0, 0, 0.3] }, { m: "plate", at: [3.5, 0.0, 0], size: [1.3, 3.4, 5.0], rot: [0, 0, 0.14], taper: [1, 0.7] }, { m: "glow", at: [4.25, -0.2, 0], size: [0.3, 0.6, 2.8], rot: [0, 0, 0.14] },
+      { m: "fur", at: [1.0, 0, 1.4], size: [4.8, 2.2, 2.4], seg: 1 }, { m: "plate", at: [1.2, 2.9, 0], size: [4.9, 3.9, 5.0], seg: 2, taper: [0.9, 0.9] }, { m: "plate", at: [3.6, 2.5, 0.3], size: [1.0, 4.8, 3.2], rot: [0, 0, 0.06], seg: 2, taper: [0.7, 0.6] }, { m: "trim", at: [4.1, 1.4, 0.3], size: [0.5, 3.0, 0.7], seg: 2 }, { m: "glow", at: [1.2, 1.3, 0], size: [5.0, 0.4, 5.1], seg: 2 }, { m: "dark", at: [1.0, 5.2, 0], size: [4.5, 2.0, 4.5], seg: 2 },
+    ],
+  },
+  legs: { leg: [
+    { m: "dark", at: [0, 2.6, 0], size: [4.5, 5.6, 4.5] }, { m: "plate", at: [0.2, 2.6, -2.3], size: [3.7, 4.4, 1.0], taper: [0.8, 1] }, { m: "plate", at: [2.2, 2.4, 0], size: [0.8, 4.8, 3.6], taper: [1, 0.7] }, { m: "trim", at: [2.65, 1.6, 0], size: [0.35, 2.6, 0.8] },
+    { m: "plate", at: [0, -0.2, -2.5], size: [3.6, 2.8, 1.5], seg: 1, taper: [0.7, 0.8] }, { m: "glow", at: [0, -0.3, -3.35], size: [1.7, 0.45, 0.3], seg: 1 },
+  ] },
+  boots: { leg: [
+    { m: "plate", at: [0, 2.6, 0], size: [4.6, 4.4, 4.7], seg: 2 }, { m: "plate", at: [0, 2.2, -2.7], size: [2.6, 4.2, 1.0], seg: 2, taper: [0.7, 1] }, { m: "trim", at: [0, 2.0, -3.25], size: [0.6, 3.0, 0.4], seg: 2 }, { m: "fur", at: [0, 2.4, 2.6], size: [2.4, 3.4, 0.8], seg: 2 },
+    { m: "dark", at: [0, 5.1, -0.6], size: [4.9, 1.9, 6.2], seg: 2 }, { m: "plate", at: [0, 4.5, -2.9], size: [4.0, 1.2, 1.9], rot: [0.25, 0, 0], seg: 2 }, { m: "trim", at: [0, 5.85, -0.6], size: [5.1, 0.4, 6.5], seg: 2 },
+  ] },
+});
+/** Rin: slim pearl plates over a violet suit, a lit band across her eyes, one long pauldron on the outer side */
+const vesper = ({ bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
+  helmet: { head: [
+    // a visor and a crest; her hair stays free
+    { m: "dark", at: [0, -4.1, -4.55], size: [8.6, 2.5, 0.9] }, { m: "glow", at: [0, -4.1, -5.0], size: [8.0, 1.1, 0.5] }, ...both({ m: "glow", at: [4.35, -4.1, -3.2], size: [0.5, 1.1, 3.2] }), ...both({ m: "plate", at: [2.3, -5.6, -5.0], size: [4.6, 0.9, 1.0], rot: [0, -0.06, -0.1] }), ...both({ m: "plate", at: [4.75, -4.4, -2.2], size: [1.1, 2.6, 4.6] }),
+    ...both({ m: "plate", at: [5.1, -4.4, 0.8], size: [1.3, 3.8, 3.8] }), ...both({ m: "glow", at: [5.8, -4.4, 0.8], size: [0.3, 1.6, 1.6], rot: [Math.PI / 4, 0, 0] }), ...both({ m: "trim", at: [5.4, -7.6, 2.6], size: [0.6, 5.6, 1.5], rot: [-0.62, 0, 0.1], taper: [0.8, 0.5] }), ...both({ m: "plate", at: [5.2, -6.0, 3.2], size: [0.7, 3.8, 1.3], rot: [-0.85, 0, 0.08] }),
+    { m: "plate", at: [0, -8.75, -1.0], size: [3.0, 0.9, 7.6], taper: [0.7, 0.9] }, { m: "glow", at: [0, -8.4, -5.0], size: [0.8, 1.6, 0.5], rot: [0, 0, Math.PI / 4] }, { m: "trim", at: [0, -7.2, -4.9], size: [1.6, 2.0, 0.6], taper: [0.3, 1] },
+  ] },
+  chest: {
+    body: [
+      { m: "dark", at: [0, 5.6, 0], size: [8.3, 11.4, 4.5 + 2 * bz] },
+      ...both({ m: "plate", at: [2.1, 2.9, -2.75 - bz], size: [4.0, 4.2, 1.5], rot: [0.14, 0.14, 0.06], taper: [0.9, 0.9] }), ...both({ m: "trim", at: [2.2, 0.7, -2.9 - bz], size: [3.6, 0.5, 1.2], rot: [0, 0.14, 0.16] }), { m: "glow", at: [0, 2.3, -3.5 - bz], size: [1.0, 1.7, 0.6], rot: [0, 0, Math.PI / 4] }, { m: "trim", at: [0, 4.6, -3.1 - bz], size: [0.7, 3.4, 0.7], taper: [0.4, 1] },
+      ...both({ m: "plate", at: [2.7, 6.9, -2.5 - bz], size: [1.9, 3.8, 0.8], rot: [0, 0.1, 0.32], taper: [0.5, 1] }), ...both({ m: "glow", at: [1.3, 7.4, -2.5 - bz], size: [0.35, 3.0, 0.3], rot: [0, 0, 0.32] }), { m: "leather", at: [0, 10.4, 0], size: [8.7, 1.3, 5.0 + 2 * bz] }, { m: "trim", at: [0, 10.4, -2.75 - bz], size: [2.2, 1.2, 0.6] },
+      ...both({ m: "plate", at: [4.4, 12.6, 0], size: [0.8, 4.4, 4.0 + bz], rot: [0, 0, -0.16], taper: [1, 0.45] }), ...both({ m: "plate", at: [2.9, 12.3, -2.6 - bz], size: [2.0, 3.8, 0.7], rot: [-0.08, 0, -0.1], taper: [0.4, 1] }), { m: "cloth", at: [0, 13.6, 2.8 + bz], size: [7.6, 6.0, 0.5], rot: [0.12, 0, 0], edge: "hem" },
+      { m: "plate", at: [0, 2.8, 2.8 + bz], size: [6.6, 4.6, 1.1], taper: [0.7, 1] }, { m: "glow", at: [0, 3.4, 3.4 + bz], size: [0.5, 4.8, 0.3] }, ...both({ m: "trim", at: [1.9, 1.6, 3.5 + bz], size: [0.5, 3.0, 0.5], rot: [0, 0, 0.5] }), { m: "trim", at: [0, -0.1, 0.1], size: [6.8, 1.1, 5.2 + bz] }, { m: "leather", at: [-0.4, 4.4, -3.3 - bz], size: [0.9, 9.8, 0.4], rot: [0, 0, 0.7] },
+    ],
+    arm: [
+      { m: "dark", at: [0.6, 1.0, 0], size: [3.9, 6.0, 4.4] }, { m: "plate", at: [1.7, -2.0, 0], size: [3.8, 1.8, 5.2], rot: [0, 0, 0.36], taper: [0.9, 0.7] }, { m: "plate", at: [2.7, -0.4, 0], size: [1.0, 3.4, 4.4], rot: [0, 0, 0.12], taper: [1, 0.4] }, { m: "trim", at: [2.6, -2.7, 0], size: [2.6, 0.45, 4.4], rot: [0, 0, 0.36] }, { m: "glow", at: [3.25, -0.6, 0], size: [0.3, 1.8, 0.5], rot: [0, 0, 0.12] },
+      { m: "plate", at: [0.7, 2.8, 0], size: [4.1, 3.4, 4.6], seg: 2, taper: [0.92, 0.92] }, { m: "trim", at: [0.7, 1.2, 0], size: [4.4, 0.45, 4.9], seg: 2 }, { m: "plate", at: [2.9, 1.6, 0.8], size: [0.6, 5.0, 2.2], rot: [0.1, 0, 0], seg: 2, taper: [0.8, 0.3] }, { m: "glow", at: [2.85, 3.2, -0.6], size: [0.3, 2.0, 0.4], seg: 2 }, { m: "dark", at: [0.6, 5.2, 0], size: [3.9, 1.9, 4.4], seg: 2 },
+    ],
+  },
+  legs: { leg: [
+    { m: "dark", at: [0, 2.6, 0], size: [4.3, 5.6, 4.3] }, { m: "plate", at: [0.6, 3.0, -2.2], size: [2.6, 4.0, 0.8], rot: [0, -0.1, 0.1], taper: [0.5, 1] }, { m: "glow", at: [2.15, 2.6, 0.4], size: [0.3, 3.6, 0.4] }, { m: "plate", at: [0, -0.2, -2.35], size: [2.8, 2.6, 1.2], seg: 1, taper: [0.6, 0.9] }, { m: "trim", at: [0, 1.0, -2.6], size: [2.0, 0.5, 0.8], seg: 1 },
+  ] },
+  boots: { leg: [
+    { m: "plate", at: [0, 2.4, 0], size: [4.4, 4.8, 4.5], seg: 2, taper: [0.94, 0.94] }, { m: "plate", at: [0, 1.4, -2.5], size: [2.0, 4.6, 0.8], seg: 2, taper: [0.3, 1] }, { m: "trim", at: [0, 0.2, 0], size: [4.7, 0.45, 4.8], seg: 2 }, { m: "glow", at: [0, 3.4, 2.35], size: [0.5, 2.4, 0.3], seg: 2 }, { m: "dark", at: [0, 5.3, -0.5], size: [4.6, 1.5, 5.8], seg: 2 }, { m: "plate", at: [0, 4.7, -2.7], size: [3.4, 1.0, 1.8], rot: [0.3, 0, 0], seg: 2 },
+  ] },
+});
+/** Boro: a walking gate: moss-green steel as thick as a door, a collar he looks out of, two amber lamps and a slit */
+const bastion = ({ bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
+  helmet: { head: [
+    { m: "dark", at: [0, -4.0, 0], size: [8.9, 8.6, 8.9] }, { m: "plate", at: [0, -8.6, 0.2], size: [9.6, 2.2, 9.8], edge: "rim" }, { m: "plate", at: [0, -10.0, 0.4], size: [6.8, 1.0, 7.4] }, { m: "trim", at: [0, -9.4, 0.2], size: [2.2, 2.6, 9.2] }, { m: "plate", at: [0, -4.4, 4.8], size: [9.4, 7.6, 1.3] }, ...both({ m: "plate", at: [4.8, -4.2, 0.6], size: [1.3, 7.6, 7.8] }),
+    { m: "plate", at: [0, -6.6, -4.9], size: [9.6, 2.0, 1.5] }, { m: "dark", at: [0, -4.7, -4.7], size: [8.8, 1.9, 0.8] }, { m: "glow", at: [0, -4.7, -5.0], size: [7.4, 0.8, 0.5] }, { m: "plate", at: [0, -2.0, -5.0], size: [9.2, 3.7, 1.6], edge: "rim" }, ...[-2.4, -0.8, 0.8, 2.4].map((x): Box => ({ m: "dark", at: [x, -1.8, -5.9], size: [0.7, 2.2, 0.4] })),
+    ...both({ m: "trim", at: [5.7, -4.4, 0.2], size: [1.0, 3.2, 3.2] }), ...both({ m: "glow", at: [5.0, -8.6, -4.4], size: [1.6, 1.5, 1.2] }), ...both({ m: "dark", at: [5.0, -8.6, -3.6], size: [2.2, 2.1, 1.4] }), { m: "trim", at: [3.4, -12.2, 3.0], size: [0.5, 4.0, 0.5] },
+  ] },
+  chest: {
+    body: [
+      { m: "dark", at: [0, 5.6, 0], size: [8.6, 11.8, 5.0 + 2 * bz] }, { m: "plate", at: [0, 3.3, -3.6 - bz], size: [10.4, 6.8, 2.8], edge: "rim" }, { m: "plate", at: [0, 1.2, -4.6 - bz], size: [9.4, 2.6, 1.7], rot: [0.4, 0, 0] },
+      { m: "dark", at: [0, 3.9, -5.1 - bz], size: [3.8, 3.8, 0.8], rot: [0, 0, Math.PI / 4] }, { m: "glow", at: [0, 3.9, -5.5 - bz], size: [2.3, 2.3, 0.6], rot: [0, 0, Math.PI / 4] }, { m: "trim", at: [0, 3.9, -5.7 - bz], size: [0.7, 3.4, 0.5] }, { m: "trim", at: [0, 3.9, -5.7 - bz], size: [3.4, 0.7, 0.5] }, ...both({ m: "fur", at: [3.8, 4.6, -5.1 - bz], size: [1.6, 2.6, 0.6] }), ...both({ m: "bone", at: [3.8, 6.3, -4.9 - bz], size: [2.0, 0.5, 0.6] }),
+      { m: "plate", at: [0, 8.0, -3.1 - bz], size: [8.8, 2.0, 1.9] }, { m: "leather", at: [0, 10.4, 0], size: [9.8, 2.0, 6.2 + 2 * bz] }, { m: "trim", at: [0, 10.4, -3.4 - bz], size: [3.4, 2.4, 0.9] }, ...both({ m: "fur", at: [3.8, 10.9, -3.4 - bz], size: [1.9, 2.6, 1.4] }), { m: "plate", at: [0, 14.0, -3.3 - bz], size: [3.6, 5.6, 1.1], edge: "rim", taper: [0.7, 1] }, ...both({ m: "plate", at: [5.2, 13.4, 0], size: [1.4, 5.0, 5.4 + bz], rot: [0, 0, -0.16], edge: "rim" }),
+      // the collar and the pack: two tanks, an amber core
+      { m: "plate", at: [0, -1.0, 4.4 + bz], size: [11.4, 4.4, 1.8], edge: "rim" }, ...both({ m: "plate", at: [5.6, -0.6, 0.6], size: [1.5, 3.4, 7.6 + bz], rot: [0, 0, 0.12] }), { m: "dark", at: [0, 4.4, 4.2 + bz], size: [9.0, 8.4, 3.0] }, ...both({ m: "plate", at: [2.7, 4.2, 6.0 + bz], size: [3.4, 8.2, 3.0], edge: "rim" }), { m: "glow", at: [0, 4.2, 6.2 + bz], size: [1.0, 5.4, 1.4] }, ...both({ m: "trim", at: [2.7, -0.4, 6.0 + bz], size: [2.0, 1.4, 1.8] }),
+    ],
+    arm: [
+      { m: "dark", at: [1.0, 1.0, 0], size: [4.7, 6.2, 4.7] }, { m: "plate", at: [2.7, -2.4, 0], size: [6.8, 4.2, 7.8], rot: [0, 0, 0.18], edge: "rim" }, { m: "plate", at: [2.9, -4.9, 0], size: [5.0, 1.4, 6.0], rot: [0, 0, 0.18] }, { m: "plate", at: [3.5, 1.0, 0], size: [4.2, 3.0, 6.8], rot: [0, 0, 0.1], edge: "rim" }, { m: "glow", at: [6.1, -2.2, 0], size: [0.5, 1.0, 4.2], rot: [0, 0, 0.18] }, { m: "bone", at: [3.0, -2.6, -4.0], size: [3.6, 0.7, 0.4], rot: [0, 0, 0.18] },
+      { m: "trim", at: [1.0, 0, 0.6], size: [5.2, 2.4, 5.0], seg: 1 }, { m: "plate", at: [1.2, 2.9, 0], size: [6.2, 4.4, 6.2], seg: 2, edge: "rim" }, { m: "glow", at: [4.4, 2.8, 0], size: [0.4, 0.8, 3.4], seg: 2 }, { m: "dark", at: [1.0, 5.5, 0], size: [5.2, 2.2, 5.2], seg: 2 },
+    ],
+  },
+  legs: { leg: [{ m: "dark", at: [0, 2.6, 0], size: [4.6, 5.6, 4.7] }, { m: "plate", at: [0.2, 2.6, -2.5], size: [4.3, 5.0, 1.5], edge: "rim" }, { m: "plate", at: [2.4, 2.4, 0], size: [1.2, 5.0, 4.4] }, { m: "trim", at: [0, 0, -2.9], size: [4.2, 3.2, 1.8], seg: 1 }, { m: "glow", at: [0, 0, -3.9], size: [1.6, 0.8, 0.4], seg: 1 }] },
+  boots: { leg: [{ m: "plate", at: [0, 2.6, 0], size: [5.0, 4.6, 5.4], seg: 2, edge: "rim" }, { m: "plate", at: [0, 2.4, -3.0], size: [3.2, 4.2, 1.2], seg: 2 }, { m: "dark", at: [0, 5.0, -0.6], size: [5.2, 2.1, 7.0], seg: 2 }, { m: "plate", at: [0, 4.4, -3.4], size: [4.6, 1.6, 2.2], seg: 2 }, { m: "trim", at: [0, 5.7, -0.6], size: [5.4, 0.6, 7.3], seg: 2 }] },
+});
+const SETS = { dawn, vesper, bastion, void: void_, overlord, hero: hero(true), hero_dark: hero(false), knight, crystal: knight, warlord, guard, horde, frost, farm };
 
 // ------------------------------------------------------------------ painting
 const RES = 2;                                                    // painted dots per model pixel
