@@ -561,7 +561,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
   const alt = altRig(lw, chickTop);
   const lightOv = raidLight(dir, frame) ?? (wb?.light ? (() => { const { keys, ...to } = wb.light!; return { to, k: keys?.length ? keyed(keys, frame, 0) : 1 }; })() : undefined) ?? altFogLight(dir, pose0.pos[1], alt);
   // style "vivid" (Vivid.tsx): the shot's own light / atmo / grade win over the look's
-  const vividBase = dcam && !lightOv && !dir?.cycle && storm <= 0 ? vividFor(dir?.style, lw.world.sky.preset, dir?.haze) : null;
+  const vividBase = dcam && !lightOv && !dir?.cycle && storm <= 0 ? vividFor(dir?.style, lw.world.sky.preset, dir?.haze, dir?.hour) : null;
   const vivid = vividBase && dir?.dim ? vividDim(vividBase, keyed(dir.dim, frame, 0)) : vividBase;
   const vSun = vivid ? vividSun(dir?.sunAim ? sunAimDir(dir.sunAim) : SKY[lw.world.sky.preset].sunDir) : undefined;
   const cutBefore = !!dir?.cam?.some((k) => k.cut && frame >= k.f && frame < k.f + 1);

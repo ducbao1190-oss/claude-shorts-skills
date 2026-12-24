@@ -64,6 +64,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   haze?: number;
   /** style vivid: [frame, 0..1] keys, how dark the hour is (0 = the look as it is, 1 = hardly any light but lamps and effects; below 0, e.g. -0.3, = lighter shade) */
   dim?: [number, number][];
+  /** style "vivid": another hour than the set's sky preset: "dawn" = a pale gold and rose first light, softer than "sunset" */
+  hour?: "dawn";
   /** style "vivid": the light on the faces from the lens's side (default 1); 2 for people with a bright gate or the sun behind them */
   faceLight?: number;
   /** style "vivid": the colour of that light (default the sky's own); a cold blue keeps ice and snow white at sunset */

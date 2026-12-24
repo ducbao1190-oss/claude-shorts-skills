@@ -35,6 +35,10 @@ export type GiantSpec = {
   gone?: Partial<Record<GiantPart, number>>;
   /** a cloth band tied round the middle joint of a hand's finger from frame f on (a gift): block texture, e.g. "red_wool" */
   band?: { hand: "r" | "l"; finger: number; f?: number; block?: string }[];
+  /** arrows that stay in the stone from frame f on: a part (or a finger, "r_f1" / "r_g1"), the place in that part's own space, the way they flew */
+  stuck?: { part: string; at: V3; dir: V3; f?: number; /** it snaps off here */ f1?: number }[];
+  /** a finger split by a black crack (what a band covers), its middle joint, on the palm's side */
+  wound?: { hand: "r" | "l"; finger: number }[];
   color?: string; /** the light its eyes throw (default 1; 0 = none) */ light?: number;
 };
 export type GiantPart = "pelvis" | "torso" | "head" | "r_arm" | "l_arm" | "r_fore" | "l_fore" | "r_hand" | "l_hand" | "r_leg" | "l_leg" | "r_shin" | "l_shin";
@@ -169,7 +173,7 @@ const geometry = (boxes: GBox[], R: () => number) => {
 };
 const FALLBACK: Record<Stone, string> = { stone: "#7d7d7d", andesite: "#888889", cobblestone: "#7a7a7a", mossy_cobblestone: "#6d765e", stone_bricks: "#7a797a", cracked_stone_bricks: "#767576", deepslate_bricks: "#464647", moss_block: "#596d2d", snow: "#f4fbfb" };
 
-type Rig = { root: THREE.Group; parts: Map<string, THREE.Group>; glow: THREE.MeshBasicMaterial; eye: THREE.MeshBasicMaterial; crack: THREE.MeshBasicMaterial; cracks: { g: THREE.BufferGeometry; n: number }[]; snow: THREE.Mesh[]; bands: THREE.Group[] };
+type Rig = { root: THREE.Group; parts: Map<string, THREE.Group>; glow: THREE.MeshBasicMaterial; eye: THREE.MeshBasicMaterial; crack: THREE.MeshBasicMaterial; cracks: { g: THREE.BufferGeometry; n: number }[]; snow: THREE.Mesh[]; bands: THREE.Group[]; stuck: THREE.Group[] };
 const buildGiant = (s: GiantSpec, tex: Record<string, THREE.Texture>): Rig => {
   const R = rnd((s.seed ?? 7) + 100), basic = () => new THREE.MeshBasicMaterial({ fog: true });
   const glow = basic(), eye = basic(), crack = basic(), mats = new Map<string, THREE.Material>();
@@ -210,12 +214,27 @@ const buildGiant = (s: GiantSpec, tex: Record<string, THREE.Texture>): Rig => {
     parts.get(`${b.hand}_g${b.finger}`)!.add(g);
     return g;
   });
-  return { root, parts, glow, eye, crack, cracks, snow, bands };
+  for (const w of s.wound ?? []) {
+    const z = 0.218, bar = (x: number, y: number, l: number, a: number, k: number): GBox => ({ t: "crack", c: [x, y, z], s: [k, l, 0.05], r: [0, 0, a] });
+    const o = new THREE.Mesh(geometry([bar(0.02, -0.06, 0.14, 0.45, 0.035), bar(-0.01, -0.18, 0.15, -0.6, 0.05), bar(0.02, -0.3, 0.16, 0.7, 0.065), bar(0.02, -0.43, 0.16, -0.65, 0.06), bar(-0.01, -0.56, 0.16, 0.55, 0.045), bar(0.03, -0.69, 0.14, -0.5, 0.03), bar(0.13, -0.25, 0.14, 1.15, 0.03), bar(-0.11, -0.4, 0.14, -1.2, 0.03), bar(0.14, -0.5, 0.12, -1.0, 0.025)], R), new THREE.MeshBasicMaterial({ color: "#0b0c0e" }));
+    parts.get(`${w.hand}_g${w.finger}`)!.add(o);
+  }
+  // arrows in the stone: a third of the shaft is in it, the feathers stand out
+  const wood = new THREE.MeshLambertMaterial({ color: "#6b4a2c" }), plume = new THREE.MeshLambertMaterial({ color: "#e8e4da" });
+  const stuck = (s.stuck ?? []).map((a) => {
+    const g = new THREE.Group(), shaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.8), wood); shaft.position.z = -0.28; g.add(shaft);
+    for (const r of [0, Math.PI / 2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.02, 0.2), plume); p.position.z = -0.6; p.rotation.z = r; g.add(p); }
+    g.traverse((o) => { o.castShadow = true; });
+    g.position.set(...a.at); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...a.dir).normalize());
+    parts.get(a.part)!.add(g);
+    return g;
+  });
+  return { root, parts, glow, eye, crack, cracks, snow, bands, stuck };
 };
 
 const DARK = new THREE.Color("#3d4648");
 const Giant: React.FC<{ s: GiantSpec; tex: Record<string, THREE.Texture>; f: number }> = ({ s, tex, f }) => {
-  const rig = useMemo(() => buildGiant(s, tex), [s.id, s.seed, s.moss, tex, s.band]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rig = useMemo(() => buildGiant(s, tex), [s.id, s.seed, s.moss, tex, s.band, s.stuck, s.wound]); // eslint-disable-line react-hooks/exhaustive-deps
   const { at, facing, pose: p } = giantAt(s, f), P = (n: string) => rig.parts.get(n)!;
   const set = (n: string, r: V3) => P(n).rotation.set(r[0] * RAD, r[1] * RAD, r[2] * RAD, "ZXY");
   P("pelvis").position.y = p.hip; set("pelvis", p.body); set("torso", p.waist); set("head", p.head);
@@ -227,6 +246,7 @@ const Giant: React.FC<{ s: GiantSpec; tex: Record<string, THREE.Texture>; f: num
     set(`${q}_t0`, [-62 * c - 12, 0, k * (42 - 58 * c)]); set(`${q}_t1`, [-42 * c - 4, 0, -k * 30 * c]);
   }
   rig.bands.forEach((m, i) => { m.visible = f >= (s.band![i].f ?? -1e9); });
+  rig.stuck.forEach((m, i) => { const a = s.stuck![i]; m.visible = f >= (a.f ?? -1e9) && f < (a.f1 ?? 1e9); });
   for (const [n, f0] of Object.entries(s.gone ?? {})) P(n).visible = f < f0!;
   const tint = new THREE.Color(s.color ?? "#64e0ff"), burn = (m: THREE.MeshBasicMaterial, k: number, hot: number) => m.color.copy(DARK).lerp(tint, clamp01(k * 1.4)).multiplyScalar(1 + hot * Math.max(0, k));
   const flick = 0.95 + 0.05 * Math.sin(f * 0.31), ek = keyed(s.eyes, f, 0) * flick, rk = keyed(s.runes ?? s.eyes, f, 0) * flick;

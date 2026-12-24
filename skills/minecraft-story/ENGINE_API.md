@@ -25,6 +25,7 @@ later short), never patch src/ from a keying agent.
 - a portal's `open` [frame, 0..1][] — it grows from its middle
 - `faceLight` number — with `style: "vivid"`: the key light on the figures (default 1; about 2 for a face against a bright gate or the sun)
 - `faceColor` string: the colour of that light (default the sky's own); a cold blue such as `#a8d0ff` keeps ice and snow white at sunset
+- `hour` "dawn" — with `style: "vivid"`: a pale gold and rose first light instead of the set's own sky
 - `grade` "night" | "cinematic" | "day" | "none" — the colour grade (default night)
 - `bloom` number — bloom strength x (default 1, 0 = none)
 - `vignette` number — vignette strength 0..1 (overrides the grade's)

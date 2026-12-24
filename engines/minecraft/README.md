@@ -181,7 +181,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   Its keys set joints in degrees, and a joint a key leaves out keeps its last value: `hip` (height of the pelvis), `body`,
   `waist`, `head`, `r_arm`/`l_arm`, `r_elbow`, `r_wrist`, `r_leg`, `r_knee`, `r_curl` (0 open hand .. 1 fist) and `r_fingers`
   (one number per finger, on top of the curl). `eyes`, `runes`, `crack` and `snow` are `[frame, amount]` keys, `gone` breaks
-  a part off, `band` ties a cloth round a finger.
+  a part off, `band` ties a cloth round a finger, `wound` splits one with a black crack, and `stuck` leaves arrows in the stone
+  that move with the limb (`{part, at, dir, f, f1}`: they hit on frame `f` and snap off on `f1`).
 - `pieces` (`src/minecraft/Pieces.tsx`): boxes in the set's block textures that turn on a pivot or lie about: a plank door
   that slams, a shutter, a dead torch on the floor. `turn: [[frame, degrees], ...]` swings it.
 - anime kind `armor`: a loose helmet that flies and rolls, keys `[frame, x, y, z, lean, yaw, roll]`; `lit: false` = its eyes are out.
@@ -206,7 +207,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - `anime`: battle effects (`src/minecraft/AnimeFx.tsx`), a list of `{ "kind", "f", ... }`: `slash` (a crescent of light,
   `fly` sends it off), `hit`, `sparks`, `shock` (ring, dust, debris), `crack` (glowing ground cracks;
   `stand` puts them on a wall, `arms: 2` makes one torn line, `dur` slows them), `aura`, `circle` (a
-  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows; `puff: "#colour"` turns each into a puff of smoke where it ends),
+  magic circle), `bolt`, `orb`, `pillar`, `dash`, `volley` (arrows; `puff: "#colour"` turns each into a puff of smoke where it ends, `stay` = frames the shafts stay there),
   `smoke`, `dust` (a cloud thrown out of a point when a wall breaks: `at`, `r`, `n`, `dur`, `fall`, `k` = how thick), `shard`
   (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), `weapon` (a sculpted weapon nobody
   holds, such as a halberd stuck in the ground: `id`, `at` = its lowest point, `rot` = lean, yaw, roll), `eyes` (pairs of glowing
@@ -263,7 +264,8 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
   coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
   backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun,
   `faceLight` (default 1) lifts the key light on the figures when they stand against a bright gate or sun.
-  `faceColor` tints that light: a cold blue keeps ice and snow white at sunset.
+  `faceColor` tints that light: a cold blue keeps ice and snow white at sunset. `hour: "dawn"` swaps the set's
+  sky for a pale gold and rose first light.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
   so the camera, mobs, acts and effects slow down together.
 - `focusMob` (a mob id, its head) or `focusPoint` (a world point): where the lens focuses. A shot that uses either one

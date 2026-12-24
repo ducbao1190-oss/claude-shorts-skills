@@ -48,7 +48,7 @@ export type AnimeSpec = Base & (
   /** light streaks behind a dashing mob between f and f1 */
   | { kind: "dash"; actor: string; f1: number; len?: number; h?: number }
   /** n arrows from a box round `from` to a box round `to`, in the air dur frames; puff = the colour of the smoke they turn into there */
-  | { kind: "volley"; from: V3; to: V3; n?: number; dur?: number; spread?: number; high?: number; stagger?: number; fire?: boolean; puff?: string }
+  | { kind: "volley"; from: V3; to: V3; n?: number; dur?: number; spread?: number; high?: number; stagger?: number; fire?: boolean; puff?: string; /** frames the shafts stay where they came down (default 60; 0 = gone with the hit, for a target that keeps its own: Giant.tsx `stuck`) */ stay?: number }
   /** a burst of dust in the air (a wall breaks): `n` puffs thrown out of a ball of radius r in `dur` frames */
   | { kind: "dust"; at: V3; r?: number; n?: number; dur?: number; fall?: number; k?: number }
   /** a standing column of smoke (a burning house far off) */
@@ -604,7 +604,7 @@ const Volley: React.FC<{ s: Extract<AnimeSpec, { kind: "volley" }>; f: number }>
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1);
     fly.forEach(({ at, t0 }, i) => {
       const g = Math.min(f, t0 + dur - 0.2), p = new THREE.Vector3(...at(g)), d = new THREE.Vector3(...at(g + 0.15)).sub(new THREE.Vector3(...at(g - 0.15))).normalize();
-      const on = f >= t0 && f < t0 + dur + (s.puff ? 0 : 60) ? 1 : 0.0001;
+      const on = f >= t0 && f < t0 + dur + (s.stay ?? (s.puff ? 0 : 60)) ? 1 : 0.0001;
       mesh.setMatrixAt(i, M.compose(p, q.setFromUnitVectors(z, d), new THREE.Vector3(on, on, on)));
     });
     mesh.instanceMatrix.needsUpdate = true;

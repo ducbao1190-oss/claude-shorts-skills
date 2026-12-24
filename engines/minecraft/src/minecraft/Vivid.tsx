@@ -49,10 +49,18 @@ const NETHER: VividLook = {
   key: ["#ffe2d0", 1.0], rim: ["#ff7a3a", 2.6],
   hor: "#e0562a", mid: "#8a2424", top: "#36101f", cloud: "#b04a34", shade: "#4a1822", sun: "#ffb070", cover: 0.66, rays: 0, bloom: 0.65,
 };
+// first light: the sun is just up, the shade is still cool and clear, nothing burns orange
+const DAWN: VividLook = {
+  light: { sky: "#8fb0dc", fog: "#f0d8cc", fogNear: 26, fogFar: 150, hemiSky: "#ffeee6", hemiGround: "#8c8272", hemi: 1.6, sun: "#ffdcae", sunI: 2.9 },
+  atmo: { color: "#f0d6c8", density: 0.004, falloff: 0.2, glow: 0, cave: false },
+  grade: { ...GRADE_DAY2, ky: [0.002, 0.075, 0.235, 0.565, 0.855, 0.958, 1], sat: [1.06, 1.12, 1.06], vig: [0.1, 0.52] },
+  key: ["#fff1e2", 0.85], rim: ["#ffdcb0", 1.7],
+  hor: "#ffe2b4", mid: "#f3bdb6", top: "#7fa6da", cloud: "#fff2e0", shade: "#c79fb4", sun: "#fff2cc", cover: 0.55, rays: 0.36, bloom: 0.6,
+};
 const TABLE: Partial<Record<CompiledWorld["sky"]["preset"], VividLook>> = { day: DAY, sunset: SUNSET, night: NIGHT, nether: NETHER };
 /** the look for a sky preset; null (cave, end) = the shot keeps the normal finish */
-export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"], haze = 1): VividLook | null => {
-  const v = style === "vivid" ? TABLE[preset] ?? null : null;
+export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"], haze = 1, hour?: "dawn"): VividLook | null => {
+  const v = style === "vivid" ? (hour === "dawn" ? DAWN : TABLE[preset]) ?? null : null;
   if (!v || haze === 1) return v;
   // a big set: the same air, thinner, so a far wall or mountain still reads
   const h = Math.max(0.05, haze);
