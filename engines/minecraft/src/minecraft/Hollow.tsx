@@ -404,7 +404,8 @@ const strikeOf = (s: HollowSpec, f: number, side: "r" | "l"): { up: number; down
   let up = 0, down = 0;
   for (const k of s.strikes ?? []) if ((k.arm ?? "r") === side || k.arm === "both") {
     const t = f - k.f; if (t < -17 || t > 24) continue;
-    up = Math.max(up, sm((t + 17) / 11) * (1 - sm(k.stop === undefined ? (t + 6) / 8 : (t - 5) / 19))); down = Math.max(down, (k.stop ?? 1) * sm((t + 6) / 8) * (1 - sm((t - 5) / 19)));
+    const back = 1 - sm(k.stop === undefined ? (t - 5) / 19 : (t - 2) / 10);      // stopped: thrown back at once
+    up = Math.max(up, sm((t + 17) / 11) * (k.stop === undefined ? 1 - sm((t + 6) / 8) : back)); down = Math.max(down, (k.stop ?? 1) * sm((t + 6) / 8) * back);
   }
   return { up, down };
 };
