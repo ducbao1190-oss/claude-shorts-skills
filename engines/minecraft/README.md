@@ -236,6 +236,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   villagers with `armed: true` has free arms for a tool.
 - `smoothMove: true`: mobs run through their path keys on one continuous curve, turn gradually, lean into the start and
   the stop, and their steps match the distance covered. Two keys at the same place hold the mob still.
+- `carried: true` on a mob's path keys: something carries it (a ship, a cart). No steps, and the legs keep their pose.
 - `fluidActs: true` (with `smoothMove`): the acts of a shot run into each other, every joint evened out over about 4
   frames, and a humanoid's feet stand: a foot on the ground keeps its spot and is lifted and set down when the body has
   moved on. Give a `swordSlash` `flow: true` for one long movement through the contact frame.
