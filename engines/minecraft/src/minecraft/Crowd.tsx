@@ -13,7 +13,8 @@ import { KEY_FPS, useMcFrame } from "./mcTime";
 import type { LoadedWorld } from "./VoxelWorld";
 import type { Act, Joints } from "./mobs/acts";
 import { gearAt } from "./mobs/gear";
-import { strideAfter } from "./direction";
+import { strideAfter, type PathKey } from "./direction";
+import { smoothPathAt } from "./smoothMove";
 import { Mob } from "./mobs/Mob";
 import { modelFor } from "./mobs/models";
 import { TORCH_KEY, syncTorch, torchObject } from "./props/Torch";
@@ -196,6 +197,13 @@ const memberActs = (s: CrowdSpec, m: Member): Act[] => {
   return acts;
 };
 
+/** `sync` + `surge.face`, humanoids: the member's own path, so that its feet stand on the ground like an actor's */
+const surgePath = (s: CrowdSpec, m: Member): PathKey[] | null => {
+  if (!s.sync || !s.surge?.face || s.surge.dy || s.path || Math.abs(m.scale - 1) > 0.12) return null;
+  const { to, f0, f1, run } = s.surge, d = m.delay * 10, way = yawFacing(to[0], to[1]);
+  return [{ f: f0 + d, at: [...m.at], facing: f0 + d <= 0 ? way : m.facing }, { f: f1 + d, at: [m.at[0] + to[0], m.at[1], m.at[2] + to[1]], facing: way, gait: run ? "run" : "walk" }];
+};
+
 /** the member this frame: feet (with hops and the surge), walking, look target */
 const memberAt = (s: CrowdSpec, m: Member, f: number): { at: V3; walk: boolean; look: V3 | null; tilt?: [number, number]; facing: number; legs?: { stride: number; amt: number; speed: number; runK: number } } => {
   let legs: { stride: number; amt: number; speed: number; runK: number } | undefined;
@@ -224,7 +232,7 @@ const memberAt = (s: CrowdSpec, m: Member, f: number): { at: V3; walk: boolean; 
     if (b.target) look = b.target;
     if (b.kind === "cheer" || b.kind === "hop") {
       const ev = b.every ?? 12, ph = ((u + m.delay * ev) % ev) / ev;
-      at[1] += 0.22 * Math.sin(Math.PI * ph) ** 2 * (b.kind === "hop" ? 1.3 : 1);
+      at[1] += 0.22 * smooth(c01(Math.min(u, len - u) / 8)) * Math.sin(Math.PI * ph) ** 2 * (b.kind === "hop" ? 1.3 : 1);
     }
     if (b.kind === "press") tilt = [14 * smooth(Math.min(u / 6, (len - u) / 10, 1)), 0];
   }
@@ -243,6 +251,9 @@ const MemberMob: React.FC<{ lw: LoadedWorld; tpl: LoadedWorld["world"]["mobs"][n
   const skin = useMemo(() => tpl.textures.map((t) => lw.textures[t]), [tpl, lw]);
   const slots = useMemo(() => tpl.slots.map((t) => lw.textures[t]), [tpl, lw]);
   const st = memberAt(s, m, frame);
+  const own = useMemo(() => (model?.rig === "humanoid" && !tpl.baby ? surgePath(s, m) : null), [s, m, model, tpl]);
+  const go = own ? smoothPathAt(own, frame) : null;
+  if (go) { st.at = [go.at[0], st.at[1], go.at[2]]; st.facing = go.facing ?? st.facing; st.walk = go.moving; st.legs = { stride: (go.stride ?? 0) + m.seed, amt: go.amt ?? 0, speed: go.speed ?? 0, runK: go.runK ?? 0 }; }
   const gkeys = useMemo(() => {
     const g = s.gear; if (!g || rnd(m.seed, 33) > (g.share ?? 1)) return null;
     const w = g.wave, f = w ? w.f + Math.hypot(m.at[0] - w.at[0], m.at[2] - w.at[1]) / w.speed + 5 * m.delay : 0;
@@ -254,7 +265,7 @@ const MemberMob: React.FC<{ lw: LoadedWorld; tpl: LoadedWorld["world"]["mobs"][n
   const humanoid = model.rig === "humanoid";
   const age = (frame / KEY_FPS) * 20 + m.t;
   const body = <Mob model={model} skin={skin} slots={slots} at={st.at} facing={st.facing} baby={tpl.baby} tilt={st.tilt} held={humanoid ? cube ?? torch : null} grip={cube ? "block" : torch ? "hang" : undefined}
-    pose={{ age, action: st.walk ? (s.surge?.run || s.path?.run ? "run" : "walk") : "idle", seed: m.seed, look, acts: humanoid ? acts : undefined, frame, ...(st.walk ? st.legs : undefined) }} gear={gear} />;
+    pose={{ age, action: st.walk ? (s.surge?.run || s.path?.run ? "run" : "walk") : "idle", seed: m.seed, look, acts: humanoid ? acts : undefined, frame, ...(st.walk ? st.legs : undefined), ...(own ? { fluid: true, path: own, phase0: m.seed } : undefined) }} gear={gear} />;
   return m.scale === 1 ? body : <group position={st.at} scale={m.scale}><group position={[-st.at[0], -st.at[1], -st.at[2]]}>{body}</group></group>;
 };
 

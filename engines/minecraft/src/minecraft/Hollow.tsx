@@ -322,8 +322,11 @@ const makeTrack = (s: HollowSpec): Track => {
     const f = f0 + j * STEP; while (i < n - 2 && f > ks[i + 1].f) i++;
     const p = new THREE.Vector3(...([0, 1, 2].map((c) => herm(i, f, (q) => ks[q].at[c])) as V3)), yaw = herm(i, f, (q) => ks[q].facing) * RAD;
     const w = n > 1 ? sm((f - ks[i].f) / Math.max(1e-6, ks[i + 1].f - ks[i].f)) : 0, U = new THREE.Vector3(...ks[i].up).lerp(new THREE.Vector3(...ks[Math.min(n - 1, i + 1)].up), w);
-    if (U.lengthSq() < 0.02) U.set(1, 0, 0); U.normalize();
-    const F = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw)); F.addScaledVector(U, -F.dot(U)); if (F.lengthSq() < 1e-3) F.set(0, 1, 0).addScaledVector(U, -U.y); F.normalize();
+    const F = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw)), A = new THREE.Vector3(...ks[i].up).normalize(), B = new THREE.Vector3(...ks[Math.min(n - 1, i + 1)].up).normalize();
+    // from the ceiling to the floor: it rolls over in the air (halfway between two opposite ways up there is no way up)
+    if (A.dot(B) < -0.9) U.copy(A).applyAxisAngle(F.clone().addScaledVector(A, -F.dot(A)).normalize(), Math.PI * w);
+    U.normalize();
+    F.addScaledVector(U, -F.dot(U)); if (F.lengthSq() < 1e-3) F.set(0, 1, 0).addScaledVector(U, -U.y); F.normalize();
     if (j) d += p.distanceTo(tr.at[j - 1]) + F.angleTo(tr.dir[j - 1]) * 0.35;      // turning on the spot takes steps too
     tr.at.push(p); tr.dir.push(F); tr.up.push(U); tr.dist.push(d);
   }
