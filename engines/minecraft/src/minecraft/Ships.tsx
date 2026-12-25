@@ -18,7 +18,7 @@ export type ShipSpec = {
   /** 0..1: the column of light below it, down to y = beamY (0), beamR blocks wide there */ beam?: K; beamY?: number; beamR?: number; /** draws up (default) or lies still */ lift?: number;
   /** light it has drunk: the hull cracks open and burns */ charge?: K;
   /** 0..2: the ring of sunlight round it (mother) */ corona?: K; coronaColor?: string;
-  rim?: string; rimK?: number; f0?: number; f1?: number; bob?: number;
+  rim?: string; rimK?: number; f0?: number; f1?: number; bob?: number; /** a dart with a board to stand on */ deck?: boolean;
   /** from this frame on it is in pieces: every splinter of the hull goes its own way, turning, and slowly down */ burst?: number;
 };
 const RAD = Math.PI / 180, c01 = (v: number) => Math.max(0, Math.min(1, v)), sm = (t: number) => { const u = c01(t); return u * u * (3 - 2 * u); };
@@ -84,7 +84,13 @@ const build = (s: ShipSpec): Rig => {
   if (s.kind === "dart") {
     const B = (c0: V3, sz: V3, o: Partial<HBox> = {}): HBox => ({ m: "glass", c: c0, s: sz, ...o }), hull: HBox[] = [B([0, 0, 0.1 * R], [0.34 * R, 1.5 * R, 0.24 * R], { r: [Math.PI / 2, 0, 0], T: [0.05, 0.2], t: [0.6, 0.7] }), B([0, 0.1 * R, -0.3 * R], [0.2 * R, 0.9 * R, 0.2 * R], { r: [Math.PI / 2 - 0.2, 0, 0], T: [0.1, 0.2] })], li: HBox[] = [];
     for (const k of [-1, 1]) { hull.push(B([k * 0.46 * R, 0, -0.18 * R], [0.12 * R, 1.25 * R, 0.05 * R], { r: [Math.PI / 2, 0, k * 0.95], T: [0.1, 0.3] }), B([k * 0.62 * R, 0.0, 0.1 * R], [0.1 * R, 1.3 * R, 0.05 * R], { r: [Math.PI / 2, 0, -k * 0.14], T: [0.02, 0.2], t: [0.3, 0.5] }), B([k * 0.26 * R, 0.2 * R, -0.5 * R], [0.06 * R, 0.7 * R, 0.16 * R], { r: [-0.6, 0, -k * 0.6], T: [0.1, 0.2] })); li.push({ m: "glow", c: [k * 0.13 * R, 0, -0.68 * R], s: [0.08 * R, 0.08 * R, 0.08 * R] }); }
-    li.push({ m: "glow", c: [0, 0.06 * R, 0.4 * R], s: [0.04 * R, 0.06 * R, 0.5 * R] }); put(root, hull, li); return rig;
+    li.push({ m: "glow", c: [0, 0.06 * R, 0.4 * R], s: [0.04 * R, 0.06 * R, 0.5 * R] });
+    if (s.deck) {                                                       // a board on its back for those who ride it: top = R * (0.15 - 0.0733 * z / R), from -0.46 R to 0.5 R
+      const at = (x: number, z: number, dy: number): V3 => [x * R, (0.15 - 0.0733 * z + dy) * R, z * R];
+      hull.push(B(at(0, 0.02, -0.0105), [0.32 * R, 0.96 * R, 0.021 * R], { r: [Math.PI / 2 + 0.0733, 0, 0], T: [0.74, 1], t: [0.86, 1] }));
+      for (const k of [-1, 1]) li.push({ m: "glow", c: at(k * 0.137, -0.02, -0.006), s: [0.008 * R, 0.012 * R, 0.84 * R], r: [0.0733, -k * 0.02, 0] });
+    }
+    put(root, hull, li); return rig;
   }
   const rings: [number, number, number, number, number, number, number][] = big
     ? [[14, 0.13, 0.27, -0.035, 0.05, 0.05, 5], [28, 0.29, 0.44, -0.02, 0.045, -0.035, 7], [44, 0.46, 0.62, -0.005, 0.05, 0.022, 8], [60, 0.64, 0.8, 0.0, 0.04, -0.016, 8], [84, 0.82, 1.0, 0.012, 0.035, 0.012, 7]]
