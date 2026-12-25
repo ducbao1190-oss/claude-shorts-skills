@@ -27,7 +27,7 @@ export type ArmorCue = {
   exactDye?: boolean;
 };
 
-const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446", knight: "#c3ccd8", crystal: "#7fe6e4", warlord: "#35323b", guard: "#79808a", dawn: "#2f3641", vesper: "#dfe4ee", bastion: "#566546", horde: "#4a3038", frost: "#dfe9f5", farm: "#d9b45c", void: "#2a2436", overlord: "#231d30", hero: "#c3ccd8", hero_dark: "#c3ccd8" };
+const FLAT: Record<ArmorTier, string> = { leather: "#a06540", chainmail: "#8a8a8a", iron: "#d8d8d8", gold: "#f5d23a", diamond: "#4fe0d8", netherite: "#4a4446", knight: "#c3ccd8", crystal: "#7fe6e4", warlord: "#35323b", guard: "#79808a", dawn: "#2f3641", dawn_plain: "#2f3641", vesper: "#dfe4ee", bastion: "#566546", horde: "#4a3038", frost: "#dfe9f5", farm: "#d9b45c", void: "#2a2436", overlord: "#231d30", hero: "#c3ccd8", hero_dark: "#c3ccd8" };
 const c = (u: number, v: number, o: [number, number, number], s: [number, number, number], g: number, mirror = false): Cube => ({ uv: [u, v], o, s, g, mirror });
 
 /** the boxes per piece: [part name, cubes, outer layer?] (part space, px, y down as models.ts) */

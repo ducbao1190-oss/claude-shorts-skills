@@ -103,11 +103,13 @@ Each key changes only the fields it names; the others carry on from the key befo
   `headDrop`, `lookUp`, `kneel` and `panicJump`; a villager with folded arms plays `nod`, `headDrop`, `lookUp`, `panicJump`.
 - `armor`: `leather`, `chainmail`, `iron`, `gold`, `diamond`, `netherite`, `none`, or `{ "tier", "pieces", "dye" }`.
   Illagers wear it too, cut to their taller head and deeper chest.
-  Eleven sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
+  Fifteen sculpted 3D sets need no game texture (`src/minecraft/mobs/armor3d.ts`): `knight` (steel and gold, blue plume and
   cape), `crystal` (the same in pale diamond), `warlord` (black iron, horns, spikes, ember light), `guard` (a soldier's kit),
   `horde` (the same kit in black, red and gold with tusks), `frost` (pale steel, fur, a crest of ice), `farm` (a straw hat,
   apron and gloves), `void` (a hooded shadow with burning eyes), `overlord` (the same with a crown of spikes and a cloak),
   `hero` (`knight` with a lit crystal on the chest) and `hero_dark` (the crystal gone out).
+  Four more for a story with lasers: `dawn` (graphite and cyan, an orange scarf at the neck), `dawn_plain` (the same with
+  a dark collar), `vesper` (white and pink) and `bastion` (heavy, green and amber).
 - `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
 - `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
 - `bowPull`: 0..3, the bow drawn back.
