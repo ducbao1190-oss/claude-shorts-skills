@@ -30,7 +30,7 @@ export type HollowSpec = {
   id: string; kind: HollowKind; keys: HollowKey[]; scale?: number; seed?: number;
   /** [frame, 0..1.5] keys: how much light its glass has drunk */ charge?: [number, number][]; /** the light's colour */ color?: string;
   /** a blow with the claws (or umbra's blade): lifts before `f`, lands on `f` */ strikes?: { f: number; arm?: "r" | "l" | "both" }[];
-  /** it breaks into splinters here */ burst?: number;
+  /** it breaks into splinters here */ burst?: number; /** ... which come to rest at this height (default: the lowest its feet have been) */ floor?: number;
   /** seen only between these frames */ f0?: number; f1?: number;
   /** [frame, 0..1] keys: dot's lamp */ lamp?: [number, number][];
   /** umbra's blade: [frame, 0..1] keys, how far it is drawn (default 1) */ blade?: [number, number][];
@@ -447,16 +447,17 @@ const makeShards = (rig: Rig, s: HollowSpec): Shards => {
   }
   const g = glassMat({ color: s.color ?? (s.kind === "umbra" ? "#ff3a30" : "#dfe9ff"), vein: 3 }), mesh = new THREE.InstancedMesh(boxGeometry([{ m: "glass", c: [0, 0, 0], s: [1, 1, 1], T: [0.25, 0.6] }]), g.m, o.length);
   mesh.frustumCulled = false; mesh.castShadow = true;
-  return { mesh, g, o, floor: mid.up.y > 0.5 ? mid.at.y : -1e9 };
+  return { mesh, g, o, floor: s.floor ?? (mid.up.y > 0.5 ? Math.min(...rig.track.at.map((p) => p.y)) : -1e9) };
 };
 const DAMP = 0.93, GRAV = 0.016;
 const syncShards = (sh: Shards, t: number) => {
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), k = (1 - Math.pow(DAMP, t)) / (1 - DAMP);
+  // the splinters crumble while they fall: what lies on the ground at the end is small
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), S = new THREE.Vector3(), k = (1 - Math.pow(DAMP, t)) / (1 - DAMP);
   sh.o.forEach((o, i) => {
     p.copy(o.p).addScaledVector(o.v, k); p.y -= 0.5 * GRAV * t * t;
     const rest = sh.floor + 0.03 + 0.04 * rnd(i, 4), down = p.y < rest; let turn = o.w * t;
     if (down) { const T = (o.v.y + Math.sqrt(Math.max(0, o.v.y * o.v.y + 2 * GRAV * (o.p.y - rest)))) / GRAV; turn = o.w * Math.min(t, T); const kk = (1 - Math.pow(DAMP, Math.min(t, T + 4))) / (1 - DAMP); p.x = o.p.x + o.v.x * kk; p.z = o.p.z + o.v.z * kk; p.y = rest; }
-    q.setFromAxisAngle(o.ax, turn).multiply(o.q); sh.mesh.setMatrixAt(i, M.compose(p, q, o.s));
+    q.setFromAxisAngle(o.ax, turn).multiply(o.q); sh.mesh.setMatrixAt(i, M.compose(p, q, S.copy(o.s).multiplyScalar(1 - (0.5 + 0.3 * rnd(i, 13)) * sm((t - 7) / 26))));
   });
   sh.mesh.instanceMatrix.needsUpdate = true; sh.g.u.uCharge.value = 1.8 * Math.exp(-t / 9);
 };
