@@ -86,6 +86,9 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
   return { acts, n, r: foot.r, l: foot.l, dy: even(sink, 6) };
 };
 
+/** something carries it at frame f (path key `carried`): its feet hold on to nothing */
+export const carriedAt = (keys: PathKey[], f: number) => !!(keys.find((k) => k.f > f) ?? keys[keys.length - 1]).carried;
+
 /** where both feet are at frame f */
 export const feetAt = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: THREE.Vector3, yaw: number) => ActOffsets | null, phase0: number, f: number): FeetNow => {
   let s = memo.get(keys);

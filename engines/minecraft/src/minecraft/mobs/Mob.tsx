@@ -29,7 +29,7 @@ import { buildNether, NETHER_RIGS, poseNether, syncNether } from "./nether";
 import { blinkLid, syncBlink } from "./blink";
 import { TORCH_KEY } from "../props/Torch";
 import { pxOfHeight, useFrameSize } from "../frame";
-import { feetAt, plantLegs } from "./feet";
+import { carriedAt, feetAt, plantLegs } from "./feet";
 import type { PathKey } from "../direction";
 import { buildFaceRig, readFace, syncFaceRig, type FaceRig, type FaceState } from "./face";
 
@@ -586,7 +586,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
   body.dy += rs.body.dy; body.pitch += rs.body.pitch; body.roll += rs.body.roll; body.yaw += rs.body.yaw; body.fwd += rs.body.fwd;
   if (life) { body.dy += life.hop; body.pitch -= life.recoil; }
   const root = rs.root ?? i2.root ?? ck.root;
-  const feet = pose.fluid && pose.path?.length && model.rig === "humanoid" && !root && !baby && ms0 === 1 && !life?.recoil
+  const feet = pose.fluid && pose.path?.length && model.rig === "humanoid" && !root && !baby && ms0 === 1 && !life?.recoil && !carriedAt(pose.path, frame)
     ? feetAt(pose.path, pose.acts, (f, p, y) => mobActs(model, built.parts, p, y, pose.acts, f, true), pose.phase0 ?? 0, frame) : null;
   if (feet) body.dy += feet.dy;
   const bank = root && root === ck.root ? ck.root.bank : 0;

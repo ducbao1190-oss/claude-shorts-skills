@@ -44,7 +44,7 @@ const ground = (keys: PathKey[], f: number): { x: number; z: number; vx: number;
   const d00 = (6 * u2 - 6 * u) / H, d10 = 3 * u2 - 4 * u + 1, d01 = -d00, d11 = 3 * u2 - 2 * u;
   const ax = (p: number, q: number, m0: number, m1: number) => [h00 * p + h10 * H * m0 + h01 * q + h11 * H * m1, d00 * p + d10 * m0 + d01 * q + d11 * m1];
   const [x, vx] = ax(a.at[0], b.at[0], t.mx[i - 1], t.mx[i]), [z, vz] = ax(a.at[2], b.at[2], t.mz[i - 1], t.mz[i]);
-  return { x, z, vx, vz, warp: false, air: !!b.arc || Math.abs(b.at[1] - a.at[1]) > 1.5 };
+  return { x, z, vx, vz, warp: false, air: !!b.arc || !!b.carried || Math.abs(b.at[1] - a.at[1]) > 1.5 };
 };
 
 // ---------------------------------------------------------------- the legs: swing amount, run share and phase per frame

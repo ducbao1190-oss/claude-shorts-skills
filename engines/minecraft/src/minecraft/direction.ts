@@ -25,7 +25,10 @@ export type PathKey = { f: number; at: V3; ease?: EaseName; arc?: number; facing
   aim?: number; squash?: number;
   /** mobs: the gait while moving between this key and the next: "walk" (default) or "run" (a sprint: longer stride,
    *  pumping elbows, forward lean, a bob). Set it on the key the run ends on. */
-  gait?: "walk" | "run" };
+  gait?: "walk" | "run";
+  /** mobs, with `smoothMove`: something carries it to this key (it stands on a ship, a cart): no steps, no lean of its
+   *  own, and the legs keep their pose under the tilted body instead of holding on to a spot of the ground */
+  carried?: boolean };
 /** what a mob holds in its right hand from frame f: a prop id (a set prop with heldBy = that mob) or null (empty hand).
  *  Each switch pops the new item in (0 -> 108 % -> 100 % over 4 f). */
 export type HeldKey = { f: number; item: string | null };
