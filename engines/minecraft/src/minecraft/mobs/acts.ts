@@ -214,6 +214,8 @@ export type Act = {
   /** swordSlash / parry / jumpSlash / knockback in a shot with `hitstop`: this act's freeze in frames (default 2 per
    *  slash hit, 3 parry and knockback, 4 jump slash), false = none */
   hitstop?: false | number;
+  /** swordSlash: one flowing movement: a longer wind-up, a strike that gathers speed through the contact, a soft way out */
+  flow?: boolean;
 };
 
 const sm = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

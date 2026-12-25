@@ -340,6 +340,6 @@ export class CamBlurEffect extends Effect {
 export const MobFrames: React.FC<{ pair: Pair; children: React.ReactNode }> = ({ pair, children }) => (
   <>
     <group ref={(g) => { pair.now = g; }}>{children}</group>
-    <FramesBack n={1}><group ref={(g) => { pair.was = g; }} visible={false}>{children}</group></FramesBack>
+    <FramesBack n={1}><group name="one frame ago" ref={(g) => { pair.was = g; }} visible={false}>{children}</group></FramesBack>
   </>
 );

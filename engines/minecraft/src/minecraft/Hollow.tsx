@@ -29,9 +29,10 @@ export type HollowKey = { f: number; at?: V3; facing?: number; /** the surface i
 export type HollowSpec = {
   id: string; kind: HollowKind; keys: HollowKey[]; scale?: number; seed?: number;
   /** [frame, 0..1.5] keys: how much light its glass has drunk */ charge?: [number, number][]; /** the light's colour */ color?: string;
-  /** a blow with the claws (or umbra's blade): lifts before `f`, lands on `f` */ strikes?: { f: number; arm?: "r" | "l" | "both" }[];
+  /** a blow with the claws (or umbra's blade): lifts before `f`, lands on `f` */ strikes?: { f: number; arm?: "r" | "l" | "both"; /** 0..1: how far down it gets when something stops it (a sword held up) */ stop?: number }[];
   /** it breaks into splinters here */ burst?: number; /** ... which come to rest at this height (default: the lowest its feet have been) */ floor?: number;
   /** seen only between these frames */ f0?: number; f1?: number;
+  /** it is still on its way at the last key (the shot cuts there): it does not slow down before the cut */ on?: boolean;
   /** [frame, 0..1] keys: dot's lamp */ lamp?: [number, number][];
   /** umbra's blade: [frame, 0..1] keys, how far it is drawn (default 1) */ blade?: [number, number][];
   /** the light along its edges (default: a cold blue); 0..1 how much */ rim?: string; rimK?: number;
@@ -41,6 +42,11 @@ const RAD = Math.PI / 180;
 const c01 = (v: number) => Math.max(0, Math.min(1, v));
 const sm = (t: number) => { const u = c01(t); return u * u * (3 - 2 * u); };
 const rnd = (a: number, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+/** a glance: looks somewhere, holds, then turns to the next place over 5 frames; never a jump. -1..1 */
+const glance = (f: number, seed: number, k: number, every = 21) => {
+  const x = f / every + seed * 0.37 + k * 0.31, i = Math.floor(x), u = sm(((x - i) * every) / 5), at = (n: number) => 2 * rnd(n + seed * 7.1, k) - 1;
+  return at(i - 1) + (at(i) - at(i - 1)) * u;
+};
 const keyed = (ks: [number, number][] | undefined, f: number, d: number) => {
   if (!ks?.length) return d;
   if (f <= ks[0][0]) return ks[0][1];
@@ -263,7 +269,7 @@ const build = (s: HollowSpec): Rig => {
   const inner = basic(), blade = basic(), lamp = basic(), metal = METAL(), ring = eclipseMat(c);
   const matOf: Record<Mat, THREE.Material> = { glass: glass.m, metal, glow: inner, inner, blade, lamp };
   for (const d of defs) {
-    const g = new THREE.Group(); g.rotation.order = "ZXY"; if (d.at) g.position.set(...d.at);
+    const g = new THREE.Group(); g.name = d.name; g.rotation.order = "ZXY"; if (d.at) g.position.set(...d.at);
     const by = new Map<Mat, HBox[]>(); for (const b of d.boxes) by.set(b.m, [...(by.get(b.m) ?? []), b]);
     for (const [m, bs] of by) { const mesh = new THREE.Mesh(boxGeometry(bs), matOf[m]), solid = m === "glass" || m === "metal"; mesh.castShadow = mesh.receiveShadow = solid; g.add(mesh); }
     (d.parent ? parts.get(d.parent)! : root).add(g); parts.set(d.name, g);
@@ -274,6 +280,7 @@ const build = (s: HollowSpec): Rig => {
     const u = s.kind === "umbra"; ringMesh.position.set(0, 0.32, 0.09); ringMesh.scale.setScalar(u ? 0.92 : 0.8); ringMesh.renderOrder = 5;
     parts.get("chest")!.add(ringMesh);
   }
+  root.name = `hollow ${s.id}`;
   const rig: Rig = { root, parts, glass, inner, blade, lamp, ring, ringMesh, defs, track: makeTrack(s), shards: null };
   if (s.burst !== undefined) rig.shards = makeShards(rig, s);
   return rig;
@@ -281,12 +288,22 @@ const build = (s: HollowSpec): Rig => {
 
 // ------------------------------------------------------------------ the way it goes: place, direction and distance walked, sampled every half frame
 const REST: Required<HollowPose> = { crouch: 0, body: [0, 0, 0], waist: [0, 0, 0], head: [0, 0, 0], open: 0, r_arm: [4, 0, -7], l_arm: [4, 0, 7], r_elbow: -20, l_elbow: -20, r_hand: [-6, 0, 0], l_hand: [-6, 0, 0], r2_arm: [-18, 0, -26], l2_arm: [-18, 0, 26], r2_elbow: -62, l2_elbow: -62, claw: 0.35, air: 0 };
-type Track = { f0: number; at: THREE.Vector3[]; dir: THREE.Vector3[]; up: THREE.Vector3[]; dist: number[]; pose: { f: number; p: Required<HollowPose>; ease?: EaseName }[] };
+type Track = { /** cycles of the gait gone by, and the ground speed (blocks a frame, evened out) */ cyc: number[]; spd: number[]; f0: number; at: THREE.Vector3[]; dir: THREE.Vector3[]; up: THREE.Vector3[]; dist: number[]; pose: { f: number; p: Required<HollowPose>; ease?: EaseName }[] };
 const STEP = 0.5;
+/** blocks a full cycle of the legs covers, at that speed */
+const strideOf = (kind: HollowKind, speed: number) => (kind === "crawler" ? 1.5 + 5 * Math.min(0.25, speed) : kind === "dot" ? 0.34 + 1.2 * Math.min(0.12, speed) : (kind === "umbra" ? 1.7 : 1.75) + 7 * Math.min(0.2, speed));
 const makeTrack = (s: HollowSpec): Track => {
+  const sc = s.scale ?? (s.kind === "umbra" ? 1.62 : 1);
   let at: V3 = [0, 0, 0], facing = 0, up: V3 = [0, 1, 0], pose = REST;
   const ks = [...s.keys].sort((a, b) => a.f - b.f).map((k) => { at = k.at ?? at; facing = k.facing ?? facing; up = k.up ?? up; pose = { ...pose, ...k.pose }; return { f: k.f, at, facing, up, pose, ease: k.ease }; });
-  const n = ks.length, f0 = ks[0].f, N = Math.ceil((ks[n - 1].f - f0) / STEP) + 1, tr: Track = { f0, at: [], dir: [], up: [], dist: [], pose: ks.map((k) => ({ f: k.f, p: k.pose, ease: k.ease })) };
+  // a shot opens (and with `on` ends) in the middle of a walk: the same way goes on outside the picture
+  const far = 40, longer = (a: (typeof ks)[number], b: (typeof ks)[number], out: number) => {
+    const H = b.f - a.f; if (H <= 0 || Math.hypot(b.at[0] - a.at[0], b.at[2] - a.at[2]) / H < 0.01) return null;
+    const e = out < 0 ? a : b; return { ...e, f: e.f + out * far, at: [0, 1, 2].map((c) => e.at[c] + ((b.at[c] - a.at[c]) / H) * out * far) as V3, ease: undefined };
+  };
+  if (ks.length > 1 && ks[0].f <= 0) { const k = longer(ks[0], ks[1], -1); if (k) ks.unshift(k); }
+  if (ks.length > 1 && s.on) { const k = longer(ks[ks.length - 2], ks[ks.length - 1], 1); if (k) ks.push(k); }
+  const n = ks.length, f0 = ks[0].f, N = Math.ceil((ks[n - 1].f - f0) / STEP) + 1, tr: Track = { cyc: [], spd: [], f0, at: [], dir: [], up: [], dist: [], pose: ks.map((k) => ({ f: k.f, p: k.pose, ease: k.ease })) };
   // a smooth line through the keys that never overshoots (Fritsch-Carlson slopes), at rest at both ends
   const slope = (i: number, v: (j: number) => number) => {
     if (i === 0 || i === n - 1) return 0;
@@ -310,25 +327,45 @@ const makeTrack = (s: HollowSpec): Track => {
     if (j) d += p.distanceTo(tr.at[j - 1]) + F.angleTo(tr.dir[j - 1]) * 0.35;      // turning on the spot takes steps too
     tr.at.push(p); tr.dir.push(F); tr.up.push(U); tr.dist.push(d);
   }
+  // the speed, evened out over a few frames, sets the length of a step; the steps are counted along the way, so a change of
+  // speed never makes the legs skip
+  const raw = tr.dist.map((v, j) => (tr.dist[Math.min(N - 1, j + 1)] - tr.dist[Math.max(0, j - 1)]) / Math.max(STEP, (Math.min(N - 1, j + 1) - Math.max(0, j - 1)) * STEP));
+  let c = 0;
+  for (let j = 0; j < N; j++) {
+    let a = 0, w = 0; for (let q = -12; q <= 12; q++) { const g = Math.exp(-(q * q) / 50); a += raw[Math.max(0, Math.min(N - 1, j + q))] * g; w += g; }
+    tr.spd.push(a / w / sc);
+    if (j) c += (tr.dist[j] - tr.dist[j - 1]) / sc / strideOf(s.kind, (tr.spd[j] + tr.spd[j - 1]) / 2);
+    tr.cyc.push(c);
+  }
   return tr;
 };
 const sampleAt = (tr: Track, f: number) => {
   const x = Math.max(0, Math.min(tr.at.length - 1, (f - tr.f0) / STEP)), i = Math.floor(x), j = Math.min(tr.at.length - 1, i + 1), t = x - i;
-  return { at: tr.at[i].clone().lerp(tr.at[j], t), dir: tr.dir[i].clone().lerp(tr.dir[j], t).normalize(), up: tr.up[i].clone().lerp(tr.up[j], t).normalize(), dist: tr.dist[i] + (tr.dist[j] - tr.dist[i]) * t };
+  return { at: tr.at[i].clone().lerp(tr.at[j], t), dir: tr.dir[i].clone().lerp(tr.dir[j], t).normalize(), up: tr.up[i].clone().lerp(tr.up[j], t).normalize(), dist: tr.dist[i] + (tr.dist[j] - tr.dist[i]) * t, cyc: tr.cyc[i] + (tr.cyc[j] - tr.cyc[i]) * t, spd: tr.spd[i] + (tr.spd[j] - tr.spd[i]) * t };
 };
-/** the frame at which `d` blocks have been walked (clamped to the track) */
-const whenAt = (tr: Track, d: number) => {
-  let a = 0, b = tr.dist.length - 1;
-  if (d <= 0) { while (a < b && tr.dist[a + 1] <= 0) a++; return tr.f0 + a * STEP; }
-  if (d >= tr.dist[b]) { while (b > 0 && tr.dist[b - 1] >= tr.dist[b]) b--; return tr.f0 + b * STEP; }
-  while (b - a > 1) { const m = (a + b) >> 1; if (tr.dist[m] <= d) a = m; else b = m; }
-  return tr.f0 + (a + (d - tr.dist[a]) / Math.max(1e-6, tr.dist[b] - tr.dist[a])) * STEP;
+/** the frame at which the legs have done `c` cycles (clamped to the track) */
+const whenAt = (tr: Track, c: number) => {
+  let a = 0, b = tr.cyc.length - 1;
+  if (c <= 0) { while (a < b && tr.cyc[a + 1] <= 0) a++; return tr.f0 + a * STEP; }
+  if (c >= tr.cyc[b]) { while (b > 0 && tr.cyc[b - 1] >= tr.cyc[b]) b--; return tr.f0 + b * STEP; }
+  while (b - a > 1) { const m = (a + b) >> 1; if (tr.cyc[m] <= c) a = m; else b = m; }
+  return tr.f0 + (a + (c - tr.cyc[a]) / Math.max(1e-6, tr.cyc[b] - tr.cyc[a])) * STEP;
 };
+/** the pose at f: each joint runs in one line through its keys; it only comes to rest where it turns back or is held */
 const poseAt = (tr: Track, f: number): Required<HollowPose> => {
-  const ks = tr.pose; if (f <= ks[0].f) return ks[0].p;
-  const i = ks.findIndex((k) => f <= k.f); if (i < 0) return ks[ks.length - 1].p;
-  const a = ks[i - 1], b = ks[i], t = b.ease ? EASE[b.ease](c01((f - a.f) / Math.max(1e-6, b.f - a.f))) : sm((f - a.f) / Math.max(1e-6, b.f - a.f)), out = {} as Record<string, unknown>;
-  for (const k of Object.keys(REST) as (keyof HollowPose)[]) { const p = a.p[k], q = b.p[k]; out[k] = Array.isArray(p) ? p.map((v, j) => v + ((q as number[])[j] - v) * t) : (p as number) + ((q as number) - (p as number)) * t; }
+  const ks = tr.pose, n = ks.length; if (f <= ks[0].f) return ks[0].p; if (f >= ks[n - 1].f) return ks[n - 1].p;
+  const i = ks.findIndex((k) => f <= k.f) - 1, a = ks[i], b = ks[i + 1], h = Math.max(1e-6, b.f - a.f), t = c01((f - a.f) / h), out = {} as Record<string, unknown>, e = b.ease;
+  const val = (k: keyof HollowPose, c: number, q: number) => { const v = ks[q].p[k]; return Array.isArray(v) ? v[c] : (v as number); };
+  const m = (k: keyof HollowPose, c: number, q: number) => {
+    if (q === 0 || q === n - 1) return 0;
+    const d0 = (val(k, c, q) - val(k, c, q - 1)) / Math.max(1e-6, ks[q].f - ks[q - 1].f), d1 = (val(k, c, q + 1) - val(k, c, q)) / Math.max(1e-6, ks[q + 1].f - ks[q].f);
+    return d0 * d1 <= 0 ? 0 : (2 * d0 * d1) / (d0 + d1);
+  };
+  const go = (k: keyof HollowPose, c: number) => {
+    const p = val(k, c, i), q = val(k, c, i + 1); if (p === q) return p; if (e && e !== "linear") return p + (q - p) * EASE[e](t);
+    const t2 = t * t, t3 = t2 * t; return p * (2 * t3 - 3 * t2 + 1) + m(k, c, i) * h * (t3 - 2 * t2 + t) + q * (3 * t2 - 2 * t3) + m(k, c, i + 1) * h * (t3 - t2);
+  };
+  for (const k of Object.keys(REST) as (keyof HollowPose)[]) out[k] = Array.isArray(a.p[k]) ? [0, 1, 2].map((c) => go(k, c)) : go(k, 0);
   return out as Required<HollowPose>;
 };
 type Basis = { at: THREE.Vector3; dir: THREE.Vector3; up: THREE.Vector3 };
@@ -336,14 +373,14 @@ const matrixOf = (b: Basis) => { const x = new THREE.Vector3().crossVectors(b.up
 
 /** where foot `i` stands at frame f, in the body's own space: planted for `duty` of its cycle, then it swings to the next place.
  *  home = where it belongs under the body, phase = its place in the cycle, stride = blocks per cycle */
-const footAt = (tr: Track, f: number, inv: THREE.Matrix4, home: V3, phase: number, stride: number, duty: number, lift: number, sc: number) => {
-  const d = sampleAt(tr, f).dist / sc, c = d / stride + phase, n = Math.floor(c), u = c - n, total = tr.dist[tr.dist.length - 1] / sc;
+const footAt = (tr: Track, f: number, inv: THREE.Matrix4, home: V3, phase: number, duty: number, lift: number, sc: number) => {
+  const g0 = sampleAt(tr, f).cyc, c = g0 + phase, n = Math.floor(c), u = c - n, total = tr.cyc[tr.cyc.length - 1];
   // the body is over the middle of a stance: that is the place the foot stands on
-  const place = (m: number) => { const mid = (m - phase + duty / 2) * stride, g = whenAt(tr, Math.max(0, Math.min(total, mid)) * sc), b = sampleAt(tr, g); return new THREE.Vector3(...home).multiplyScalar(sc).applyMatrix4(matrixOf(b)); };
-  let p = place(n), h = 0, sw = 0;
-  if (u > duty) { const t = (u - duty) / (1 - duty), e = sm(t); p = p.lerp(place(n + 1), e); sw = t; const left = total - d, begun = d; h = Math.sin(Math.PI * t) * lift * c01(Math.min(left, begun) / (0.12 * stride) ); }
+  const place = (m: number) => { const mid = m - phase + duty / 2, g = whenAt(tr, Math.max(0, Math.min(total, mid))), b = sampleAt(tr, g); return new THREE.Vector3(...home).multiplyScalar(sc).applyMatrix4(matrixOf(b)); };
+  let p = place(n), h = 0, sw = 0, roll = 0;
+  if (u > duty) { const t = (u - duty) / (1 - duty), e = sm(t); p = p.lerp(place(n + 1), e); sw = t; const q = Math.sin(Math.PI * t); roll = q * q * sm(Math.min(total - g0, g0) / 0.12); h = roll * lift; }
   const q = p.applyMatrix4(inv).divideScalar(sc); q.y += h;
-  return { p: q, sw, h };
+  return { p: q, sw, h, roll };
 };
 /** lay a limb part from a to b (its box hangs down -y), its front toward `pole` */
 const Q = new THREE.Matrix4();
@@ -351,16 +388,24 @@ const lay = (g: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, pole: THREE.
   const y = a.clone().sub(b).normalize(), z = pole.clone().addScaledVector(y, -pole.dot(y)); if (z.lengthSq() < 1e-6) z.set(0, 0, 1).addScaledVector(y, -y.z); z.normalize();
   g.position.copy(a); g.quaternion.setFromRotationMatrix(Q.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
 };
+/** the same, but turned about its length by the plane the leg bends in (`side` = across it): it never flips round */
+const layIn = (g: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, side: THREE.Vector3) => {
+  const y = a.clone().sub(b).normalize();
+  g.position.copy(a); g.quaternion.setFromRotationMatrix(Q.makeBasis(side, y, new THREE.Vector3().crossVectors(side, y).normalize()));
+};
 /** the knee of a two-bone leg from a to b, bent toward `pole` */
 const knee = (a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3) => {
   const v = b.clone().sub(a), L = Math.min(v.length(), (l1 + l2) * 0.999), u = v.normalize(), x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const p = pole.clone().addScaledVector(u, -pole.dot(u)).normalize();
-  return { k: a.clone().addScaledVector(u, x).addScaledVector(p, h), end: a.clone().addScaledVector(u, L) };
+  return { k: a.clone().addScaledVector(u, x).addScaledVector(p, h), end: a.clone().addScaledVector(u, L), side: new THREE.Vector3().crossVectors(p, u).normalize() };
 };
 
 const strikeOf = (s: HollowSpec, f: number, side: "r" | "l"): { up: number; down: number } => {
   let up = 0, down = 0;
-  for (const k of s.strikes ?? []) if ((k.arm ?? "r") === side || k.arm === "both") { const t = f - k.f; if (t < -13 || t > 16) continue; if (t < -3) up = Math.max(up, sm((t + 13) / 9)); else if (t < 0) { up = Math.max(up, 1 - (t + 3) / 3); down = Math.max(down, (t + 3) / 3); } else down = Math.max(down, 1 - sm((t - 3) / 13)); }
+  for (const k of s.strikes ?? []) if ((k.arm ?? "r") === side || k.arm === "both") {
+    const t = f - k.f; if (t < -17 || t > 24) continue;
+    up = Math.max(up, sm((t + 17) / 11) * (1 - sm(k.stop === undefined ? (t + 6) / 8 : (t - 5) / 19))); down = Math.max(down, (k.stop ?? 1) * sm((t + 6) / 8) * (1 - sm((t - 5) / 19)));
+  }
   return { up, down };
 };
 
@@ -369,26 +414,26 @@ const poseRig = (rig: Rig, s: HollowSpec, f: number) => {
   const tr = rig.track, b = sampleAt(tr, f), p = poseAt(tr, f), sc = s.scale ?? (s.kind === "umbra" ? 1.62 : 1), P = (n: string) => rig.parts.get(n)!;
   const M = matrixOf(b), inv = M.clone().invert(); rig.root.matrixAutoUpdate = false; rig.root.matrix.copy(M).scale(new THREE.Vector3(sc, sc, sc)); rig.root.matrixWorldNeedsUpdate = true;
   const set = (n: string, r: V3) => P(n).rotation.set(r[0] * RAD, r[1] * RAD, r[2] * RAD, "ZXY");
-  const speed = (sampleAt(tr, f + 1).dist - sampleAt(tr, f - 1).dist) / 2 / sc, go = c01(speed / 0.05), sd = (s.seed ?? 1) * 1.7, br = Math.sin(f * 0.07 + sd), tw = (k: number, a: number) => (rnd(Math.floor(f / 2 + sd * 9), k) - 0.5) * a * (0.3 + p.open);
+  const speed = b.spd, go = sm(speed / 0.06), sd = (s.seed ?? 1) * 1.7, br = Math.sin(f * 0.07 + sd), tw = (k: number, a: number) => 0.5 * glance(f, sd, k, 17 + 5 * k) * a * (0.3 + p.open);
   const F = new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(0, 1, 0);
   if (s.kind === "crawler") {
-    const stride = 1.5 + 5 * Math.min(0.25, speed), h = 0.62 - 0.3 * p.crouch + 0.018 * br + 0.05 * go * Math.sin((b.dist / sc / stride) * 4 * Math.PI);
-    P("pelvis").position.set(0, h + 0.1 * p.air, 0); set("pelvis", [p.body[0] + 3 * go * Math.sin((b.dist / sc / stride) * 2 * Math.PI), p.body[1] + 5 * go * Math.sin((b.dist / sc / stride) * 2 * Math.PI), p.body[2]]);
-    set("chest", [p.waist[0] - 4, p.waist[1] - 9 * go * Math.sin((b.dist / sc / stride) * 2 * Math.PI), p.waist[2]]); P("core").visible = p.open > 0.02; P("face_r").rotation.set(0, -26 * c01(p.open) * RAD, 0); P("face_l").rotation.set(0, 26 * c01(p.open) * RAD, 0); set("neck", [-20, 0, 0]); set("head", [p.head[0] + 22 + 2 * br + tw(1, 9), p.head[1] + 5 * Math.sin(f * 0.045 + sd) + tw(2, 14), p.head[2] + tw(3, 14)]);
-    for (let i = 0; i < 5; i++) set(`tail${i}`, [9 - 3 * i + 5 * Math.sin(f * 0.09 + sd - i * 0.5), 9 * Math.sin(f * 0.07 + sd * 2 - i * 0.6) + 12 * go * Math.sin((b.dist / sc / stride) * 2 * Math.PI - i * 0.7), 0]);
+    const h = 0.62 - 0.3 * p.crouch + 0.018 * br + 0.05 * go * Math.sin(b.cyc * 4 * Math.PI);
+    P("pelvis").position.set(0, h + 0.1 * p.air, 0); set("pelvis", [p.body[0] + 3 * go * Math.sin(b.cyc * 2 * Math.PI), p.body[1] + 5 * go * Math.sin(b.cyc * 2 * Math.PI), p.body[2]]);
+    set("chest", [p.waist[0] - 4, p.waist[1] - 9 * go * Math.sin(b.cyc * 2 * Math.PI), p.waist[2]]); P("core").visible = p.open > 0.02; P("face_r").rotation.set(0, -26 * c01(p.open) * RAD, 0); P("face_l").rotation.set(0, 26 * c01(p.open) * RAD, 0); set("neck", [-20, 0, 0]); set("head", [p.head[0] + 22 + 2 * br + tw(1, 9), p.head[1] + 5 * Math.sin(f * 0.045 + sd) + tw(2, 14), p.head[2] + tw(3, 14)]);
+    for (let i = 0; i < 5; i++) set(`tail${i}`, [9 - 3 * i + 5 * Math.sin(f * 0.09 + sd - i * 0.5), 9 * Math.sin(f * 0.07 + sd * 2 - i * 0.6) + 12 * go * Math.sin(b.cyc * 2 * Math.PI - i * 0.7), 0]);
     P("pelvis").updateMatrix(); P("chest").updateMatrix();
     const cM = P("pelvis").matrix.clone().multiply(P("chest").matrix);
     for (const [n, k, front, ph] of [["fr", -1, 1, 0], ["fl", 1, 1, 0.5], ["br", -1, 0, 0.6], ["bl", 1, 0, 0.1]] as const) {
       const hip = front ? new THREE.Vector3(k * 0.26, 0, 0.1).applyMatrix4(cM) : new THREE.Vector3(k * 0.16, 0, -0.44).applyMatrix4(P("pelvis").matrix);
-      const st = strikeOf(s, f, k < 0 ? "r" : "l"), home: V3 = [k * (0.62 - 0.05 * go), 0, front ? 0.92 : -0.72], w = footAt(tr, f, inv, home, ph, stride, 0.55, 0.26, sc);
+      const st = strikeOf(s, f, k < 0 ? "r" : "l"), home: V3 = [k * (0.62 - 0.05 * go), 0, front ? 0.92 : -0.72], w = footAt(tr, f, inv, home, ph, 0.55, 0.26, sc);
       if (p.air > 0) w.p.lerp(new THREE.Vector3(k * 0.5, front ? 0.25 : 0.1, front ? 1.15 : -1.1), p.air);
       if (front && (st.up || st.down)) w.p.lerp(new THREE.Vector3(k * 0.45, 1.5, 0.8), st.up).lerp(new THREE.Vector3(k * 0.05, 0.35, 1.5), st.down);
       const pole = new THREE.Vector3(k * 0.55, 1, front ? 0.15 : -0.35), j = knee(hip, w.p, 0.62, 0.8, pole);
-      lay(P(`${n}_thigh`), hip, j.k, pole); lay(P(`${n}_shin`), j.k, j.end, pole);
+      layIn(P(`${n}_thigh`), hip, j.k, j.side); layIn(P(`${n}_shin`), j.k, j.end, j.side);
     }
   } else {
-    const q = s.kind === "umbra", isDot = s.kind === "dot", stride = isDot ? 0.34 + 1.2 * Math.min(0.12, speed) : (q ? 1.7 : 1.75) + 7 * Math.min(0.2, speed), cyc = (b.dist / sc / stride) * 2 * Math.PI;
-    const hipH = isDot ? 0.24 : 1.5, l1 = isDot ? 0.13 : 0.7, l2 = isDot ? 0.13 : 0.68, runK = c01((speed - 0.09) / 0.12);
+    const q = s.kind === "umbra", isDot = s.kind === "dot", cyc = b.cyc * 2 * Math.PI;
+    const hipH = isDot ? 0.24 : 1.5, l1 = isDot ? 0.13 : 0.7, l2 = isDot ? 0.13 : 0.68, runK = sm((speed - 0.08) / 0.14);
     const low = isDot ? 0.05 * p.crouch : 0.62 * p.crouch + 0.1 * runK, h = hipH - low + (isDot ? 0.004 : 0.012) * br + go * (isDot ? 0.016 : 0.045) * Math.cos(cyc * 2 + 0.4), sway = go * (isDot ? 0.02 : 0.05) * Math.sin(cyc + 0.8);
     P("pelvis").position.set(sway, h, isDot ? 0 : -0.1 * p.crouch - 0.06 * runK);
     set("pelvis", [p.body[0] + (isDot ? 4 * go : 7 * go + 16 * runK + 12 * p.crouch), p.body[1], p.body[2] + (isDot ? 7 : 2.5) * go * Math.sin(cyc + 0.8)]);
@@ -396,7 +441,7 @@ const poseRig = (rig: Rig, s: HollowSpec, f: number) => {
     else {
       set("waist", [p.waist[0] + (q ? 5 : 15) + 8 * p.crouch, p.waist[1] + 5 * go * Math.sin(cyc), p.waist[2] + 1.2 * Math.sin(f * 0.05 + sd)]); set("chest", [(q ? 6 : 17) + 2.2 * br + 6 * p.crouch, 5 * go * Math.sin(cyc), 0]);
       set("neck", [(q ? 12 : 24) + 8 * p.crouch, 0, 0]); set("head", [p.head[0] - (q ? 20 : 52) - 16 * go * 0.5 - 14 * runK - 18 * p.crouch + tw(1, 10), p.head[1] + 4 * Math.sin(f * 0.031 + sd) + tw(2, 16), p.head[2] + 3 * Math.sin(f * 0.043 + sd * 2) + tw(3, 18)]);
-      const o = c01(p.open), hang = 1 + 0.06 * Math.sin(f * 1.7);
+      const o = c01(p.open), hang = 1 + 0.05 * Math.sin(f * 0.31 + sd);
       P("face_r").rotation.set(-6 * o * RAD, -62 * o * hang * RAD, 9 * o * RAD, "ZXY"); P("face_l").rotation.set(-6 * o * RAD, 62 * o * hang * RAD, -9 * o * RAD, "ZXY"); P("core").visible = o > 0.02; P("core").scale.set(0.1 + 0.9 * o, 0.9 + 0.1 * o, 1);
     }
     for (const [n, k] of [["r", -1], ["l", 1]] as const) {
@@ -413,11 +458,11 @@ const poseRig = (rig: Rig, s: HollowSpec, f: number) => {
     P("pelvis").updateMatrix();
     for (const [n, k, ph] of [["r", -1, 0], ["l", 1, 0.5]] as const) {
       const hx = isDot ? 0.09 : q ? 0.2 : 0.14, hip = new THREE.Vector3(k * hx, isDot ? 0 : -0.04, 0).applyMatrix4(P("pelvis").matrix), home: V3 = [k * (isDot ? 0.09 : (q ? 0.27 : 0.19) + 0.12 * p.crouch), 0, isDot ? 0 : 0.1 + k * 0.1 * (1 - go)];
-      const w = footAt(tr, f, inv, home, ph, stride, 0.58 - 0.12 * runK, isDot ? 0.06 : 0.24 + 0.14 * runK, sc);
+      const w = footAt(tr, f, inv, home, ph, 0.58 - 0.12 * runK, isDot ? 0.06 : 0.24 + 0.14 * runK, sc);
       if (p.air > 0) w.p.lerp(new THREE.Vector3(k * hx, isDot ? 0.05 : 0.55 + 0.2 * k, isDot ? 0 : 0.12 - 0.3 * k), p.air);
-      if (isDot) { const an = w.p.clone(); an.y += 0.05; const j = knee(hip, an, l1, l2, F); lay(P(`${n}_thigh`), hip, j.k, F); lay(P(`${n}_shin`), j.k, j.end, F); P(`${n}_toes`).position.copy(w.p); P(`${n}_toes`).rotation.set(0.5 * Math.sin(Math.PI * w.sw) * (w.h > 0.004 ? 1 : 0), 0, 0); continue; }
+      if (isDot) { const an = w.p.clone(); an.y += 0.05; const j = knee(hip, an, l1, l2, F); lay(P(`${n}_thigh`), hip, j.k, F); lay(P(`${n}_shin`), j.k, j.end, F); P(`${n}_toes`).position.copy(w.p); P(`${n}_toes`).rotation.set(0.5 * w.roll, 0, 0); continue; }
       // the heel rides high behind the toes: a leg like a dog's
-      const roll = w.h > 0.01 ? Math.sin(Math.PI * w.sw) : 0, an = w.p.clone().add(new THREE.Vector3(0, 0.38 - 0.05 * roll, -0.2 - 0.16 * roll)), j = knee(hip, an, l1, l2, F);
+      const roll = w.roll, an = w.p.clone().add(new THREE.Vector3(0, 0.38 - 0.05 * roll, -0.2 - 0.16 * roll)), j = knee(hip, an, l1, l2, F);
       lay(P(`${n}_thigh`), hip, j.k, F); lay(P(`${n}_shin`), j.k, j.end, F); lay(P(`${n}_foot`), j.end, w.p.clone().add(up.clone().multiplyScalar(0.05)), F); P(`${n}_toes`).position.copy(w.p); P(`${n}_toes`).rotation.set(0.7 * roll, 0, 0);
     }
     if (q) {

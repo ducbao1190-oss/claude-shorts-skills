@@ -91,6 +91,10 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** mobs move without a stop at every key: one continuous ground track through the keys, gradual turns (toward the way
    *  they go when no key gives a facing), legs that follow the ground speed, walk and run blended (smoothMove.ts) */
   smoothMove?: boolean;
+  /** the acts of every mob in the shot run into each other: each joint's angle is evened out over about 4 frames (poses,
+   *  blows and body moves alike), so nothing starts or stops in one frame. Give a blow `flow: true` too. With `smoothMove` a humanoid's feet also
+   *  stand: a foot on the ground keeps its spot and is lifted and set down when the body has moved on (mobs/feet.ts) */
+  fluidActs?: boolean;
   mobs?: Record<string, PathKey[]>; cast?: Record<string, PathKey[]>; props?: Record<string, PathKey[]>;
   /** keys: [frame, opacity] pairs (eased) that override opacity, e.g. the pit sinking into darkness */
   dark?: { min: V3; max: V3; opacity: number; keys?: [number, number][] }[];

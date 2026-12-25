@@ -88,6 +88,8 @@ export type MobCue = { gate?: { at: [number, number]; facing: number }; at?: [nu
   stride?: number; speed?: number;
   /** smoothMove: the leg swing amount and the walk -> run blend */
   amt?: number; runK?: number;
+  /** the acts run into each other (direction `fluidActs`) */
+  fluid?: boolean; path?: import("./direction").PathKey[];
   /** the held prop id this frame (null = empty hand; undefined = the first prop with its heldBy), its pop-in scale,
    *  and a hanging item's tip in degrees */
   held?: string | null; heldPop?: number; tip?: number;
@@ -312,7 +314,7 @@ const MobActor: React.FC<{ m: CompiledWorld["mobs"][number]; lw: LoadedWorld; ag
   const at = cue?.at ?? m.at, sc = cue?.scale ?? 1;
   const action = cue?.walk === undefined ? m.action : cue.walk ? (cue.run ? "run" : "walk") : "idle";
   const body = <Mob model={model} skin={skin} slots={slots} at={at} facing={cue?.facing ?? m.facing} baby={m.baby} held={cur?.obj ?? null} grip={cur?.grip} heldPop={pb ? pb.pop : cue?.heldPop} tip={cue?.tip} gear={cue?.gear} onParts={glow || reg || armorOn ? onParts : undefined} tilt={cue?.tilt} swell={cue?.swell} white={cue?.white} raid={raid}
-    pose={{ age: age + seed * 7, action, seed, look, vanilla, aim: cue?.aim, acts: cue?.acts, frame: cue?.frame, face: cue?.face, ...(cue?.stride !== undefined ? { stride: cue.stride + seed * 3, speed: cue.speed, amt: cue.amt, runK: cue.runK } : {}) }} />;
+    pose={{ age: age + seed * 7, action, seed, look, vanilla, aim: cue?.aim, acts: cue?.acts, frame: cue?.frame, fluid: cue?.fluid, path: cue?.path, phase0: seed * 3, face: cue?.face, ...(cue?.stride !== undefined ? { stride: cue.stride + seed * 3, speed: cue.speed, amt: cue.amt, runK: cue.runK } : {}) }} />;
   // spawn pop: scale about the feet
   const shown = sc === 1 ? body : <group position={at} scale={Math.max(0.001, sc)}><group position={[-at[0], -at[1], -at[2]]}>{body}</group></group>;
   return inGate(house ? <>{shown}<primitive object={bhHolder} /></> : shown);

@@ -513,6 +513,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
     if (fl) { cue.at = fl.at; cue.facing = fl.facing; cue.walk = fl.walk; }
     if (dir?.throughGate?.[id]) cue.gate = dir.throughGate[id];
     if (acts) { cue.acts = acts; cue.frame = f; }
+    if (dir?.fluidActs) { cue.fluid = true; if (dir.smoothMove && !fl) cue.path = dir.mobs?.[id]; }
     if (p?.gait === "run") cue.run = true;
     if (p?.stride !== undefined && !fl) { cue.stride = p.stride; cue.speed = p.speed; cue.amt = p.amt; cue.runK = p.runK; }
     if (pov) cue.pov = true;

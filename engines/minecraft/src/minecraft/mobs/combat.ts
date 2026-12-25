@@ -76,13 +76,33 @@ const clashK = (dt: number) => (dt < 0 ? 0.52 * sm((dt + STRIKE0) / STRIKE0) : 0
 const settleK = (dt: number) => 1 + OVERSHOOT * Math.exp(-Math.max(0, dt) / 2.5);
 const mixY = (y0: number, y1: number, k: number) => y0 + (y1 - y0) * k;
 
+/** `flow`: the strike runs from hf - 4 to hf + 3; it gathers speed from nothing, is fastest at the contact and dies away */
+const FLOW0 = 4, FLOW1 = 3, flowK = (u: number) => 1 - (1 - c01(u) ** 2) ** 3;
+const flowPose = (a: Act, frame: number, hits: { hf: number; dir: SlashDir }[]) => {
+  const last = hits[hits.length - 1], ein = a.ein ?? 12, w = env(frame - hits[0].hf, ein, last.hf - hits[0].hf + FLOW1 + (a.len ?? 3), a.eout ?? 13) * (a.amt ?? 1);
+  if (w <= 0) return null;
+  let arm: A4 = SLASH[hits[0].dir].a, yaw = SLASH[hits[0].dir].y0 * 1.25, coil = 0, pitch = 0, lunge = 0;
+  hits.forEach((h, i) => {
+    const s = SLASH[h.dir], t = frame - h.hf, k = flowK((t + FLOW0) / (FLOW0 + FLOW1)), t0 = i ? hits[i - 1].hf + FLOW1 - 1 : h.hf - ein;
+    if (t < -FLOW0 - 0.001 ? frame >= t0 : i === 0 || t >= -FLOW0) {
+      if (i && t < -FLOW0) { const v = sm((frame - t0) / Math.max(1, h.hf - FLOW0 - t0)), q = SLASH[hits[i - 1].dir]; arm = mix(q.b, s.a, v); yaw = mixY(q.y1, s.y0 * 1.25, v); }
+      else { arm = mix(s.a, s.b, k); yaw = mixY(s.y0 * 1.25, s.y1, k); }
+    }
+    coil = Math.max(coil, sm((frame - t0) / Math.max(1, h.hf - FLOW0 - t0)) * (1 - sm((t + FLOW0) / 4)));
+    const b = bump((t + FLOW0) / (FLOW0 + FLOW1 + 4)); pitch += s.p * b * b;
+    lunge = Math.max(lunge, sm((t + 6) / 7) * (1 - sm((t - 2) / 13)));
+  });
+  return { arm, yaw, pitch, w, lunge, coil };
+};
+
 /** a slash act's arm pose, body twist, lunge and wind-up coil at t (frame - a.f), or null outside it.
  *  Each hit: the wind-up coils the shoulders past the start pose and sinks the hips, the strike whips through in
  *  ~4 f with a step in (the lunge returns after), the blade carries past the end pose and settles. */
 const slashPose = (a: Act, frame: number): { arm: A4; yaw: number; pitch: number; w: number; lunge: number; coil: number } | null => {
   const hits = slashHits(a), last = hits[hits.length - 1], hold = a.len ?? 4;
-  const w = env(frame - hits[0].hf, 8, last.hf - hits[0].hf + STRIKE1 + hold, a.eout ?? 8) * (a.amt ?? 1);
+  const w = a.flow ? 1 : env(frame - hits[0].hf, 8, last.hf - hits[0].hf + STRIKE1 + hold, a.eout ?? 8) * (a.amt ?? 1);
   if (w <= 0) return null;
+  if (a.flow) return flowPose(a, frame, hits);
   const caught = (h: { hf: number }) => !!a.clash?.some((c) => Math.abs(c - h.hf) <= 1.5);
   /** how far hit h has swung (0 wound .. 1 through) after its strike began */
   const swung = (h: { hf: number }) => (caught(h) ? clashK(frame - h.hf) : settleK(frame - h.hf - STRIKE1));

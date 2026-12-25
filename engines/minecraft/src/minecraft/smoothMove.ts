@@ -115,7 +115,7 @@ export const smoothPathAt = (keys: PathKey[] | undefined, f: number): SmoothStat
   const p = ground(keys, f), at: V3 = p.warp ? base.at : [p.x, base.at[1], p.z];
   const g = gaitOf(keys), i = f - g.f0, amt = sample(g.amt, i), runK = sample(g.run, i);
   // a small lean into a start, a stop and a turn
-  const q0 = ground(keys, f - 2), q1 = ground(keys, f + 2), fac = turned(keys, f), yr = ((fac ?? 0) * Math.PI) / 180;
+  const q0 = ground(keys, f >= keys[0].f ? Math.max(f - 2, keys[0].f + 1e-3) : f - 2), q1 = ground(keys, f + 2), fac = turned(keys, f), yr = ((fac ?? 0) * Math.PI) / 180;
   const axx = (q1.vx - q0.vx) / 4, azz = (q1.vz - q0.vz) / 4, ok = !p.warp && !q0.warp && !q1.warp && !p.air && fac !== undefined;
   const fwd = ok ? axx * -Math.sin(yr) + azz * Math.cos(yr) : 0, lat = ok ? axx * Math.cos(yr) + azz * Math.sin(yr) : 0;
   const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v)), tilt = base.tilt ?? [0, 0];
