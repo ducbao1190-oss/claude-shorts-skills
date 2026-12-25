@@ -239,6 +239,14 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - `fluidActs: true` (with `smoothMove`): the acts of a shot run into each other, every joint evened out over about 4
   frames, and a humanoid's feet stand: a foot on the ground keeps its spot and is lifted and set down when the body has
   moved on. Give a `swordSlash` `flow: true` for one long movement through the contact frame.
+- `hollow`: tall visitors of black glass and a small robot (`src/minecraft/Hollow.tsx`); `ships`: ring ships, a mother ship and
+  fighters, with a column of light below them (`src/minecraft/Ships.tsx`).
+- `swarms`: hundreds of small things at once (`src/minecraft/Swarm.tsx`): paper `lantern`s, glass `pod`s with a sleeper,
+  `person`s adrift in the air, `star`s. Give them a box (`n`, `from`, `to`), exact places (`at`) or a round `wall`; light runs
+  over them in a `wave`, a point can `pull` them in. `hearts`: the crystal heart of a ship, charged until it cracks and `burst`s.
+- `fall`: rain or snow (`src/minecraft/Fall.tsx`) that leaves the shot's own light alone; `storm` turns the sky grey.
+- A `crowd` can carry things and act: `gear: { held, then, wave }` (a lantern that lights when the wave gets there), `acts`,
+  and `sync: true` for steps that match the ground. An army side takes `acts` too. A ship with `burst` breaks into its pieces.
 - `haze`: how thick the air of `style: "vivid"` is (default 1). 0.3 keeps a castle 100 blocks away readable.
 - 60 fps: give the composition `fps={60}` and `outFps: 60`. Every key stays in 30 fps frames.
 

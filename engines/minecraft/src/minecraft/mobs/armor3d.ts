@@ -316,7 +316,7 @@ const dawn = ({ hy, bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
       { m: "dark", at: [0, 5.6, 0], size: [8.5, 11.6, 4.7 + 2 * bz] },
       // the breast: two plates and a keel, the light runs down the seam
       ...both({ m: "plate", at: [2.35, 2.9, -3.0 - bz], size: [4.5, 5.2, 1.7], rot: [0.08, 0.16, -0.05] }), ...both({ m: "trim", at: [2.5, 5.6, -3.25 - bz], size: [4.0, 0.55, 1.4], rot: [0.08, 0.16, -0.2] }), ...both({ m: "fur", at: [3.0, 1.5, -3.85 - bz], size: [2.0, 1.1, 0.5], rot: [0, 0.16, -0.05] }),
-      { m: "glow", at: [0, 3.0, -3.9 - bz], size: [0.55, 4.2, 0.5] }, { m: "glow", at: [0, 1.2, -4.0 - bz], size: [1.5, 1.5, 0.5], rot: [0, 0, Math.PI / 4] }, ...both({ m: "trim", at: [1.0, 0.9, -3.95 - bz], size: [0.4, 2.8, 0.6], rot: [0, 0, 0.55] }),
+      { m: "glow", at: [0, 4.0, -3.9 - bz], size: [0.55, 3.2, 0.5] }, { m: "glow", at: [0, 2.7, -4.0 - bz], size: [1.4, 1.4, 0.5], rot: [0, 0, Math.PI / 4] }, ...both({ m: "trim", at: [1.0, 2.4, -3.95 - bz], size: [0.4, 2.2, 0.6], rot: [0, 0, 0.55] }),   // low enough for a bowed chin
       // the belly in bands, a belt with pouches, hip plates
       ...[6.9, 8.2, 9.5].map((y, i): Box => ({ m: i % 2 ? "leather" : "fur", at: [0, y, -2.7 - bz], size: [6.6 - 0.4 * i, 1.05, 0.9] })), { m: "leather", at: [0, 10.9, 0], size: [8.9, 1.5, 5.3 + 2 * bz] }, { m: "trim", at: [0, 10.9, -2.9 - bz], size: [1.9, 1.7, 0.7] }, ...both({ m: "fur", at: [3.0, 11.3, -3.0 - bz], size: [1.8, 2.2, 1.0] }),
       ...both({ m: "plate", at: [4.6, 13.2, 0.1], size: [0.9, 4.2, 4.4 + bz], rot: [0, 0, -0.14], taper: [0.8, 0.6] }), ...both({ m: "trim", at: [4.95, 14.9, 0.1], size: [0.5, 0.7, 3.4 + bz], rot: [0, 0, -0.14] }), { m: "cloth", at: [-2.6, 14.0, -2.9 - bz], size: [2.4, 5.6, 0.4], rot: [-0.04, 0, 0.04] },

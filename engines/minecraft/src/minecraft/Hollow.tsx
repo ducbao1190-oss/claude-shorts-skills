@@ -174,7 +174,7 @@ const dot = (): Def[] => {
     M([0, 0.18, 0], [0.42, 0.32, 0.36], COP), M([0, 0.36, 0], [0.34, 0.06, 0.3], COP), M([0, 0.02, 0], [0.34, 0.05, 0.3], COP2), M([0, 0.19, 0.19], [0.3, 0.27, 0.05], COP2),
     // the lamp: a dark ring and a glass
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i): HBox => { const a = (i / 8) * 2 * Math.PI; return M([Math.sin(a) * 0.115, 0.19 + Math.cos(a) * 0.115, 0.235], [0.098, 0.034, 0.05], DARK, { r: [0, 0, -a] }); }),
-    { m: "lamp", c: [0, 0.19, 0.222], s: [0.2, 0.2, 0.03] }, { m: "lamp", c: [0, 0.19, 0.226], s: [0.2, 0.2, 0.03], r: [0, 0, Math.PI / 4] },
+    { m: "lamp", c: [0, 0.19, 0.222], s: [0.18, 0.18, 0.03] }, { m: "lamp", c: [0, 0.19, 0.226], s: [0.18, 0.18, 0.03], r: [0, 0, Math.PI / 4] },
     M([0, 0.32, 0.23], [0.3, 0.035, 0.1], COP2, { r: [0.25, 0, 0] }),
     ...two((k) => [M([k * 0.23, 0.18, 0], [0.05, 0.14, 0.14], STEELY), M([k * 0.262, 0.18, 0], [0.02, 0.07, 0.07], DARK)]),
     M([0.1, 0.47, -0.04], [0.018, 0.2, 0.018], STEELY), { m: "lamp", c: [0.1, 0.585, -0.04], s: [0.045, 0.045, 0.045] }, M([-0.13, 0.392, 0.08], [0.08, 0.012, 0.09], PAT),
@@ -217,12 +217,12 @@ export const boxGeometry = (boxes: HBox[]) => {
 };
 export type GlassU = { uCharge: { value: number }; uCol: { value: THREE.Color }; uRim: { value: THREE.Color }; uSeed: { value: number } };
 /** black glass: bright cut edges, a light round its outline, and veins that burn with the light it has drunk */
-export const glassMat = (o: { rim?: string; rimK?: number; color?: string; seed?: number; body?: string; vein?: number; /** width of the bright cut edges, blocks */ edge?: number; fog?: boolean } = {}) => {
+export const glassMat = (o: { rim?: string; rimK?: number; color?: string; seed?: number; body?: string; vein?: number; /** width of the bright cut edges, blocks */ edge?: number; fog?: boolean; /** the pattern sits on the attribute `obj`, not on the place: pieces that move keep their own */ own?: boolean } = {}) => {
   const u: GlassU = { uCharge: { value: 0 }, uCol: { value: new THREE.Color(o.color ?? "#dfe9ff") }, uRim: { value: new THREE.Color(o.rim ?? "#7f9cff").multiplyScalar(o.rimK ?? 1) }, uSeed: { value: o.seed ?? 0 } };
   const m = new THREE.MeshPhongMaterial({ color: o.body ?? "#05060a", specular: new THREE.Color("#2a3350"), shininess: 60, fog: o.fog ?? true });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 edge; varying vec4 vEdge; varying vec3 vObj;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = edge; vObj = position;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 edge; varying vec4 vEdge; varying vec3 vObj;" + (o.own ? "\nattribute vec3 obj;" : "")).replace("#include <begin_vertex>", `#include <begin_vertex>\nvEdge = edge; vObj = ${o.own ? "obj" : "position"};`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 uniform float uCharge, uSeed; uniform vec3 uCol, uRim; varying vec4 vEdge; varying vec3 vObj;
 vec3 h33(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -240,7 +240,7 @@ gPane = pane(vObj * ${(o.vein ?? 7).toFixed(3)} + uSeed); normal = normalize(nor
   totalEmissiveRadiance += uRim * (0.42 * fr + (0.012 + 0.16 * fr) * band + 0.22 * streak * gPane.y + 0.05 * ed) * (0.25 + 1.1 * gPane.z * gPane.z)
     + uCol * (0.004 + 0.03 * ch * pulse + 0.5 * over) * ch + mix(uCol, vec3(1.0), 0.25 * ch + 0.5 * over) * line * ch * (0.9 * ch + 0.35 + 3.0 * over) * pulse; }`);
   };
-  m.customProgramCacheKey = () => `hollow-glass-${o.vein ?? 7}-${o.edge ?? 0.009}`;
+  m.customProgramCacheKey = () => `hollow-glass-${o.vein ?? 7}-${o.edge ?? 0.009}${o.own ? "-own" : ""}`;
   return { m, u };
 };
 

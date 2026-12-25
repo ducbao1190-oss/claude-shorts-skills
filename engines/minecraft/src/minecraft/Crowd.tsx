@@ -12,6 +12,8 @@ import * as THREE from "three";
 import { KEY_FPS, useMcFrame } from "./mcTime";
 import type { LoadedWorld } from "./VoxelWorld";
 import type { Act, Joints } from "./mobs/acts";
+import { gearAt } from "./mobs/gear";
+import { strideAfter } from "./direction";
 import { Mob } from "./mobs/Mob";
 import { modelFor } from "./mobs/models";
 import { TORCH_KEY, syncTorch, torchObject } from "./props/Torch";
@@ -70,6 +72,12 @@ export type CrowdSpec = {
    *  blocks (default 1.1) behind member i-1 (queued back along the first segment), walks from f0 at `speed` blocks/s
    *  (default 1.6; run: 3.2) and stops in file at the end. Faces along the path; y follows the polyline */
   path?: { pts: V3[]; f0: number; speed?: number; gap?: number; run?: boolean; sway?: number };
+  /** what each of them holds: a sculpted item (mobs/weapon3d.ts), and what it turns into when a wave reaches them (a lantern, then a lantern that burns) */
+  gear?: { held: string; share?: number; then?: string; wave?: { f: number; at: [number, number]; /** blocks a frame */ speed: number } };
+  /** how every one of them carries himself (under the beats) */
+  acts?: Act[];
+  /** the legs of a `surge` turn with the ground gone by, not with the clock */
+  sync?: boolean;
   /** extra size per member: [min, max] scale (default [0.94, 1.04]) */
   sizes?: [number, number];
 };
@@ -152,7 +160,7 @@ const memberItem = (s: CrowdSpec, m: Member, tplId: string): string | null => {
 
 /** the acts one member plays for the crowd's beats */
 const memberActs = (s: CrowdSpec, m: Member): Act[] => {
-  const acts: Act[] = [];
+  const acts: Act[] = [...(s.acts ?? [])];
   for (const b of s.beats ?? []) {
     if (m.join > (b.share ?? 1)) continue;
     const f = Math.round(b.f + m.delay * (b.spread ?? 8)), len = b.len ?? 30;
@@ -189,7 +197,8 @@ const memberActs = (s: CrowdSpec, m: Member): Act[] => {
 };
 
 /** the member this frame: feet (with hops and the surge), walking, look target */
-const memberAt = (s: CrowdSpec, m: Member, f: number): { at: V3; walk: boolean; look: V3 | null; tilt?: [number, number]; facing: number } => {
+const memberAt = (s: CrowdSpec, m: Member, f: number): { at: V3; walk: boolean; look: V3 | null; tilt?: [number, number]; facing: number; legs?: { stride: number; amt: number; speed: number; runK: number } } => {
+  let legs: { stride: number; amt: number; speed: number; runK: number } | undefined;
   let at: V3 = [...m.at], facing = m.facing;
   let walk = false, look: V3 | null = s.look ?? s.face ?? null, tilt: [number, number] | undefined;
   if (s.path) { const pm = pathMember(s, m, f); at = pm.at; walk = pm.walk; facing = pm.facing; if (!s.look) look = null; }
@@ -197,6 +206,10 @@ const memberAt = (s: CrowdSpec, m: Member, f: number): { at: V3; walk: boolean; 
     const d = m.delay * 10, span = Math.max(1, s.surge.f1 - s.surge.f0), k = c01((f - s.surge.f0 - d) / span);
     at[0] += s.surge.to[0] * smooth(k); at[2] += s.surge.to[1] * smooth(k); at[1] += (s.surge.dy ?? 0) * k;
     walk = walk || (k > 0 && k < 1);
+    if (s.sync) {
+      const L = Math.hypot(...s.surge.to), v = L / span, now = 6 * k * (1 - k), q = strideAfter(L * smooth(k), v, !!s.surge.run);
+      legs = { stride: q.stride + m.seed, amt: q.amt * Math.min(1, 1.4 * now), speed: v * now, runK: s.surge.run ? 1 : 0 };
+    }
     // turn to run (from 6 f before the start), heads forward while running
     if (s.surge.face) {
       const tk = smooth(c01((f - s.surge.f0 - d + 6) / 6));
@@ -215,7 +228,7 @@ const memberAt = (s: CrowdSpec, m: Member, f: number): { at: V3; walk: boolean; 
     }
     if (b.kind === "press") tilt = [14 * smooth(Math.min(u / 6, (len - u) / 10, 1)), 0];
   }
-  return { at, walk, look, tilt, facing };
+  return { at, walk, look, tilt, facing, legs };
 };
 
 const MemberMob: React.FC<{ lw: LoadedWorld; tpl: LoadedWorld["world"]["mobs"][number]; s: CrowdSpec; m: Member; acts: Act[]; frame: number }> = ({ lw, tpl, s, m, acts: acts0, frame }) => {
@@ -230,12 +243,18 @@ const MemberMob: React.FC<{ lw: LoadedWorld; tpl: LoadedWorld["world"]["mobs"][n
   const skin = useMemo(() => tpl.textures.map((t) => lw.textures[t]), [tpl, lw]);
   const slots = useMemo(() => tpl.slots.map((t) => lw.textures[t]), [tpl, lw]);
   const st = memberAt(s, m, frame);
+  const gkeys = useMemo(() => {
+    const g = s.gear; if (!g || rnd(m.seed, 33) > (g.share ?? 1)) return null;
+    const w = g.wave, f = w ? w.f + Math.hypot(m.at[0] - w.at[0], m.at[2] - w.at[1]) / w.speed + 5 * m.delay : 0;
+    return [{ f: -1e5, heldItem: g.held }, ...(g.then ? [{ f, heldItem: g.then, emissive: 0.5 }] : [])];
+  }, [s, m]);
+  const gear = gkeys ? gearAt(undefined, gkeys, frame, frame, lw.textures)?.state ?? undefined : undefined;
   const look = useMemo(() => (st.look ? new THREE.Vector3(...st.look) : null), [st.look?.[0], st.look?.[1], st.look?.[2]]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!model) return null;
   const humanoid = model.rig === "humanoid";
   const age = (frame / KEY_FPS) * 20 + m.t;
   const body = <Mob model={model} skin={skin} slots={slots} at={st.at} facing={st.facing} baby={tpl.baby} tilt={st.tilt} held={humanoid ? cube ?? torch : null} grip={cube ? "block" : torch ? "hang" : undefined}
-    pose={{ age, action: st.walk ? (s.surge?.run || s.path?.run ? "run" : "walk") : "idle", seed: m.seed, look, acts: humanoid ? acts : undefined, frame }} />;
+    pose={{ age, action: st.walk ? (s.surge?.run || s.path?.run ? "run" : "walk") : "idle", seed: m.seed, look, acts: humanoid ? acts : undefined, frame, ...(st.walk ? st.legs : undefined) }} gear={gear} />;
   return m.scale === 1 ? body : <group position={st.at} scale={m.scale}><group position={[-st.at[0], -st.at[1], -st.at[2]]}>{body}</group></group>;
 };
 

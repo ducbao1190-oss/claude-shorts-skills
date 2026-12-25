@@ -130,6 +130,9 @@ export type Act = {
   amt?: number;
   /** pose: the joints, reached at f (eased in over `ein` frames, default 6), held `len`, eased out over `eout` (8) */
   joints?: Joints; ein?: number; eout?: number;
+  /** pose: it lies over the poses before it in the list and takes only the limbs it names (a turn of the head keeps what the arms do);
+   *  without it poses that overlap share their weight */
+  layer?: boolean;
   /** repeats (punch, knock, brushShoulder flicks, panicJump hops are set by len / every): hit count, default 1 (knock 3) */
   n?: number;
   /** frames between repeats (punch 8, place 8, knock 5, panicJump hop period 11) */
@@ -1266,7 +1269,7 @@ export const actOffsets = (acts: Act[] | undefined, frame: number, at: THREE.Vec
   // ---------------------------------------------------------------- the original beats (additive)
   // poses first: weights normalised where two overlap (a cross-fade, never a doubled pose)
   const poseW = acts.map((a) => {
-    if (a.kind !== "pose") return 0;
+    if (a.kind !== "pose" || a.layer) return 0;
     const t = frame - a.f, ein = a.ein ?? 6, eout = a.eout ?? 8, len = a.len ?? 0;
     return (t < 0 ? sm((t + ein) / ein) : 1) * (t > len ? 1 - sm((t - len) / eout) : 1) * (a.amt ?? 1);
   });
@@ -1281,6 +1284,23 @@ export const actOffsets = (acts: Act[] | undefined, frame: number, at: THREE.Vec
     o.legW = Math.min(1, o.legW + w);
     if (j.head) { o.head[0] += j.head[0] * w; o.head[1] += j.head[1] * w; if (j.head[2]) o.headRoll = (o.headRoll ?? 0) + j.head[2] * w; }
   });
+  if (acts.some((a) => a.layer)) {
+    // layers: each limb by itself, the later pose over the earlier one
+    const L = { r: [0, 0, 0, 0, 0], l: [0, 0, 0, 0, 0], rl: [0, 0, 0, 0, 0], ll: [0, 0, 0, 0, 0], h: [0, 0, 0, 0, 0] };
+    for (const a of acts) {
+      const j = a.joints; if (a.kind !== "pose" || !a.layer || !j) continue;
+      const t = frame - a.f, ein = a.ein ?? 6, eout = a.eout ?? 8, len = a.len ?? 0, w = (t < 0 ? sm((t + ein) / ein) : 1) * (t > len ? 1 - sm((t - len) / eout) : 1) * (a.amt ?? 1);
+      if (w <= 0) continue;
+      const over1 = (c: number[], v: number[]) => { const q = 1 - (1 - c[4]) * (1 - w); for (let i = 0; i < 4; i++) c[i] = (c[i] * c[4] * (1 - w) + v[i] * w) / q; c[4] = q; };
+      if (j.r_arm) over1(L.r, [...j.r_arm, j.r_elbow ?? 0]); if (j.l_arm) over1(L.l, [...j.l_arm, j.l_elbow ?? 0]);
+      if (j.r_leg) over1(L.rl, [...j.r_leg, j.r_knee ?? 0]); if (j.l_leg) over1(L.ll, [...j.l_leg, j.l_knee ?? 0]);
+      if (j.head) over1(L.h, [j.head[0], j.head[1], j.head[2] ?? 0, 0]);
+    }
+    if (L.r[4] > 0) add("r", [L.r[0], L.r[1], L.r[2]], L.r[4], L.r[3]); if (L.l[4] > 0) add("l", [L.l[0], L.l[1], L.l[2]], L.l[4], L.l[3]);
+    for (let k = 0; k < 3; k++) { o.rLeg[k] += L.rl[k] * L.rl[4]; o.lLeg[k] += L.ll[k] * L.ll[4]; }
+    o.rKn += L.rl[3] * L.rl[4]; o.lKn += L.ll[3] * L.ll[4]; o.legW = Math.min(1, o.legW + Math.max(L.rl[4], L.ll[4]));
+    o.head[0] += L.h[0] * L.h[4]; o.head[1] += L.h[1] * L.h[4]; if (L.h[2]) o.headRoll = (o.headRoll ?? 0) + L.h[2] * L.h[4];
+  }
   for (const a of acts) {
     const t = frame - a.f, k = a.amt ?? 1, side = a.side ?? "r", len = a.len ?? 0;
     if (zombie || a.kind === "pose" || t < -14 || t > len + 16) continue;

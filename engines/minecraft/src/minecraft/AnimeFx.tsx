@@ -36,6 +36,8 @@ export type AnimeSpec = Base & (
   | { kind: "laser"; from: V3; to: V3; speed?: number; len?: number; w?: number; hit?: boolean; muzzle?: boolean; light?: number }
   /** a standing beam, f .. f1: it shoots out in `grow` frames (4), rings run along it; to1 = its end sweeps there by f1 */
   | { kind: "ray"; from: V3; to: V3; to1?: V3; f1: number; w?: number; grow?: number; coil?: boolean }
+  /** a burning head that flies along [frame, x, y, z] keys (any curve: a spiral) and drags `tail` frames of light and smoke */
+  | { kind: "missile"; keys: [number, number, number, number][]; tail?: number; w?: number; light?: number }
   /** a ball of power flying from -> to by f1 (arc = height), then a hit there */
   | { kind: "orb"; from: V3; to: V3; f1: number; size?: number; arc?: number; burst?: boolean }
   /** a splinter of crystal: at `at` (keys: [frame, x, y, z]), turning; lit = [frame, 0..1] keys (0 = gone out: grey stone) */
@@ -505,6 +507,14 @@ const Laser: React.FC<{ s: Extract<AnimeSpec, { kind: "laser" }>; f: number }> =
     {s.muzzle !== false && <Star at={s.from} f={s.f} t={t} size={0.42 + w * 3} color={c} dur={4} />}
     {(s.light ?? 0) > 0 && fly && <pointLight position={mid} color={c} intensity={10 * s.light!} distance={8} decay={1.5} />}</>;
 };
+const Missile: React.FC<{ s: Extract<AnimeSpec, { kind: "missile" }>; f: number }> = ({ s, f }) => {
+  const f0 = s.keys[0][0], f1 = s.keys[s.keys.length - 1][0], T = s.tail ?? 16, w = s.w ?? 0.12, c = s.color ?? "#ff6a4a", h = Math.min(f, f1), e = Math.max(f0, f - T);
+  if (f < f0 || e >= f1) return null;
+  const at = (q: number): V3 => { const j = Math.max(1, s.keys.findIndex((k) => k[0] >= q)), a = s.keys[j - 1], b = s.keys[j]; const o = s.keys[Math.max(0, j - 2)], n = s.keys[Math.min(s.keys.length - 1, j + 1)], u = c01((q - a[0]) / (b[0] - a[0])), u2 = u * u, u3 = u2 * u; return [1, 2, 3].map((c) => 0.5 * (2 * a[c] + (b[c] - o[c]) * u + (2 * o[c] - 5 * a[c] + 4 * b[c] - n[c]) * u2 + (3 * a[c] - o[c] - 3 * b[c] + n[c]) * u3)) as V3; }, pts = Array.from({ length: 56 }, (_, i) => at(e + ((h - e) * i) / 55)), head = at(h);
+  return <><Ribbons cap={260} lines={[{ pts, w: (u) => w * 5.5 * (1.25 - u) * Math.min(1, u * 4), c: (u) => hdr("#8a8fa0", 0.05 + 0.16 * u), soft: true }, { pts, w: (u) => w * 3 * u, c: (u) => hdr(c, 0.2 + 1.6 * u * u), soft: true }, { pts, w: (u) => w * u * u, c: (u) => hdr("#ffffff", 3.5 * u * u) }]} />
+    {f <= f1 && <Star at={head} f={Math.floor(f / 2)} t={1.4 + (f % 2) * 0.4} size={w * 5} color={c} />}
+    {(s.light ?? 0) > 0 && f <= f1 && <pointLight position={head} color={c} intensity={9 * s.light!} distance={9} decay={1.5} />}</>;
+};
 const Ray: React.FC<{ s: Extract<AnimeSpec, { kind: "ray" }>; f: number }> = ({ s, f }) => {
   const t = f - s.f, out = f - s.f1, c = s.color ?? "#3fe6ff", w = (s.w ?? 0.16) * (out > 0 ? Math.max(0, 1 - out / 7) : 1) * (0.9 + 0.1 * Math.sin(f * 2.3));
   if (t < 0 || out > 7) return null;
@@ -696,6 +706,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
         case "circle": return <Circle key={i} s={s} f={f} actorAt={actorAt} />;
         case "bolt": return <React.Fragment key={i}><Bolt s={s} f={f} /><Star at={s.to} f={s.f} t={f - s.f} size={1.8} color={s.color ?? "#9fd0ff"} /></React.Fragment>;
         case "laser": return <React.Fragment key={i}><Laser s={s} f={f} />{s.hit !== false && <Star at={s.to} f={s.f} t={f - laserLands(s)} size={0.62 + 3 * (s.w ?? 0.075)} color={s.color ?? "#3fe6ff"} />}</React.Fragment>;
+        case "missile": return <Missile key={i} s={s} f={f} />;
         case "ray": return <Ray key={i} s={s} f={f} />;
         case "orb": return <React.Fragment key={i}><Orb s={s} f={f} />{s.burst !== false && <Star at={s.to} f={s.f1} t={f - s.f1} size={2.2 * (s.size ?? 0.6) + 0.6} color={s.color ?? "#b56bff"} dur={9} />}</React.Fragment>;
         case "shard": return <Shard key={i} s={s} f={f} />;

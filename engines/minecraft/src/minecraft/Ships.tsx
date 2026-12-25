@@ -19,6 +19,7 @@ export type ShipSpec = {
   /** light it has drunk: the hull cracks open and burns */ charge?: K;
   /** 0..2: the ring of sunlight round it (mother) */ corona?: K; coronaColor?: string;
   rim?: string; rimK?: number; f0?: number; f1?: number; bob?: number;
+  /** from this frame on it is in pieces: every splinter of the hull goes its own way, turning, and slowly down */ burst?: number;
 };
 const RAD = Math.PI / 180, c01 = (v: number) => Math.max(0, Math.min(1, v)), sm = (t: number) => { const u = c01(t); return u * u * (3 - 2 * u); };
 const rnd = (a: number, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -77,7 +78,7 @@ void main(){ vec2 p = (vUv - 0.5) * 2.0; float r = length(p); vec2 d = p / max(r
 type Rig = { root: THREE.Group; spins: { g: THREE.Group; w: number }[]; petals: THREE.Group[]; threads: THREE.Group[]; glass: ReturnType<typeof glassMat>; light: THREE.MeshBasicMaterial; eye: THREE.ShaderMaterial | null; eyeMesh: THREE.Mesh | null; beam: THREE.ShaderMaterial | null; beamMesh: THREE.Group | null; cor: THREE.ShaderMaterial | null; corMesh: THREE.Mesh | null };
 const build = (s: ShipSpec): Rig => {
   const big = s.kind === "mother", R = s.r ?? (big ? 90 : s.kind === "dart" ? 2 : 9), seed = s.seed ?? 3, c = s.color ?? "#e8f0ff";
-  const glass = glassMat({ color: c, vein: 4 / R, edge: 0.0035 * R, rim: s.rim ?? "#7f9cff", rimK: s.rimK ?? 1, seed, fog: !big }), light = new THREE.MeshBasicMaterial({ toneMapped: false, fog: !big }), root = new THREE.Group();
+  const glass = glassMat({ color: c, vein: 4 / R, edge: 0.0035 * R, rim: s.rim ?? "#7f9cff", rimK: s.rimK ?? 1, seed, fog: !big, own: s.burst !== undefined }), light = new THREE.MeshBasicMaterial({ toneMapped: false, fog: !big }), root = new THREE.Group();
   const rig: Rig = { root, spins: [], petals: [], threads: [], glass, light, eye: null, eyeMesh: null, beam: null, beamMesh: null, cor: null, corMesh: null };
   const put = (g: THREE.Object3D, hull: HBox[], li: HBox[]) => { if (hull.length) { const m = new THREE.Mesh(boxGeometry(hull), glass.m); m.castShadow = !big; m.receiveShadow = true; g.add(m); } if (li.length) g.add(new THREE.Mesh(boxGeometry(li), light)); };
   if (s.kind === "dart") {
@@ -108,17 +109,62 @@ const build = (s: ShipSpec): Rig => {
   if (s.corona) { rig.cor = add(coronaFrag, { col: new THREE.Color(s.coronaColor ?? "#ffd9a0"), k: 0, t: 0 }); rig.corMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), rig.cor); rig.corMesh.rotation.x = Math.PI / 2; rig.corMesh.position.y = 0.05 * R; rig.corMesh.scale.setScalar((2 * R) / 0.8); rig.corMesh.renderOrder = 2; root.add(rig.corMesh); }
   return rig;
 };
+// ------------------------------------------------------------------ breaking up
+type Loose = { m: THREE.Mesh; p0: Float32Array; n0: Float32Array; c: Float32Array; v: Float32Array; ax: Float32Array };
+/** every box of the ship as a piece of its own: where its middle is, where it is thrown, how it turns */
+const loosen = (rig: Rig, R: number, seed: number): Loose[] => {
+  const out: Loose[] = [];
+  rig.root.updateMatrixWorld(true);
+  rig.root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry.getAttribute("edge")) return;
+    const p0 = new Float32Array(m.geometry.getAttribute("position").array), n0 = new Float32Array(m.geometry.getAttribute("normal").array), n = p0.length / 108, c = new Float32Array(n * 3), v = new Float32Array(n * 3), ax = new Float32Array(n * 4), inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), w = new THREE.Vector3(), q = seed + out.length * 7.3;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < 108; j++) c[i * 3 + (j % 3)] += p0[i * 108 + j] / 36;
+      w.set(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]).applyMatrix4(m.matrixWorld);
+      const k = 0.45 + 0.8 * rnd(q, i), h = Math.hypot(w.x, w.z) / R;
+      w.multiplyScalar(k / R).add(new THREE.Vector3((rnd(q, i + 0.3) - 0.5) * 0.5, (rnd(q, i + 0.6) - 0.5) * 0.7 + 0.25 * (1 - h), (rnd(q, i + 0.9) - 0.5) * 0.5)).transformDirection(inv).multiplyScalar(k * R * 0.011);
+      v.set([w.x, w.y, w.z], i * 3); w.set(rnd(q, i + 0.2) - 0.5, rnd(q, i + 0.4) - 0.5, rnd(q, i + 0.8) - 0.5).normalize(); ax.set([w.x, w.y, w.z, 0.006 + 0.03 * rnd(q, i + 0.1)], i * 4);
+    }
+    m.geometry.setAttribute("obj", new THREE.BufferAttribute(p0, 3));
+    out.push({ m, p0, n0, c, v, ax });
+  });
+  return out;
+};
+/** t frames after the break: thrown out fast, then drifting, and slowly down */
+const spread = (ls: Loose[], t: number, root: THREE.Object3D, turn: THREE.Quaternion) => {
+  const d = 34 * (1 - Math.exp(-t / 34)) + 0.18 * t, fall = 0.0022 * t * t, q = new THREE.Quaternion(), g = new THREE.Vector3(), a = new THREE.Vector3(), w = new THREE.Vector3();
+  for (const l of ls) {
+    const P = l.m.geometry.getAttribute("position") as THREE.BufferAttribute, N = l.m.geometry.getAttribute("normal") as THREE.BufferAttribute;
+    q.identity(); for (let o: THREE.Object3D | null = l.m; o && o !== root; o = o.parent) q.premultiply(o.quaternion); q.premultiply(turn).invert(); g.set(0, -fall, 0).applyQuaternion(q);
+    for (let i = 0; i < l.c.length / 3; i++) {
+      q.setFromAxisAngle(a.set(l.ax[i * 4], l.ax[i * 4 + 1], l.ax[i * 4 + 2]), l.ax[i * 4 + 3] * (t + 20 * (1 - Math.exp(-t / 12))));
+      const cx = l.c[i * 3], cy = l.c[i * 3 + 1], cz = l.c[i * 3 + 2], x = cx + l.v[i * 3] * d + g.x, y = cy + l.v[i * 3 + 1] * d + g.y, z = cz + l.v[i * 3 + 2] * d + g.z;
+      for (let j = 0; j < 36; j++) {
+        const o = i * 108 + j * 3; w.set(l.p0[o] - cx, l.p0[o + 1] - cy, l.p0[o + 2] - cz).applyQuaternion(q); P.setXYZ(o / 3, x + w.x, y + w.y, z + w.z);
+        w.set(l.n0[o], l.n0[o + 1], l.n0[o + 2]).applyQuaternion(q); N.setXYZ(o / 3, w.x, w.y, w.z);
+      }
+    }
+    P.needsUpdate = N.needsUpdate = true;
+  }
+};
 const Ship: React.FC<{ s: ShipSpec; f: number }> = ({ s, f }) => {
-  const rig = useMemo(() => build(s), [s]), R = s.r ?? (s.kind === "mother" ? 90 : s.kind === "dart" ? 2 : 9);
+  const rig = useMemo(() => { const q = build(s); return Object.assign(q, { loose: s.burst !== undefined ? loosen(q, s.r ?? (s.kind === "mother" ? 90 : s.kind === "dart" ? 2 : 9), s.seed ?? 3) : null }); }, [s]), gone = s.burst !== undefined && f >= s.burst, turnF = gone ? s.burst! : f, R = s.r ?? (s.kind === "mother" ? 90 : s.kind === "dart" ? 2 : 9);
   if (f < (s.f0 ?? -1e9) || f >= (s.f1 ?? 1e9)) return null;
   const [x, y0, z, yaw, pitch, roll] = wayAt(s.keys, f), ph = s.seed ?? 1, y = y0 + (s.bob ?? (s.kind === "ring" ? 0.12 : 0)) * Math.sin(f * 0.05 + ph), gl = keyed(s.glow, f, 1), ch = keyed(s.charge, f, 0), eye = keyed(s.eye, f, 0), bm = keyed(s.beam, f, 0), c = new THREE.Color(s.color ?? "#e8f0ff"), fl = 0.95 + 0.05 * Math.sin(f * 0.7 + ph);
-  for (const q of rig.spins) q.g.rotation.y = f * q.w * (s.spin ?? 1) * RAD;
+  for (const q of rig.spins) q.g.rotation.y = turnF * q.w * (s.spin ?? 1) * RAD;
   rig.petals.forEach((g) => { g.rotation.x = -eye * 1.25; });
   rig.threads.forEach((g, i) => { g.rotation.set(0.02 * Math.sin(f * 0.04 + i), 0, 0.02 * Math.cos(f * 0.033 + i * 2)); });
   rig.glass.u.uCharge.value = ch; rig.light.color.copy(c).multiplyScalar((0.15 + 1.9 * gl + 2 * ch) * fl);
   if (rig.eye) { rig.eye.uniforms.k.value = (0.5 + 1.1 * eye + 0.8 * bm + ch) * gl; rig.eye.uniforms.t.value = f; }
   if (rig.beam && rig.beamMesh) { rig.beam.uniforms.k.value = bm; rig.beam.uniforms.t.value = f; rig.beamMesh.visible = bm > 0.01; rig.beamMesh.scale.set(0.35 + 0.65 * c01(bm), Math.max(0.1, y - 0.06 * R - (s.beamY ?? 0)), 0.35 + 0.65 * c01(bm)); }
   if (rig.cor) { rig.cor.uniforms.k.value = keyed(s.corona, f, 1); rig.cor.uniforms.t.value = f; }
+  if (rig.loose) {
+    if (gone) rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).frustumCulled = false; });
+    spread(rig.loose, gone ? f - s.burst! : 0, rig.root, new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * RAD, -yaw * RAD, roll * RAD, "YXZ")));
+    if (rig.eyeMesh) rig.eyeMesh.visible = !gone;
+    if (rig.beamMesh && gone) rig.beamMesh.visible = false;
+  }
   const li = s.kind === "ring" ? 10 * eye * gl + 26 * bm : 0;
   return <>
     <group position={[x, y, z]} rotation={new THREE.Euler(pitch * RAD, -yaw * RAD, roll * RAD, "YXZ")}><primitive object={rig.root} /></group>

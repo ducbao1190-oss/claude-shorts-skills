@@ -78,6 +78,12 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   hollow?: import("./Hollow").HollowSpec[];
   /** their ships: a ring, a mother as wide as a city, small darts (Ships.tsx) */
   ships?: import("./Ships").ShipSpec[];
+  /** hundreds of small things in one go: paper sky lanterns, glass cocoons with sleepers, limp figures in the air, points of light (Swarm.tsx) */
+  swarms?: import("./Swarm").SwarmSpec[];
+  /** rain or snow that leaves the light of the shot alone (Fall.tsx); `storm` turns the look to a grey overcast */
+  fall?: import("./Fall").FallSpec;
+  /** the crystal heart of a ship, with its arteries of light (Swarm.tsx) */
+  hearts?: import("./Swarm").HeartSpec[];
   /** loose cloth on somebody's back: a torn scarf, a half cape (Cloth.tsx) */
   cloths?: import("./Cloth").ClothSpec[];
   /** loose pieces of the set made of boxes in its own block textures: a plank door that slams, a shutter, a dead torch (Pieces.tsx) */
@@ -335,6 +341,8 @@ const GAIT_MIN = 0.004, GAIT_RUN = 0.17, GAIT_JUMP = 1.5, GAIT_WARP = 1.5, GAIT_
 /** gaitSync: leg phase per frame never faster than a brisk walk / a sprint cadence (a very fast key move slides a
  *  little instead of a blur of legs) */
 const GAIT_CAD = (run: boolean) => (run ? 1.2 : 0.8);
+/** the leg phase after `dist` blocks at that speed (blocks a frame), as gaitSync has it, and how far the legs swing */
+export const strideAfter = (dist: number, speed: number, run: boolean) => { const s = Math.max(speed, 1e-4), amt = gaitAmt(s, run); return { stride: dist * Math.min(gaitRate(amt), GAIT_CAD(run) / s), amt }; };
 const gaitRun = (k: PathKey, s: number) => k.gait === "run" || (k.gait === undefined && s > GAIT_RUN);
 /** a path's state this frame: position (with jump arc), facing, look, moving, hidden, rotation. sync (gaitSync):
  *  moving also on the key frame itself, and `stride` (leg phase from the distance walked) + `speed` */
