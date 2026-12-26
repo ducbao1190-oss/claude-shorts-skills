@@ -50,10 +50,10 @@ const glaive = (): Box[] => {
 };
 const ashSpear = (): Box[] => [B("leather", [0, -1, 0], [1.1, 44, 1.1]), B("dark", [0, 20.6, 0], [1.7, 2.0, 1.7]), B("plate", [0, 25, 0], [2.2, 7, 0.8], { taper: [0.05, 0.5] }), B("trim", [0, -8, 0], [1.4, 3.6, 1.4])];
 
-const def = (reach: number, glow: string, spec: string, p: Record<Swatch, string>, boxes: () => Box[]): WeaponDef => ({ kind: "melee", reach, glow, spec, pal: p, boxes });
+const def = (reach: number, glow: string, spec: string, p: Record<Swatch, string>, boxes: () => Box[], single = false): WeaponDef => ({ kind: "melee", reach, glow, spec, pal: p, boxes, single });
 export type BellWeapon = `oath_${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7}` | "white_blade" | "white_blade_broken" | "bokken" | "hatchet" | "bell_spear" | "iron_oar" | "iron_club" | "great_glaive" | "ash_spear";
-const O = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((n) => [`oath_${n}`, def(25, "#ff3a22", "#343a4a", BLACKSTEEL, () => oath(n))])) as Record<`oath_${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7}`, WeaponDef>;
+const O = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((n) => [`oath_${n}`, def(25, "#ff3a22", "#343a4a", BLACKSTEEL, () => oath(n), true)])) as Record<`oath_${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7}`, WeaponDef>;
 export const BELL_WEAPONS: Record<BellWeapon, WeaponDef> = {
-  ...O, white_blade: def(24, "#dff2ff", "#7a8494", WHITESTEEL, () => whiteBlade(false)), white_blade_broken: def(9, "#dff2ff", "#7a8494", WHITESTEEL, () => whiteBlade(true)), bokken: def(21, "#ffd98a", "#5a4a30", WOOD, bokken),
-  hatchet: def(8, "#dbe2ea", "#8d949e", IRONWOOD, hatchet), bell_spear: def(38, "#bfe9ff", "#9fb0c0", IRONWOOD, spear), iron_oar: def(30, "#dbe2ea", "#6a6458", IRONWOOD, oar), iron_club: def(17, "#ffb03a", "#7a7e88", CLUB, club), great_glaive: def(38, "#ffd98a", "#6a7484", GLAIVE, glaive), ash_spear: def(28, "#dbe2ea", "#6a7078", IRONWOOD, ashSpear),
+  ...O, white_blade: def(24, "#dff2ff", "#7a8494", WHITESTEEL, () => whiteBlade(false), true), white_blade_broken: def(9, "#dff2ff", "#7a8494", WHITESTEEL, () => whiteBlade(true), true), bokken: def(21, "#ffd98a", "#5a4a30", WOOD, bokken, true),
+  hatchet: def(8, "#dbe2ea", "#8d949e", IRONWOOD, hatchet, true), bell_spear: def(38, "#bfe9ff", "#9fb0c0", IRONWOOD, spear), iron_oar: def(30, "#dbe2ea", "#6a6458", IRONWOOD, oar), iron_club: def(17, "#ffb03a", "#7a7e88", CLUB, club), great_glaive: def(38, "#ffd98a", "#6a7484", GLAIVE, glaive, true), ash_spear: def(28, "#dbe2ea", "#6a7078", IRONWOOD, ashSpear),
 };

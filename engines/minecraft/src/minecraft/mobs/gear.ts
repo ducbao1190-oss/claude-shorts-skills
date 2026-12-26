@@ -115,6 +115,7 @@ const buildItem = (key: string, side: "r" | "l", frame: THREE.Group, tex: Record
     if (m && (o as THREE.Mesh).isMesh) { m.userData.item = true; m.emissiveMap = m.map; m.emissive.setScalar(0); mats.push(m); }
   });
   const disp = displayed(obj, displayOf(kind, left), left), pop = new THREE.Group();
+  if (w && weaponOf(w)?.single) { obj.quaternion.setFromAxisAngle(new THREE.Vector3(1, 1, 0).normalize(), Math.PI); pop.userData.single = true; }
   pop.add(disp); pop.visible = false; frame.add(pop);
   return { pop, disp, obj, mats, kind, left, frames };
 };

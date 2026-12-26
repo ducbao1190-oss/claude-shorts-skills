@@ -13,7 +13,8 @@ export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cl
   | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt" | "hunter_bow" | "bread"
   | "old_shield" | "old_shield_3" | "old_shield_4" | "half_shield_l" | "half_shield_r" | "log" | "firewood" | "firebrand"
   | "dawn" | "dawn_off" | "longlight" | "sixlight" | "light_shield" | "paper_lantern" | "paper_lantern_off" | BellWeapon;
-export type WeaponDef = { kind: "melee" | "bow" | "shield" | "gun"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
+export type WeaponDef = { kind: "melee" | "bow" | "shield" | "gun"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[];
+  /** one sharp side (+x): the hand holds it with that side down and away, not up as the game's hold would have it */ single?: boolean };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
 const IRON: Record<Swatch, string> = { plate: "#a9b0bb", dark: "#4e545e", trim: "#8a5a34", cloth: "#b03a2a", leather: "#5a3f2b", bone: "#d9dee6", fur: "#5d5044", glow: "#ffd28a" };

@@ -64,7 +64,7 @@ export const movesAt = (acts: Act[] | undefined, frame: number): Act | undefined
 
 const UPPER = 4, FORE = 6;
 /** the arm: turned from the shoulder so that the fist is on the point; the elbow bends as far as it must, and hangs down and out */
-const armTo = (side: 1 | -1, sh: THREE.Vector3, to: V3): { e: V3; elbow: number } => {
+const armTo = (side: 1 | -1, sh: THREE.Vector3, to: V3): { e: V3; elbow: number; fore: THREE.Vector3 } => {
   const d = new THREE.Vector3(...to).sub(sh), D = Math.min(UPPER + FORE - 0.05, Math.max(2.6, d.length() * 16)), dir = d.normalize();
   const bend = -(Math.PI - Math.acos(Math.max(-1, Math.min(1, (UPPER * UPPER + FORE * FORE - D * D) / (2 * UPPER * FORE))))), beta = Math.asin(Math.min(1, (FORE * Math.sin(-bend)) / D));
   // the plane of the bend: the elbow away from the body and down; for a raised hand out and forward, for a low one more to the back,
@@ -76,7 +76,46 @@ const armTo = (side: 1 | -1, sh: THREE.Vector3, to: V3): { e: V3; elbow: number 
   const Y = up.clone().negate(), X = x.clone(), Z = new THREE.Vector3().crossVectors(X, Y);
   const e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z), "ZYX");
   // body space (y up, z forward) to the model's (y down, z back)
-  return { e: [e.x, -e.y, -e.z], elbow: bend };
+  return { e: [e.x, -e.y, -e.z], elbow: bend, fore: dir.clone().multiplyScalar(D).addScaledVector(up, -UPPER).normalize() };
+};
+/** the tip of the blade, seen by one who does not turn with the shoulders */
+const tipAt = (t: Track, x: number) => { const v = at(t, x), b = at(t, x + LEAD); return new THREE.Vector3(v[3], v[4], v[5]).normalize().multiplyScalar(1.1).add(new THREE.Vector3(v[0], v[1], v[2])).applyAxisAngle(UP, b[18] + b[19]); };
+const UP = new THREE.Vector3(0, 1, 0), STEP = 0.5, SOFT = 1.7;
+type Roll = { ref: THREE.Vector3[]; ang: number[]; f0: number };
+const rolls = new WeakMap<MoveKey[], Roll>();
+/** how the blade is rolled about its own length through the whole fight: held, the sharp side goes on from the forearm, away from the
+ *  holder; in a cut it looks the way the blade travels. One smooth angle, measured from a side that never turns of itself. */
+const rollOf = (a: Act, t: Track, sh: THREE.Vector3): Roll => {
+  const got = rolls.get(a.keys!);
+  if (got) return got;
+  const f0 = t.f[0], n = Math.ceil((t.f[t.f.length - 1] - f0) / STEP) + 1, ref: THREE.Vector3[] = [], raw: number[] = [], w: number[] = [];
+  let last = new THREE.Vector3(), now = 0;
+  for (let i = 0; i < n; i++) {
+    const x = f0 + i * STEP, v = at(t, x), b = at(t, x + LEAD), whole = b[18] + b[19], own = new THREE.Vector3(v[3], v[4], v[5]).normalize(), blade = own.clone().applyAxisAngle(UP, whole);
+    const flat = (q: THREE.Vector3) => q.addScaledVector(blade, -q.dot(blade));
+    let side = flat(armTo(-1, sh, [v[0], v[1], v[2]]).fore.add(new THREE.Vector3(0, -0.25, 0.12)).applyAxisAngle(UP, whole)), sure = side.length();
+    if ((a.cuts ?? []).some(([c0, c1]) => x >= c0 && x <= c1)) {
+      const go = flat(tipAt(t, x + 0.4).sub(tipAt(t, x - 0.4)));
+      if (go.length() > 0.12) { sure = 1 + 14 * go.length(); side = go; }
+    }
+    ref.push(i ? flat(ref[i - 1].clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(last, blade))).normalize() : side.clone().normalize());
+    const ang = Math.atan2(new THREE.Vector3().crossVectors(ref[i], side).dot(blade), ref[i].dot(side));
+    now += Math.atan2(Math.sin(ang - now), Math.cos(ang - now)) * Math.min(1, sure * 1.6);
+    raw.push(now); w.push(sure); last = blade;
+  }
+  const R = Math.ceil((3 * SOFT) / STEP), ang = raw.map((_, i) => {
+    let p = 0, q = 0;
+    for (let j = -R; j <= R; j++) { const k = Math.max(0, Math.min(n - 1, i + j)), g = Math.exp(-0.5 * ((j * STEP) / SOFT) ** 2) * (0.1 + w[k]); p += g * raw[k]; q += g; }
+    return p / q;
+  });
+  const out: Roll = { ref, ang, f0 };
+  rolls.set(a.keys!, out);
+  return out;
+};
+/** the way the sharp side looks at key frame x, in the shoulders' own space */
+const edgeOf = (r: Roll, x: number, blade: THREE.Vector3, whole: number): V3 => {
+  const n = r.ang.length, u = Math.max(0, Math.min(n - 1, (x - r.f0) / STEP)), i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, i + 1), k = u - i, e = r.ref[i].clone().lerp(r.ref[j], k).applyAxisAngle(UP, -whole);
+  return e.addScaledVector(blade, -e.dot(blade)).normalize().applyAxisAngle(blade, r.ang[i] + (r.ang[j] - r.ang[i]) * k).toArray() as V3;
 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), soft = (v: number, m: number) => m * Math.tanh(v / m);
 
@@ -90,14 +129,15 @@ export const movesPose = (a: Act, frame: number, armY: number): ActOffsets => {
     body: { dy: -sink + life * 0.5, pitch: lean + life, roll: tilt, yaw: whole, fwd, lat: side },
     look: { yaw: soft(-wrap(whole), 1.15) + hd[0], pitch: soft(-lean * 0.75, 0.7) + hd[1], w: 1 },
     digits: { rThumb: 0, lThumb: 0, rFinger: 0, lFinger: 0 },
-    wrist: blade.toArray() as V3, foot: a.stride ? undefined : { spin, r: v.slice(10, 13) as V3, l: v.slice(13, 16) as V3 },
+    wrist: blade.toArray() as V3, edge: edgeOf(rollOf(a, t, sh(-1)), frame - a.f, blade, whole), foot: a.stride ? undefined : { spin, r: v.slice(10, 13) as V3, l: v.slice(13, 16) as V3 },
   };
 };
 
 /** the way a blade points in the hand frame when the game holds it: up the diagonal of the item */
-const ALONG = new THREE.Vector3(1, 1, 0).transformDirection(displayed(new THREE.Group(), DISPLAY.handheld, false).matrix);
-/** turn what the right hand holds about the fist until it points along `dir` (body space); without `dir` it goes back to the game's hold */
-export const turnHeld = (low: THREE.Object3D | undefined, bendAt: number, root: THREE.Object3D, dir?: V3) => {
+const SHOWN = displayed(new THREE.Group(), DISPLAY.handheld, false).matrix, ALONG = new THREE.Vector3(1, 1, 0).transformDirection(SHOWN), EDGE = new THREE.Vector3(1, -1, 0).transformDirection(SHOWN);
+const basis = (y: THREE.Vector3, x: THREE.Vector3) => { const X = x.clone().addScaledVector(y, -x.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(X, y, new THREE.Vector3().crossVectors(X, y)); };
+/** turn what the right hand holds about the fist until it points along `dir` with its sharp side to `edge` (body space); without `dir` it goes back to the game's hold */
+export const turnHeld = (low: THREE.Object3D | undefined, bendAt: number, root: THREE.Object3D, dir?: V3, edge?: V3) => {
   for (const frame of low?.children ?? []) {
     const u = frame.userData as { rest?: THREE.Matrix4 };
     if (frame.name !== "hand_r" || (!dir && !u.rest)) continue;
@@ -105,8 +145,8 @@ export const turnHeld = (low: THREE.Object3D | undefined, bendAt: number, root: 
     frame.matrix.copy(u.rest);
     if (dir) {
       low!.updateWorldMatrix(true, false);
-      const rest = ALONG.clone().transformDirection(u.rest), want = new THREE.Vector3(dir[0], -dir[1], -dir[2]).transformDirection(root.matrixWorld).transformDirection(new THREE.Matrix4().copy(low!.matrixWorld).invert());
-      const p = 9 - bendAt, q = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(rest, want));
+      const inv = new THREE.Matrix4().copy(low!.matrixWorld).invert(), into = (d: V3) => new THREE.Vector3(d[0], -d[1], -d[2]).transformDirection(root.matrixWorld).transformDirection(inv), rest = ALONG.clone().transformDirection(u.rest), want = into(dir);
+      const p = 9 - bendAt, q = edge ? basis(want, into(edge)).multiply(basis(rest, EDGE.clone().multiplyScalar(frame.children.some((c) => c.visible && c.userData.single) ? -1 : 1).transformDirection(u.rest)).transpose()) : new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(rest, want));
       frame.matrix.makeTranslation(0, p, 0).multiply(q).multiply(new THREE.Matrix4().makeTranslation(0, -p, 0)).multiply(u.rest);
     }
     frame.matrixWorldNeedsUpdate = true;

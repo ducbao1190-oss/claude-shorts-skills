@@ -258,8 +258,8 @@ export type ActOffsets = {
   digits: { rThumb: number; lThumb: number; rFinger: number; lFinger: number };
   /** itw-04: head roll (rad, + = tilts to its left), the sniff tilt */
   headRoll?: number;
-  /** moves: the way the blade points (body space), and where the feet stand [left, forward, height] round the path's spot turned by `spin` */
-  wrist?: [number, number, number]; foot?: { spin: number; r: [number, number, number]; l: [number, number, number] };
+  /** moves: the way the blade points and the way its sharp side looks (body space), and where the feet stand [left, forward, height] round the path's spot turned by `spin` */
+  wrist?: [number, number, number]; edge?: [number, number, number]; foot?: { spin: number; r: [number, number, number]; l: [number, number, number] };
 };
 
 // ------------------------------------------------------------------ geometry

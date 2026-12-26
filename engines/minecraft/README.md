@@ -257,7 +257,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   `keys: [{f, hand, blade, two, left, foot_r, foot_l, lean, tilt, turn, spin, sink, fwd, side, head, hit}]`: the place of the right
   fist and the way the blade points, the left fist (`two: 1` = both on the hilt), where each foot stands `[left, forward, height]`,
   and what hips, chest and head do (blocks and radians, in the fighter's own space: x = its left, y = up, z = forward). A key keeps
-  what it does not name from the key before; `hit: true` is reached at full speed and stops dead. `cuts: [[from, to]]` = the frames
+  what it does not name from the key before; `hit: true` is reached at full speed and stops dead. The sharp side looks after itself:
+  away from the holder while the blade is held, the way it travels in a cut. `cuts: [[from, to]]` = the frames
   on which the blade draws its trail. `stride: true` = only from the hips up: the legs walk or run as the path has them (a charge
   with the blade trailing behind). `ring: false` on a `hit` effect leaves only the sparks.
 - Coat tails, tied hair and small bells on sculpted clothes swing (`mobs/swing.ts`, in shots with `fluidActs`): they hang from a

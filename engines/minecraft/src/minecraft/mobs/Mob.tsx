@@ -658,7 +658,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     }
     syncGear(built.parts, model, gear, actHandKeys(rs.hands), rs.block, !!held);
     const rBend = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
-    if (rBend) turnHeld(rBend.low, rBend.at, built.root, ac?.wrist);
+    if (rBend) turnHeld(rBend.low, rBend.at, built.root, ac?.wrist, ac?.edge);
     if (hs.banner) {
       hs.banner.obj.visible = rs.captain;
       // BannerRenderer's flag sway, plus a little drag from the walk
@@ -887,7 +887,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       poseMob(model, built.parts, atV, yawRad, { ...pose, frame: s, age: pose.age - ((frame - s) * 20) / 30 }, acS, acS?.body.pitch ?? 0);
       if (model.rig === "illager") poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action, acS);   // its arms are posed there
       const rb = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
-      if (rb) turnHeld(rb.low, rb.at, built.root, acS?.wrist);
+      if (rb) turnHeld(rb.low, rb.at, built.root, acS?.wrist, acS?.edge);
       // the body as it was at s: this frame's placement moved by the acting body offsets' change
       const d = { fwd: (acS?.body.fwd ?? 0) - (b0?.fwd ?? 0), lat: (acS?.body.lat ?? 0) - (b0?.lat ?? 0), dy: (acS?.body.dy ?? 0) - (b0?.dy ?? 0),
         yaw: (acS?.body.yaw ?? 0) - (b0?.yaw ?? 0), pitch: (acS?.body.pitch ?? 0) - (b0?.pitch ?? 0), roll: (acS?.body.roll ?? 0) - (b0?.roll ?? 0) };
@@ -910,7 +910,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     for (const [o, r, p] of saved) { o.rotation.copy(r); o.position.copy(p); }
     built.root.updateMatrixWorld(true);
     const rb = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
-    if (rb) { turnHeld(rb.low, rb.at, built.root, ac?.wrist); built.root.updateMatrixWorld(true); }
+    if (rb) { turnHeld(rb.low, rb.at, built.root, ac?.wrist, ac?.edge); built.root.updateMatrixWorld(true); }
     mesh.visible = true;
   });
   return (
