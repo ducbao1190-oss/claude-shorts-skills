@@ -32,6 +32,8 @@ import { blinkLid, syncBlink } from "./blink";
 import { TORCH_KEY } from "../props/Torch";
 import { pxOfHeight, useFrameSize } from "../frame";
 import { carriedAt, feetAt, plantLegs } from "./feet";
+import { swingCloth } from "./swing";
+import { smoothPathAt } from "../smoothMove";
 import type { PathKey } from "../direction";
 import { buildFaceRig, readFace, syncFaceRig, type FaceRig, type FaceState } from "./face";
 
@@ -837,6 +839,22 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     if (model.rig !== "humanoid" || model.tex[1] !== 64) return;
     const lid = blinkLid(pose.acts, frame);
     if (lid > 0 || built.blink.skins) syncBlink(built.parts.get(model.head), built.skin0, lid, built.blink);
+  });
+  // hanging cloth and hair (mobs/swing.ts): Actors.tsx runs it once the clothes are on
+  useLayoutEffect(() => {
+    const host = built.parts as unknown as { _swing?: () => void };
+    if (model.rig !== "humanoid" || !pose.fluid) { host._swing = undefined; return; }
+    host._swing = () => swingCloth(built.parts, built.root, frame, pose.seed, (s) => {
+      const p = pose.path?.length ? smoothPathAt(pose.path, s) : null, y = p?.facing !== undefined ? (-p.facing * Math.PI) / 180 : yawRad, v = p ? new THREE.Vector3(...p.at) : atV;
+      const a = mobActs(model, built.parts, v, y, pose.acts, s, pose.fluid), b = a?.body, age = pose.age - ((frame - s) * 20) / 30;
+      const stride = p?.stride === undefined ? undefined : p.stride + (pose.phase0 ?? 0), w = Math.min(1, (p?.amt ?? 0) / 0.5), rk = p?.runK ?? 0, sin = Math.sin((stride ?? 0) * 0.6662);
+      poseMob(model, built.parts, v, y, { ...pose, frame: s, age, ...(p ? { action: p.moving ? (p.gait === "run" ? "run" : "walk") : "idle", stride, amt: p.amt, runK: p.runK } : {}) } as MobPose, a, b?.pitch ?? 0);
+      const yw = y + (b?.yaw ?? 0), fwd = b?.fwd ?? 0, lat = b?.lat ?? 0, c = Math.cos(y), n = Math.sin(y), t = p?.tilt ?? tilt ?? [0, 0];
+      built.root.updateMatrix();
+      return new THREE.Matrix4().compose(new THREE.Vector3(v.x + n * fwd + c * lat, v.y + (b?.dy ?? 0) + (0.03 + 0.04 * rk) * w * sin * sin, v.z + c * fwd - n * lat), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yw, 0)), new THREE.Vector3(...sc))
+        .multiply(new THREE.Matrix4().makeTranslation(0, hip, 0)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((t[0] * Math.PI) / 180 + (b?.pitch ?? 0) + (0.2 * rk + 0.03) * w, 0, (t[1] * Math.PI) / 180 + (b?.roll ?? 0) + 0.035 * w * sin)))
+        .multiply(new THREE.Matrix4().makeTranslation(0, -hip, 0)).multiply(built.root.matrix);
+    });
   });
   useLayoutEffect(() => { if (pose.ink || built.root.userData.inkU) inkLine(built.root, pose.ink); });
   // combat (mobs/combat.ts): parry sparks and landing dust, and the slash trail (the blade re-posed on the strike's

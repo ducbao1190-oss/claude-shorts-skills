@@ -86,11 +86,11 @@ export const movesPose = (a: Act, frame: number, armY: number): ActOffsets => {
   const hilt = new THREE.Vector3(...hand).addScaledVector(blade, -0.17), left = new THREE.Vector3(v[7], v[8], v[9]).lerp(hilt, two);
   const sh = (s: 1 | -1) => new THREE.Vector3((s * 5) / 16, 1.5 - armY / 16, 0), R = armTo(-1, sh(-1), hand), L = armTo(1, sh(1), left.toArray() as V3), whole = turn + spin, toe = soft(turn * 0.85, 1.1);
   return {
-    r: R.e, l: L.e, rW: 1, lW: 1, rE: R.elbow, lE: L.elbow, head: [0, 0], headRoll: hd[2] - soft(tilt, 0.6) * 0.5, rLeg: [0, toe, 0], lLeg: [0, toe, 0], rKn: 0, lKn: 0, legW: 1,
+    r: R.e, l: L.e, rW: 1, lW: 1, rE: R.elbow, lE: L.elbow, head: [0, 0], headRoll: hd[2] - soft(tilt, 0.6) * 0.5, rLeg: [0, toe, 0], lLeg: [0, toe, 0], rKn: 0, lKn: 0, legW: a.stride ? 0 : 1,
     body: { dy: -sink + life * 0.5, pitch: lean + life, roll: tilt, yaw: whole, fwd, lat: side },
     look: { yaw: soft(-wrap(whole), 1.15) + hd[0], pitch: soft(-lean * 0.75, 0.7) + hd[1], w: 1 },
     digits: { rThumb: 0, lThumb: 0, rFinger: 0, lFinger: 0 },
-    wrist: blade.toArray() as V3, foot: { spin, r: v.slice(10, 13) as V3, l: v.slice(13, 16) as V3 },
+    wrist: blade.toArray() as V3, foot: a.stride ? undefined : { spin, r: v.slice(10, 13) as V3, l: v.slice(13, 16) as V3 },
   };
 };
 

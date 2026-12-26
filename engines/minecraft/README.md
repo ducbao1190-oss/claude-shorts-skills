@@ -258,7 +258,11 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   fist and the way the blade points, the left fist (`two: 1` = both on the hilt), where each foot stands `[left, forward, height]`,
   and what hips, chest and head do (blocks and radians, in the fighter's own space: x = its left, y = up, z = forward). A key keeps
   what it does not name from the key before; `hit: true` is reached at full speed and stops dead. `cuts: [[from, to]]` = the frames
-  on which the blade draws its trail. `ring: false` on a `hit` effect leaves only the sparks.
+  on which the blade draws its trail. `stride: true` = only from the hips up: the legs walk or run as the path has them (a charge
+  with the blade trailing behind). `ring: false` on a `hit` effect leaves only the sparks.
+- Coat tails, tied hair and small bells on sculpted clothes swing (`mobs/swing.ts`, in shots with `fluidActs`): they hang from a
+  hinge, lag behind a turn, stand out in a run and lift in a fall. Give a box in `mobs/armor3d.ts` a `hang`
+  (`{at, len, x, z, leg, after}`) to make it do the same.
 - `ink: { "px": 2.6 }` on a direction draws a dark outline round every figure and weapon. Boxes in `mobs/armor3d.ts`
   take `pat` (a woven pattern in the game's own square pixels: ripple, waves, snow, bamboo, thunder, arrows, plum, gold,
   shell, cloud) and `to` (the
@@ -308,7 +312,8 @@ Camera keys (`cam`) and a few shot fields give the fight its film language (`src
   coloured light and fog, a key and a rim on the figures, sharp shadows, a painted sky with sun shafts, soft
   backgrounds, and motion blur of the camera and of every arm, blade and body. Use it without `grade`; `sunAim` turns the sun,
   `faceLight` (default 1) lifts the key light on the figures when they stand against a bright gate or sun.
-  `faceColor` tints that light: a cold blue keeps ice and snow white at sunset. `hour: "dawn"` swaps the set's
+  `faceColor` tints that light: a cold blue keeps ice and snow white at sunset. `hour: "afterglow"` is a night with the last
+  of the sunset low behind the trees, warm against cold. `hour: "dawn"` swaps the set's
   sky for a pale gold and rose first light.
 - `timeScale`: slow motion, [frame, speed] keys in output frames. Everything else in the shot is keyed in story frames,
   so the camera, mobs, acts and effects slow down together.

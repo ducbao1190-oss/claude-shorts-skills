@@ -263,7 +263,7 @@ const MobActor: React.FC<{ m: CompiledWorld["mobs"][number]; lw: LoadedWorld; ag
   const partsRef = useRef<Map<string, THREE.Group> | null>(null);
   const onParts = useCallback((parts: Map<string, THREE.Group>) => { partsRef.current = parts; if (glow && model) parts.get(model.head)?.add(glow); reg?.(m.id, parts); }, [glow, model, reg, m.id]);
   const armorOn = !!cue?.armor || !!cue?.backHouse || !!partsRef.current;
-  useLayoutEffect(() => { if (partsRef.current) syncArmor(partsRef.current, cue?.armor); });
+  useLayoutEffect(() => { if (partsRef.current) { syncArmor(partsRef.current, cue?.armor); (partsRef.current as unknown as { _swing?: () => void })._swing?.(); } });
   if (glow) {
     glow.position.y = cue?.glowDy ?? 0;
     const k = Math.max(0, Math.min(1.15, cue?.glow ?? 0));

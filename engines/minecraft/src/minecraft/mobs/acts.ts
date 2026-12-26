@@ -225,7 +225,7 @@ export type Act = {
    *  slash hit, 3 parry and knockback, 4 jump slash), false = none */
   hitstop?: false | number;
   /** moves: the key poses (`f` counted from the act's own), and the frames [from, to] on which the blade draws a trail */
-  keys?: MoveKey[]; cuts?: [number, number][];
+  keys?: MoveKey[]; cuts?: [number, number][]; /** moves: only from the hips up; the legs walk or run as the path has them */ stride?: boolean;
   /** swordSlash: one flowing movement: a longer wind-up, a strike that gathers speed through the contact, a soft way out */
   flow?: boolean;
 };

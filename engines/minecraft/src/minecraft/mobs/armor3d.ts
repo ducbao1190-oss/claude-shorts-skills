@@ -13,8 +13,9 @@ export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" 
 export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm", "void", "overlord", "hero", "hero_dark", "dawn", "dawn_plain", "vesper", "bastion", ...BELL_TIERS];
 export const isSculpted = (t: string): t is SculptedTier => (SCULPTED as string[]).includes(t);
 
+import type { Hang, Hung } from "./swing";
 import { PATTERN_RES, paintPattern, type Pattern } from "./wagara";
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 export type Swatch = "plate" | "dark" | "trim" | "cloth" | "leather" | "bone" | "fur" | "glow";
 /** at: the centre; size; rot (rad); edge: a trim-coloured rim painted round every face, or only along the bottom (a hem) */
 export type Box = { m: Swatch; at: V3; size: V3; rot?: V3; edge?: "rim" | "hem"; seg?: 0 | 1 | 2;
@@ -22,7 +23,8 @@ export type Box = { m: Swatch; at: V3; size: V3; rot?: V3; edge?: "rim" | "hem";
   taper?: [number, number];
   /** painted evenly from end to end: for a long shape made of several boxes in a row */ flat?: boolean;
   /** the colour its lower (+y) end runs into: dyed hair, a dipped hem */ to?: string;
-  /** a woven pattern, drawn finely over the cloth (mobs/wagara.ts) */ pat?: Pattern };
+  /** a woven pattern, drawn finely over the cloth (mobs/wagara.ts) */ pat?: Pattern;
+  /** it swings from a hinge (mobs/swing.ts); boxes with the same one move together */ hang?: Hang };
 /** arm = both arms (written for the left one, mirrored); arm_l / arm_r = more on that arm only, each in its own space */
 export type PartBoxes = Partial<Record<"head" | "body" | "arm" | "leg" | "arm_l" | "arm_r", Box[]>>;
 type Fit = { hy: number; bz: number };
@@ -498,7 +500,20 @@ export const buildSculpted = (parts: Map<string, THREE.Group>, tier: SculptedTie
       const list = boxes.filter((x) => (x.seg ?? 0) === seg);
       if (!list.length) continue;
       const host = seg === 0 || !b ? grp : seg === 1 ? b.mid : b.low;
-      for (const mesh of sculpt(list, PAL[tier], SPEC[tier] ?? (tier === "warlord" || tier === "void" || tier === "overlord" ? "#6a5a58" : "#8d8a84"), seed + seg * 31)) { host.add(mesh); out.push({ pn, mesh }); }
+      const spec = SPEC[tier] ?? (tier === "warlord" || tier === "void" || tier === "overlord" ? "#6a5a58" : "#8d8a84"), hinges = new Map<Hang, THREE.Group>();
+      for (const hang of new Set(list.map((x) => x.hang))) for (const mesh of sculpt(list.filter((x) => x.hang === hang), PAL[tier], spec, seed + seg * 31)) {
+        out.push({ pn, mesh });
+        if (!hang) { host.add(mesh); continue; }
+        // a hinge: the mesh keeps its place, the group turns about the hinge (a chain's next hinge is inside the one before)
+        let g = hinges.get(hang);
+        if (!g) {
+          hinges.set(hang, (g = new THREE.Group()));
+          const up = hang.after && hinges.get(hang.after), o = up ? hang.after!.at : [0, 0, 0];
+          g.position.set(hang.at[0] - o[0], hang.at[1] - o[1], hang.at[2] - o[2]); (up || host).add(g);
+        }
+        mesh.position.set(-hang.at[0], -hang.at[1], -hang.at[2]); g.add(mesh);
+        ((grp.userData.hung as Hung[] | undefined) ?? (grp.userData.hung = [] as Hung[])).push({ hang, group: g, mesh });
+      }
     }
   };
   const flip = (l: Box[]) => l.map((b) => both(b)[1]);

@@ -57,10 +57,17 @@ const DAWN: VividLook = {
   key: ["#fff1e2", 0.85], rim: ["#ffdcb0", 1.7],
   hor: "#ffe2b4", mid: "#f3bdb6", top: "#7fa6da", cloud: "#fff2e0", shade: "#c79fb4", sun: "#fff2cc", cover: 0.55, rays: 0.36, bloom: 0.6,
 };
+// night with the last of the sunset low in the sky: a rose and amber band behind dark firs, blue above; warm against cold
+const AFTERGLOW: VividLook = {
+  ...NIGHT,
+  light: { ...NIGHT.light, sky: "#1a2760", fog: "#5a4d88", hemiSky: "#b4bcff", hemiGround: "#4a4468" },
+  atmo: { ...NIGHT.atmo, color: "#5c4f8c", density: 0.0085 },
+  rim: ["#ff9a78", 1.7], hor: "#f08a5e", mid: "#54438c", top: "#0e194c", cloud: "#d98a94", shade: "#46407e",
+};
 const TABLE: Partial<Record<CompiledWorld["sky"]["preset"], VividLook>> = { day: DAY, sunset: SUNSET, night: NIGHT, nether: NETHER };
 /** the look for a sky preset; null (cave, end) = the shot keeps the normal finish */
-export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"], haze = 1, hour?: "dawn"): VividLook | null => {
-  const v = style === "vivid" ? (hour === "dawn" ? DAWN : TABLE[preset]) ?? null : null;
+export const vividFor = (style: string | undefined, preset: CompiledWorld["sky"]["preset"], haze = 1, hour?: "dawn" | "afterglow"): VividLook | null => {
+  const v = style === "vivid" ? (hour === "dawn" ? DAWN : hour === "afterglow" ? AFTERGLOW : TABLE[preset]) ?? null : null;
   if (!v || haze === 1) return v;
   // a big set: the same air, thinner, so a far wall or mountain still reads
   const h = Math.max(0.05, haze);

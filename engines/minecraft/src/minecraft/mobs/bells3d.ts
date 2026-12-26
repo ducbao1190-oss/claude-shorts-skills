@@ -7,6 +7,7 @@ import type { ArmorPiece } from "./armor";
 import * as THREE from "three";
 import type { Box, PartBoxes, Swatch } from "./armor3d";
 import type { Pattern } from "./wagara";
+import type { Hang } from "./swing";
 
 type Seven = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type BellTier = `ronin_${Seven}` | `ronin_bare_${Seven}` | "white_mask" | "white_robe" | "old_master" | "woodcutter" | "storm_lancer" | "boatman" | "potter" | "iron_monk" | "red_general" | "ashigaru" | "potter_girl";
@@ -36,10 +37,10 @@ export const BELL_PAL: Record<BellTier, Record<Swatch, string>> = {
 /** cloth and straw do not shine; lacquered plates do, a little */
 export const BELL_SPEC = Object.fromEntries(Object.keys(BELL_PAL).map((t) => [t, t === "red_general" || t === "ashigaru" || t === "storm_lancer" ? "#2c2a28" : "#0c0b0a"])) as Record<BellTier, string>;
 /** one small bell on its cord: hangs down from `at` */
-const bell = ([x, y, z]: V3, s = 1, tilt = 0): Box[] => [
+const bell = ([x, y, z]: V3, s = 1, tilt = 0, hang: Hang = { at: [x, y, z], len: 3.6 * s, x: z < -2 ? [-0.7, 0.05] : [-0.5, 0.5], z: x > 4 ? [-0.05, 0.7] : x < -4 ? [-0.7, 0.05] : [-0.4, 0.4], w: 15, g: 0.85 }): Box[] => [
   B("fur", [x, y + 0.5 * s, z], [0.5 * s, 1.4 * s, 0.5 * s]), B("trim", [x, y + 1.35 * s, z], [1.0 * s, 0.6 * s, 1.0 * s]), B("trim", [x, y + 2.35 * s, z], [2.3 * s, 1.9 * s, 2.3 * s], { rot: [0, 0, tilt], taper: [1.12, 1.12] }),
   B("trim", [x, y + 3.45 * s, z], [2.9 * s, 0.55 * s, 2.9 * s]), B("glow", [x, y + 2.3 * s, z], [2.55 * s, 0.35 * s, 2.55 * s]), B("dark", [x, y + 3.95 * s, z], [0.8 * s, 0.7 * s, 0.8 * s]),
-];
+].map((b): Box => ({ ...b, hang }));
 const BELL_AT: V3[] = [[5.0, 10.6, -1.7], [5.2, 11.6, 0.8], [4.1, 12.0, -2.9], [4.9, 13.8, -0.6], [1.6, 11.7, -3.4], [4.7, 12.4, 2.7], [2.9, 14.4, -3.6]];
 
 /** a crossed collar, seen from the front: the left side lies over the right */
@@ -89,7 +90,10 @@ const tuft = (m: Swatch = "dark"): Box[] => ([[0, -9.35, 0.2, 8.0, 1.2, 8.0], [-
 const coat = (m: Swatch, pat: Pattern, to: string | undefined, band: Swatch, len = 15.5, flare = 0.13): Box[] => {
   const up = 10.6, low = len - up; return [
     B(m, [0, up / 2 - 0.4, 2.95], [9.9, up + 0.4, 0.7], { pat }), ...both(B(m, [4.75, up / 2 - 0.2, 0.2], [0.7, up, 5.4], { pat })), ...both(B(m, [3.35, up / 2 - 0.1, -2.85], [2.9, up + 0.2, 0.7], { pat })), ...both(B(m, [3.1, -0.45, 0], [4.1, 0.7, 6.3], { pat })),
-    B(m, [0, up + low / 2 - 0.2, 3.2 + low * flare * 0.5], [10.2, low + 0.5, 0.7], { rot: [flare, 0, 0], pat: { ...pat, hem: pat.hem ?? undefined }, to }), ...both(B(m, [4.95 + low * flare * 0.5, up + low / 2 - 0.2, 0.3], [0.7, low + 0.5, 5.9], { rot: [0, 0, -flare], pat, to })), ...both(B(m, [3.6 + low * 0.05, up + low / 2 - 0.2, -3.0 - low * flare * 0.4], [2.9, low + 0.5, 0.7], { rot: [-flare * 0.8, 0, -0.08], pat, to })),
+    // the lower half hangs from the belt: a back, two sides, two fronts, each on its own hinge
+    B(m, [0, up + low / 2 - 0.2, 3.2 + low * flare * 0.5], [10.2, low + 0.5, 0.7], { rot: [flare, 0, 0], pat, to, hang: { at: [0, up - 0.3, 3.0], len: low, x: [0, 1.25], z: [-0.16, 0.16], leg: "back", w: 11 } }),
+    ...both(B(m, [4.95 + low * flare * 0.5, up + low / 2 - 0.2, 0.3], [0.7, low + 0.5, 5.9], { rot: [0, 0, -flare], pat, to })).map((b, i): Box => ({ ...b, hang: { at: [i ? -4.8 : 4.8, up - 0.3, 0.3], len: low, x: [-0.2, 0.3], z: i ? [-1.0, 0] : [0, 1.0], w: 12 } })),
+    ...both(B(m, [3.6 + low * 0.05, up + low / 2 - 0.2, -3.0 - low * flare * 0.4], [2.9, low + 0.5, 0.7], { rot: [-flare * 0.8, 0, -0.08], pat, to })).map((b, i): Box => ({ ...b, hang: { at: [i ? -3.5 : 3.5, up - 0.3, -2.9], len: low, x: [-1.2, 0], z: [-0.2, 0.2], leg: i ? "r" : "l", w: 12 } })),
     ...both(B(band, [1.75, up / 2 - 0.2, -3.05], [0.8, up + 0.6, 0.6], { rot: [0, 0, 0.0] })), B(band, [0, -0.5, 2.7], [4.6, 1.1, 1.3]), ...both(B(band, [2.1, -0.75, 0], [0.9, 0.7, 5.6])),
   ];
 };
@@ -116,9 +120,11 @@ const ronin = (n: number, bare = false): Set => ({
   boots: { body: [B("bone", [-0.6, 4.4, 4.7], [1.5, 19.5, 0.9], { rot: [0, 0, 0.72] }), B("fur", [5.0, -0.6, 4.75], [1.9, 3.6, 1.3], { rot: [0, 0, 0.72] }), B("bone", [3.4, 0.9, 4.7], [2.9, 0.7, 1.6], { rot: [0, 0, 0.72] })] },
 });
 const FROST = "#a9dcff", SNOW: Pattern = { k: "snow", c: "#8fb6e6", s: 4.6 };
+/** a tied tail of hair in two links */
+const TAIL: Hang = { at: [0, -7.4, 5.9], len: 5.8, x: [-0.05, 1.5], z: [-0.8, 0.8], w: 13 }, TAIL2: Hang = { at: [0, -1.8, 6.1], len: 6.4, x: [-0.05, 1.7], z: [-1.0, 1.0], w: 9.5, after: TAIL };
 const hairBlack = (): Box[] => [...hairLow({ to: FROST, back: 7.2, side: 8.4, fringe: [[-3.5, 4.6, 0.12], [-2.3, 2.8, 0.24], [-1.0, 2.4, 0.4], [1.2, 2.6, -0.42], [2.5, 2.8, -0.24], [3.6, 4.9, -0.12]] }), ...[-2.6, 0, 2.6].map((x): Box => lock([x, -8.3, -1.6], 5.2, 3.0, [1.75, 0, -0.1 * x], undefined, "dark", 1.8)),
   // tied high, a long tail down the back
-  B("fur", [0, -7.4, 5.4], [2.6, 1.8, 1.8]), ...([[0, 12.5, 0.2, 0], [-1.0, 10.4, 0.34, 0.12], [1.0, 11.2, 0.3, -0.12], [-0.4, 8.0, 0.5, 0.05], [0.5, 7.2, 0.62, -0.08]] as const).map(([x, len, rx, rz]): Box => lock([x, -7.6, 6.2], len, 2.4, [rx, 0, rz], FROST, "dark", 1.7)), ...both(B("fur", [0.9, -4.0, 6.4], [0.5, 5.4, 0.5], { rot: [0.3, 0, -0.18] }))];
+  B("fur", [0, -7.4, 5.4], [2.6, 1.8, 1.8]), ...([[0, 6.6, 0.2, 0], [-1.0, 6.2, 0, 0], [1.0, 6.4, 0, 0], [-0.4, 6.4, 0.5, 0], [0.5, 5.6, 0.62, 0]] as const).map(([x, len, rx, rz]): Box => ({ ...lock([x, -7.6, 6.2], len, 2.4, [rx, 0, rz], FROST, "dark", 1.7), hang: TAIL })), ...([[0, 6.6], [-1.0, 4.6], [1.0, 5.4]] as const).map(([x, len]): Box => ({ ...lock([x * 0.9, -2.0, 6.2], len, 2.2, [0, 0, 0], FROST, "dark", 1.5), hang: TAIL2 })), ...both(B("fur", [0.9, -4.0, 6.4], [0.5, 5.4, 0.5], { rot: [0.3, 0, -0.18], hang: TAIL }))];
 /** the mask: smooth pale wood, two narrow cuts for the eyes with nothing painted round them, one red stroke down the left side */
 const mask = (): Box[] => [B("bone", [0, -4.5, -4.75], [8.2, 7.0, 1.3], { taper: [0.86, 0.9] }), B("bone", [0, -0.2, -4.7], [7.2, 2.6, 1.3], { taper: [0.6, 0.8] }), ...both(B("bone", [3.9, -2.6, -4.2], [0.9, 5.4, 1.6])), B("bone", [0, -4.3, -5.5], [5.4, 5.6, 0.7], { taper: [0.7, 0.8] }), B("bone", [0, -3.5, -5.95], [1.1, 2.6, 0.6], { taper: [1.3, 1] }),
   ...both(B("dark", [2.0, -4.7, -5.72], [2.3, 0.55, 0.5], { rot: [0, 0, 0.1] })), B("fur", [2.7, -2.2, -5.62], [0.6, 3.6, 0.5], { rot: [0, 0, -0.1] }), ...both(B("fur", [4.55, -4.6, -1.6], [0.35, 0.6, 5.6]))];
