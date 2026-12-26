@@ -392,6 +392,12 @@ export const slashTrailAt = (acts: Act[] | undefined, frame: number): { s0: numb
   let out: { s0: number; s1: number; alpha: number; color: string } | null = null;
   for (const a of acts ?? []) {
     if (a.trail === false) continue;
+    for (const [c0, c1] of (a.kind === "moves" && a.cuts) || []) {
+      const a0 = a.f + c0, a1 = a.f + c1;
+      if (frame < a0 + 0.5 || frame > a1 + 5) continue;
+      const s1 = Math.min(frame, a1);
+      out = { s0: Math.max(a0, s1 - 3.5), s1, alpha: frame <= a1 ? 1 : 1 - (frame - a1) / 5, color: typeof a.trail === "string" ? a.trail : "#dff6ff" };
+    }
     const hits = a.kind === "swordSlash" ? slashHits(a) : a.kind === "jumpSlash" ? [{ hf: a.f, dir: "down" as SlashDir }] : [];
     for (const h of hits) {
       const a0 = h.hf - (a.flow ? FLOW0 - 0.5 : STRIKE0), a1 = h.hf + (a.flow ? FLOW1 - 0.5 : STRIKE1);

@@ -21,7 +21,7 @@ const memo = new WeakMap<PathKey[], Steps>();
 
 const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: THREE.Vector3, yaw: number) => ActOffsets | null, phase0: number, last: number): Steps => {
   const n = Math.ceil((last - T0) / DT) + 1, time = (i: number) => T0 + i * DT;
-  const at: [number, number, number][] = [], phase: number[] = [], gait: number[] = [], hip: Record<"r" | "l", THREE.Vector3[]> = { r: [], l: [] }, want: Record<"r" | "l", THREE.Vector3[]> = { r: [], l: [] }, home: Record<"r" | "l", P2[]> = { r: [], l: [] }, lift: Record<"r" | "l", number[]> = { r: [], l: [] }, low: number[] = [];
+  const at: [number, number, number][] = [], phase: number[] = [], gait: number[] = [], hip: Record<"r" | "l", THREE.Vector3[]> = { r: [], l: [] }, want: Record<"r" | "l", THREE.Vector3[]> = { r: [], l: [] }, home: Record<"r" | "l", P2[]> = { r: [], l: [] }, lift: Record<"r" | "l", number[]> = { r: [], l: [] }, low: number[] = [], keyed: boolean[] = [];
   // the ground: the lowest the path has been round about; well above it = in the air
   const W = 14 / DT, py = Array.from({ length: n }, (_, i) => smoothPathAt(keys, time(i))!.at[1]), ground = py.map((_, i) => { let g = Infinity; for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) g = Math.min(g, py[j]); return g; });
   for (let i = 0; i < n; i++) {
@@ -31,10 +31,16 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
     // both knees bent = a crouch: the hips come down until the lower foot stands
     const reach = (e: number[] | undefined, k: number | undefined) => LEG * (Math.cos(e?.[0] ?? 0) + Math.cos((e?.[0] ?? 0) + (k ?? 0)));
     const crouch = w * (1 - sm((p.at[1] - ground[i]) / 0.5)) * Math.max(0, hy0 - p.at[1] - Math.max(reach(A?.rLeg, A?.rKn), reach(A?.lLeg, A?.lKn))), hy = hy0 - crouch;
-    low.push(crouch);
+    low.push(crouch); keyed.push(!!A?.foot);
     at.push(p.at); phase.push(((p as { stride?: number }).stride ?? 0) * 0.6662 + phase0 * 0.6662); gait.push(c01((((p as { amt?: number }).amt ?? 0) - 0.05) / 0.15) * (1 - w));
     for (const s of ["r", "l"] as const) {
       const k = s === "r" ? -1 : 1, e = s === "r" ? A?.rLeg : A?.lLeg, a = e?.[0] ?? 0, kn = (s === "r" ? A?.rKn : A?.lKn) ?? 0;
+      if (A?.foot) {                                              // key poses say where the feet stand
+        const [fx, fz, up] = A.foot[s], y1 = yaw0 + A.foot.spin, hx = cx + lf[0] * k * SIDE, hz = cz + lf[1] * k * SIDE;
+        hip[s].push(new THREE.Vector3(hx, hy, hz)); home[s].push([hx, hz]); lift[s].push(sm((up - 0.06) / 0.12));
+        want[s].push(new THREE.Vector3(p.at[0] + Math.sin(y1) * fz + Math.cos(y1) * fx, p.at[1] + up, p.at[2] + Math.cos(y1) * fz - Math.sin(y1) * fx));
+        continue;
+      }
       const down = LEG * (Math.cos(a) + Math.cos(a + kn)), ahead = -LEG * (Math.sin(a) + Math.sin(a + kn)), side = -Math.sin(e?.[2] ?? 0) * down, hx = cx + lf[0] * k * SIDE, hz = cz + lf[1] * k * SIDE;
       hip[s].push(new THREE.Vector3(hx, hy, hz)); home[s].push([hx, hz]);
       want[s].push(new THREE.Vector3(hx + fw[0] * ahead + lf[0] * side, hy - down, hz + fw[1] * ahead + lf[1] * side)); lift[s].push(w * sm((hy - down - p.at[1] - 0.08) / 0.16));
@@ -73,8 +79,8 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
       if (c && i >= c.a) { if (gap(q.p, c.p) > 0.02 && i > c.a) step(c.p, 6, 0.1, c.b - i); else { q.until = c.b; } }
       else if (c && i >= q.until && c.a - i <= 14 / DT) { if (gap(q.p, c.p) > 0.03) step(c.p, c.a - i, 0.09 + 0.09 * c01(gap(q.p, c.p)), c.b - c.a); }
       else if (i >= q.until) {
-        const err = gap(spotOf(s, i + 5 / DT), q.p);
-        if ((err > 0.1 && !busy) || err > 0.42) { const len = Math.min(9, 4.5 + 5 * err) / DT; step(spotOf(s, i + len + 1 / DT), len, 0.05 + 0.13 * c01(err / 0.6)); }
+        const err = gap(spotOf(s, i + (keyed[i] ? 3 : 5) / DT), q.p);
+        if ((err > 0.1 && !busy) || err > 0.42) { const len = (keyed[i] ? Math.min(6.5, 3.5 + 4 * err) : Math.min(9, 4.5 + 5 * err)) / DT; step(spotOf(s, i + len + 1 / DT), len, 0.05 + 0.13 * c01(err / 0.6)); }
       }
     }
     let x = q.p[0], z = q.p[1], y = ground[i];

@@ -14,6 +14,7 @@ import { Puffs } from "./Puffs";
 import { raidState, poseRaid, lookAngles, type RaidDefaults, type RaidState, type RootPose } from "./raid";
 import { DISPLAY, displayed, handFrame, setDisplay, shieldItem, spriteItem } from "../props/HandItems";
 import { actHandKeys, syncGear, type GearState } from "./gear";
+import { movesAt, movesPose, turnHeld } from "./moves";
 import { weaponOf, weaponTrail } from "./weapon3d";
 import { COMBAT_KINDS, combatMotes, slashTrailAt } from "./combat";
 import { headBanner, ominousBannerTexture } from "../props/Banner";
@@ -134,6 +135,8 @@ const mobActsAt = (model: MobModel, parts: Map<string, THREE.Group>, at: THREE.V
 /** the acting at a frame; `fluid`: every angle and offset evened out over a few frames, so no joint starts or stops at once */
 const EVEN = [-3, -2, -1, 0, 1, 2, 3].map((d) => [d, Math.exp(-(d * d) / (2 * 1.25 * 1.25))] as const), EVEN_SUM = EVEN.reduce((t, e) => t + e[1], 0);
 export const mobActs = (model: MobModel, parts: Map<string, THREE.Group>, at: THREE.Vector3, yawRad: number, acts: Act[] | undefined, frame: number, fluid?: boolean): ActOffsets | null => {
+  const key = model.rig === "humanoid" ? movesAt(acts, frame) : undefined;
+  if (key) return movesPose(key, frame, parts.get("right_arm")?.position.y ?? 2);          // its curves are smooth already
   if (!fluid || !acts?.length) return mobActsAt(model, parts, at, yawRad, acts, frame);
   const got = EVEN.map(([d, w]) => ({ w: w / EVEN_SUM, o: mobActsAt(model, parts, at, yawRad, acts, frame + d) })), mid = got[3].o;
   if (!mid || got.some((g) => !g.o)) return mid;
@@ -652,6 +655,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       for (const m of e.mats) m.emissive.setScalar(glowK);
     }
     syncGear(built.parts, model, gear, actHandKeys(rs.hands), rs.block, !!held);
+    const rBend = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
+    if (rBend) turnHeld(rBend.low, rBend.at, built.root, ac?.wrist);
     if (hs.banner) {
       hs.banner.obj.visible = rs.captain;
       // BannerRenderer's flag sway, plus a little drag from the walk
@@ -863,6 +868,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const acS = mobActs(model, built.parts, atV, yawRad, pose.acts, s, pose.fluid);
       poseMob(model, built.parts, atV, yawRad, { ...pose, frame: s, age: pose.age - ((frame - s) * 20) / 30 }, acS, acS?.body.pitch ?? 0);
       if (model.rig === "illager") poseRaid(model, built.parts, rs, pose.age, pose.seed, pose.action, acS);   // its arms are posed there
+      const rb = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
+      if (rb) turnHeld(rb.low, rb.at, built.root, acS?.wrist);
       // the body as it was at s: this frame's placement moved by the acting body offsets' change
       const d = { fwd: (acS?.body.fwd ?? 0) - (b0?.fwd ?? 0), lat: (acS?.body.lat ?? 0) - (b0?.lat ?? 0), dy: (acS?.body.dy ?? 0) - (b0?.dy ?? 0),
         yaw: (acS?.body.yaw ?? 0) - (b0?.yaw ?? 0), pitch: (acS?.body.pitch ?? 0) - (b0?.pitch ?? 0), roll: (acS?.body.roll ?? 0) - (b0?.roll ?? 0) };
@@ -884,6 +891,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     P.needsUpdate = true; C.needsUpdate = true;
     for (const [o, r, p] of saved) { o.rotation.copy(r); o.position.copy(p); }
     built.root.updateMatrixWorld(true);
+    const rb = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
+    if (rb) { turnHeld(rb.low, rb.at, built.root, ac?.wrist); built.root.updateMatrixWorld(true); }
     mesh.visible = true;
   });
   return (

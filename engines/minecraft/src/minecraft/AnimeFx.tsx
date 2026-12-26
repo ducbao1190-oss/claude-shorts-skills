@@ -19,7 +19,7 @@ export type AnimeSpec = Base & (
    *  (deg; 0 0 0 = flat over the ground, opening toward +z); `fly` moves it (blocks / frame) as a flying slash */
   | { kind: "slash"; at: V3; r?: number; width?: number; yaw?: number; pitch?: number; roll?: number; sweep?: number; dur?: number; fly?: V3; flip?: boolean }
   /** a blow lands: a star flash, a ring and n spark streaks thrown along dir */
-  | { kind: "hit"; at: V3; size?: number; n?: number; dir?: V3; speed?: number }
+  | { kind: "hit"; at: V3; size?: number; n?: number; dir?: V3; speed?: number; /** false = no ring and star, only the sparks */ ring?: boolean }
   | { kind: "sparks"; at: V3; n?: number; dir?: V3; speed?: number; size?: number; spread?: number; len?: number }
   /** a ground shock wave: a ring of light, a wall of dust and blocks thrown up */
   | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[]; dust?: string; /** the pieces stay where they fell (in a later shot: the same spec with an f far back) */ stay?: boolean; /** no piece comes to rest inside these ground boxes [x0, z0, x1, z1]: where people stand and walk */ clear?: [number, number, number, number][] }
@@ -700,7 +700,7 @@ export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({
     {specs.map((s, i) => {
       switch (s.kind) {
         case "slash": return <Slash key={i} s={s} f={f} />;
-        case "hit": return <Star key={i} at={s.at} f={s.f} t={f - s.f} size={1.15 * (s.size ?? 1)} color={s.color ?? "#ffb648"} />;
+        case "hit": return s.ring === false ? null : <Star key={i} at={s.at} f={s.f} t={f - s.f} size={1.15 * (s.size ?? 1)} color={s.color ?? "#ffb648"} />;
         case "shock": return <Shock key={i} s={s} f={f} />;
         case "crack": return <Crack key={i} s={s} f={f} />;
         case "aura": return <Aura key={i} s={s} f={f} actorAt={actorAt} />;

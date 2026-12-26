@@ -17,6 +17,7 @@
 import * as THREE from "three";
 import { fallWeights } from "./chick";
 import { COMBAT_KINDS, combatPose } from "./combat";
+import type { MoveKey } from "./moves";
 
 export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "doubleTake" | "shrug" | "lift" | "reach" | "pose"
   | "punch" | "place" | "knock" | "press" | "idea" | "frame" | "hipsHands" | "armsCrossed" | "headGrab" | "panicJump"
@@ -100,6 +101,8 @@ export type ActKind = "tap" | "wave" | "talk" | "point" | "headDrop" | "nod" | "
   //   cheer (a watching crowd: the weapon arm pumps, hops). Illagers take every combat act too
   // raiseBlade: the weapon slowly lifted overhead, point to the sky, and held there
   | "stance" | "cheer" | "raiseBlade"
+  // moves (mobs/moves.ts): a whole fight as key poses of hips, chest, hands, blade and feet; it rules the body alone while it lasts
+  | "moves"
   // the Nether (mobs/nether.ts): the dragon holds its wings out (`glide`); `charge` opens the ghast's mouth, `roar` the dragon's jaw.
   // On the ground: `perch` = it stands on four legs, wings folded (`at` y = the floor), with it `headDrop` (`amt`) brings the head
   // down to someone small, `wings` spreads them high, `block` closes them in front of it like a tent
@@ -221,6 +224,8 @@ export type Act = {
   /** swordSlash / parry / jumpSlash / knockback in a shot with `hitstop`: this act's freeze in frames (default 2 per
    *  slash hit, 3 parry and knockback, 4 jump slash), false = none */
   hitstop?: false | number;
+  /** moves: the key poses (`f` counted from the act's own), and the frames [from, to] on which the blade draws a trail */
+  keys?: MoveKey[]; cuts?: [number, number][];
   /** swordSlash: one flowing movement: a longer wind-up, a strike that gathers speed through the contact, a soft way out */
   flow?: boolean;
 };
@@ -253,6 +258,8 @@ export type ActOffsets = {
   digits: { rThumb: number; lThumb: number; rFinger: number; lFinger: number };
   /** itw-04: head roll (rad, + = tilts to its left), the sniff tilt */
   headRoll?: number;
+  /** moves: the way the blade points (body space), and where the feet stand [left, forward, height] round the path's spot turned by `spin` */
+  wrist?: [number, number, number]; foot?: { spin: number; r: [number, number, number]; l: [number, number, number] };
 };
 
 // ------------------------------------------------------------------ geometry

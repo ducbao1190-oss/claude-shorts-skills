@@ -253,6 +253,12 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - `base: true` on a `pose` makes it a fighting stance: a blow or a guard takes the arms and legs over instead of adding to it.
   `catch` (0..1) on a `swordSlash` that is parried: how far it has swung when the other blade stops it (0.8 for an overhead
   blow that meets a guard above the head). `trail: false` on a `parry` leaves out its square sparks.
+- `moves` (`mobs/moves.ts`) is a whole fight as key poses, for blows that use the whole body. It rules the body alone while it lasts.
+  `keys: [{f, hand, blade, two, left, foot_r, foot_l, lean, tilt, turn, spin, sink, fwd, side, head, hit}]`: the place of the right
+  fist and the way the blade points, the left fist (`two: 1` = both on the hilt), where each foot stands `[left, forward, height]`,
+  and what hips, chest and head do (blocks and radians, in the fighter's own space: x = its left, y = up, z = forward). A key keeps
+  what it does not name from the key before; `hit: true` is reached at full speed and stops dead. `cuts: [[from, to]]` = the frames
+  on which the blade draws its trail. `ring: false` on a `hit` effect leaves only the sparks.
 - `ink: { "px": 2.6 }` on a direction draws a dark outline round every figure and weapon. Boxes in `mobs/armor3d.ts`
   take `pat` (a woven pattern: ripple, waves, snow, bamboo, thunder, arrows, plum, gold, shell, cloud) and `to` (the
   colour the lower end runs into).
