@@ -91,6 +91,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   cloths?: import("./Cloth").ClothSpec[];
   /** loose pieces of the set made of boxes in its own block textures: a plank door that slams, a shutter, a dead torch (Pieces.tsx) */
   pieces?: import("./Pieces").PieceSpec[];
+  /** bamboo that sways and falls where it is cut; iron chains that hang, pull tight and snap; a great bronze bell with seven seals (Grove.tsx) */
+  groves?: import("./Grove").GroveSpec[]; chains?: import("./Grove").ChainSpec[]; greatBells?: import("./Grove").BellSpec[];
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed
    *  lines, impact pictures (AnimeFx.tsx) */
   anime?: import("./AnimeFx").AnimeSpec[];

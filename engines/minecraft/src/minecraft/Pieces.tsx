@@ -9,7 +9,7 @@ import { buildWeapon, weaponOf } from "./mobs/weapon3d";
 
 type V3 = [number, number, number];
 /** one box: centre and size in blocks, from the pivot; block = a texture of the set (a block's name), color = the tint, or the flat colour without a block; glow = it lights itself */
-export type PieceBox = { c: V3; s: V3; r?: V3; block?: string; color?: string; glow?: number };
+export type PieceBox = { c: V3; s: V3; r?: V3; block?: string; color?: string; glow?: number; /** 0..1: how much of it one sees (clear ice, glass) */ alpha?: number };
 export type PieceSpec = {
   /** the pivot (a door's hinge at the floor) */ at: V3;
   boxes?: PieceBox[];
@@ -49,8 +49,9 @@ const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: num
       if (src) { map = src.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.magFilter = THREE.NearestFilter; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
       const color = b.color ?? (src ? "#ffffff" : "#6a4a2c");
       const m = new THREE.Mesh(boxGeo(b.s), b.glow ? new THREE.MeshBasicMaterial({ map, color: new THREE.Color(color).multiplyScalar(b.glow) }) : new THREE.MeshLambertMaterial({ map, color }));
+      if (b.alpha !== undefined) { const t = m.material as THREE.Material; t.transparent = true; t.opacity = b.alpha; t.depthWrite = false; }
       m.position.set(...b.c); if (b.r) m.rotation.set(b.r[0] * RAD, b.r[1] * RAD, b.r[2] * RAD);
-      m.castShadow = m.receiveShadow = !b.glow;
+      m.castShadow = !b.glow && b.alpha === undefined; m.receiveShadow = !b.glow;
       g.add(m);
     }
     return g;

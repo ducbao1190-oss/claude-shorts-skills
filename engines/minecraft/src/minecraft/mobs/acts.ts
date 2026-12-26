@@ -259,7 +259,7 @@ export type ActOffsets = {
   /** itw-04: head roll (rad, + = tilts to its left), the sniff tilt */
   headRoll?: number;
   /** moves: the way the blade points and the way its sharp side looks (body space), and where the feet stand [left, forward, height] round the path's spot turned by `spin` */
-  wrist?: [number, number, number]; edge?: [number, number, number]; foot?: { spin: number; r: [number, number, number]; l: [number, number, number] };
+  wrist?: [number, number, number]; edge?: [number, number, number]; /** the same for the left hand */ wristL?: [number, number, number]; edgeL?: [number, number, number]; foot?: { spin: number; r: [number, number, number]; l: [number, number, number] };
 };
 
 // ------------------------------------------------------------------ geometry

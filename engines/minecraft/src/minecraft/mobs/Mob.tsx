@@ -659,6 +659,8 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     syncGear(built.parts, model, gear, actHandKeys(rs.hands), rs.block, !!held);
     const rBend = built.parts.get("right_arm")?.userData.bend as Bend | undefined;
     if (rBend) turnHeld(rBend.low, rBend.at, built.root, ac?.wrist, ac?.edge);
+    const lBend = built.parts.get("left_arm")?.userData.bend as Bend | undefined;
+    if (lBend) turnHeld(lBend.low, lBend.at, built.root, ac?.wristL, ac?.edgeL, "l");
     if (hs.banner) {
       hs.banner.obj.visible = rs.captain;
       // BannerRenderer's flag sway, plus a little drag from the walk

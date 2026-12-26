@@ -114,7 +114,7 @@ Each key changes only the fields it names; the others carry on from the key befo
   a dark collar), `vesper` (white and pink) and `bastion` (heavy, green and amber).
   Robes and straw for a sword story (`src/minecraft/mobs/bells3d.ts`): `ronin_0` to `ronin_7` (so many bells at the hip),
   `white_mask`, `white_robe`, `old_master`, `woodcutter`, `storm_lancer`, `boatman`, `potter`, `iron_monk`, `red_general`,
-  `ashigaru`, `potter_girl`. Their `pieces` are parts of the costume: `helmet` = hat, mask or hair, `chest` = all the
+  `ashigaru`, `potter_girl`; `ronin_whole` is `ronin_0` before the hat lost its corner. Their `pieces` are parts of the costume: `helmet` = hat, mask or hair, `chest` = all the
   clothes, `legs` = the bells, `boots` = what hangs on the back.
 - `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
 - `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
@@ -197,6 +197,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   that slams, a shutter, a dead torch on the floor. `turn: [[frame, degrees], ...]` swings it.
   `path: [[frame, x, y, z, rx, ry, rz], ...]` moves and turns it (a bolt in the air), and `on: "<mob id>"` puts `at` and
   `path` in that mob's own frame (x to its left, z ahead of it), so a thing carried in both arms goes where the mob goes.
+  A box may have `alpha` (0..1: clear ice, glass, a sheet of water).
   `weapon: "war_spear"` (and `size`) instead of `boxes` puts one of the sculpted weapons there, upright about its middle:
   a spear that leans on a wall, a shield on somebody's back.
 - `fires` take `power: [[frame, 0..1], ...]`: the fire dies down or is fed (its height and its light).
@@ -260,7 +261,9 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   what it does not name from the key before; `hit: true` is reached at full speed and stops dead. The sharp side looks after itself:
   away from the holder while the blade is held, the way it travels in a cut. `cuts: [[from, to]]` = the frames
   on which the blade draws its trail. `stride: true` = only from the hips up: the legs walk or run as the path has them (a charge
-  with the blade trailing behind). `ring: false` on a `hit` effect leaves only the sparks.
+  with the blade trailing behind). `grip` = where on the shaft the left fist is, in blocks along the blade from the right one
+  (default -0.17, a sword's hilt; about 0.5 for a spear or an oar). `blade_l` = the way the left hand's own weapon points (two axes).
+  `ring: false` on a `hit` effect leaves only the sparks.
 - Coat tails, tied hair and small bells on sculpted clothes swing (`mobs/swing.ts`, in shots with `fluidActs`): they hang from a
   hinge, lag behind a turn, stand out in a run and lift in a fall. Give a box in `mobs/armor3d.ts` a `hang`
   (`{at, len, x, z, leg, after}`) to make it do the same.
@@ -270,6 +273,10 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   colour the lower end runs into).
 - `quakes: [{ "f": 40, "at": [x, 0, z], "r": 5, "h": 0.4 }]` on a shot: a heavy blow makes the ground's own blocks jump
   in rings round it, with dust and a shake of the camera.
+- `groves`: bamboo that sways and falls where it is cut (`{stalks: [[x, z, height, y]], wind, falls: [{i, f, dir, len, cut, to}]}`);
+  `chains`: iron chains between two points that hang, pull tight, glow and break (`{a, b, sag, size, snap: {f, at, floor}, shake, glow}`);
+  `greatBells`: a great bronze bell with seven seals round it (`{keys: [[f, x, y, z, rx, ry, rz]], size, seals, rings, glow}`). All in
+  `src/minecraft/Grove.tsx`.
 - `hollow`: tall visitors of black glass, `oni` (a demon in the great armour of a samurai lord: horned helmet, white mane, torn cloak, four long swords; `pose.open` 0..2 breaks the old man's mask off its face, `r_at`/`r_dir` and the like place each hand and the way its sword points; `src/minecraft/oni3d.ts`) and a small robot (`src/minecraft/Hollow.tsx`); `ships`: ring ships, a mother ship and
   fighters, with a column of light below them (`src/minecraft/Ships.tsx`).
 - `swarms`: hundreds of small things at once (`src/minecraft/Swarm.tsx`): paper `lantern`s, glass `pod`s with a sleeper,
