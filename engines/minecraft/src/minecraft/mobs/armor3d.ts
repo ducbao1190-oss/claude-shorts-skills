@@ -13,13 +13,16 @@ export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" 
 export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm", "void", "overlord", "hero", "hero_dark", "dawn", "dawn_plain", "vesper", "bastion", ...BELL_TIERS];
 export const isSculpted = (t: string): t is SculptedTier => (SCULPTED as string[]).includes(t);
 
+import { PATTERN_RES, paintPattern, type Pattern } from "./wagara";
 type V3 = [number, number, number];
 export type Swatch = "plate" | "dark" | "trim" | "cloth" | "leather" | "bone" | "fur" | "glow";
 /** at: the centre; size; rot (rad); edge: a trim-coloured rim painted round every face, or only along the bottom (a hem) */
 export type Box = { m: Swatch; at: V3; size: V3; rot?: V3; edge?: "rim" | "hem"; seg?: 0 | 1 | 2;
   /** the box narrows toward its +y end: that end's x and z size as a share of the other (0 = a point, 1 = straight) */
   taper?: [number, number];
-  /** painted evenly from end to end: for a long shape made of several boxes in a row */ flat?: boolean };
+  /** painted evenly from end to end: for a long shape made of several boxes in a row */ flat?: boolean;
+  /** the colour its lower (+y) end runs into: dyed hair, a dipped hem */ to?: string;
+  /** a woven pattern, drawn finely over the cloth (mobs/wagara.ts) */ pat?: Pattern };
 /** arm = both arms (written for the left one, mirrored); arm_l / arm_r = more on that arm only, each in its own space */
 export type PartBoxes = Partial<Record<"head" | "body" | "arm" | "leg" | "arm_l" | "arm_r", Box[]>>;
 type Fit = { hy: number; bz: number };
@@ -403,11 +406,12 @@ const bastion = ({ bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
 const SETS: Record<SculptedTier, (fit: Fit) => Record<ArmorPiece, PartBoxes>> = { ...BELL_SETS, dawn: dawn(true), dawn_plain: dawn(false), vesper, bastion, void: void_, overlord, hero: hero(true), hero_dark: hero(false), knight, crystal: knight, warlord, guard, horde, frost, farm };
 
 // ------------------------------------------------------------------ painting
-const RES = 2;                                                    // painted dots per model pixel
+const RES0 = 2;                                                   // painted dots per model pixel
 const h01 = (a: number, b: number, c: number) => { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return x - Math.floor(x); };
 type Rect = { x: number; y: number; w: number; h: number };
 /** one face: lit from its top, a bright upper edge, a dark lower one, a little wear; an optional trim rim or hem */
-const paintFace = (g: CanvasRenderingContext2D, r: Rect, b: Box, pal: Record<Swatch, string>, seed: number) => {
+const paintFace = (g: CanvasRenderingContext2D, r: Rect, b: Box, pal: Record<Swatch, string>, seed: number, lower?: number) => {
+  const tip = b.to ? new THREE.Color(b.to).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace) : null;
   const base = new THREE.Color(pal[b.m]).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace), trim = new THREE.Color(pal.trim).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
   const soft = b.m === "cloth" || b.m === "fur" || b.m === "leather";
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
@@ -417,7 +421,8 @@ const paintFace = (g: CanvasRenderingContext2D, r: Rect, b: Box, pal: Record<Swa
     if (b.m === "cloth") k += 0.09 * Math.sin(x * 1.5 + seed);                         // folds
     if (!soft && !b.flat && b.m !== "glow") { if (y === 0) k += 0.2; if (y === r.h - 1) k -= 0.2; if (x === r.w - 1) k -= 0.08; }
     if (b.edge === "rim" && !rim && r.w > 6 && r.h > 6 && (x === 1 || y === 1)) k -= 0.18;   // the plate sinks behind its rim
-    const c = rim || hem ? trim : base;
+    let c = rim || hem ? trim : base;
+    if (tip && !rim && !hem) { const t = lower === undefined ? Math.pow(v, 1.4) : lower; c = { r: base.r + (tip.r - base.r) * t, g: base.g + (tip.g - base.g) * t, b: base.b + (tip.b - base.b) * t }; }
     if (b.m === "glow") k = 1;
     const u = (t: number) => Math.round(255 * Math.max(0, Math.min(1, t * k)));
     g.fillStyle = `rgb(${u(c.r)},${u(c.g)},${u(c.b)})`;
@@ -435,16 +440,16 @@ const FACES: { n: V3; r: V3; d: V3; w: 0 | 1 | 2; h: 0 | 1 | 2 }[] = [
 /** the boxes as one mesh with its own painted picture; the glowing ones as a second, unlit mesh */
 export const sculpt = (boxes: Box[], pal: Record<Swatch, string>, specular: string, seed0: number, glow1 = 1.6): THREE.Mesh[] => {
   const out: THREE.Mesh[] = [];
-  for (const glow of [false, true]) {
-    const list = boxes.filter((b) => (b.m === "glow") === glow);
+  for (const [glow, fine] of [[false, false], [true, false], [false, true]] as const) {
+    const list = boxes.filter((b) => !b.pat === !fine && (b.m === "glow") === glow);
     if (!list.length) continue;
     // shelf-pack every face
-    const W = 128, rects: Rect[] = [];
+    const W = fine ? 1024 : 128, RES = fine ? PATTERN_RES : RES0, gap = fine ? 4 : 0, rects: Rect[] = [];
     let px = 0, py = 0, row = 0;
     for (const b of list) for (const f of FACES) {
       const w = Math.max(1, Math.round(b.size[f.w] * RES)), h = Math.max(1, Math.round(b.size[f.h] * RES));
       if (px + w > W) { px = 0; py += row; row = 0; }
-      rects.push({ x: px, y: py, w, h }); px += w; row = Math.max(row, h);
+      rects.push({ x: px, y: py, w, h }); px += w + gap; row = Math.max(row, h + gap);
     }
     const H = py + row, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const sp = document.createElement("canvas"); sp.width = W; sp.height = H;
@@ -454,7 +459,8 @@ export const sculpt = (boxes: Box[], pal: Record<Swatch, string>, specular: stri
       const e = new THREE.Euler(...(b.rot ?? [0, 0, 0])), half = b.size.map((v) => v / 2);
       FACES.forEach((f, j) => {
         const r = rects[i * 6 + j];
-        paintFace(g, r, b, pal, seed0 + i * 7 + j);
+        const lower = f.n[1] < 0 ? 0 : f.n[1] > 0 ? 1 : undefined;
+        if (b.pat) paintPattern(g, r, pal[b.m], b.to, b.pat, seed0 + i * 7 + j, lower); else paintFace(g, r, b, pal, seed0 + i * 7 + j, lower);
         const s = Math.round(255 * SHINE[b.m]); gs.fillStyle = `rgb(${s},${s},${s})`; gs.fillRect(r.x, r.y, r.w, r.h);
         const n = new THREE.Vector3(...f.n), R = new THREE.Vector3(...f.r), D = new THREE.Vector3(...f.d);
         const at = (a: number, c: number) => new THREE.Vector3(n.x + R.x * a + D.x * c, n.y + R.y * a + D.y * c, n.z + R.z * a + D.z * c)
@@ -471,7 +477,7 @@ export const sculpt = (boxes: Box[], pal: Record<Swatch, string>, specular: stri
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    const tex = (c: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const tex = (c: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(c); if (fine) { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 16; } else { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     const m = new THREE.Mesh(geo, glow ? new THREE.MeshBasicMaterial({ map: tex(cv, true), color: new THREE.Color(glow1, glow1, glow1) })
       : new THREE.MeshPhongMaterial({ map: tex(cv, true), specularMap: tex(sp, false), specular: new THREE.Color(specular), shininess: 26 }));
     m.castShadow = !glow; m.receiveShadow = !glow;

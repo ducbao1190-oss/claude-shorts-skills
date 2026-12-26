@@ -24,7 +24,7 @@ import type { Act, ActOffsets } from "./acts";
 import type { Puff } from "./life";
 
 export const COMBAT_KINDS = new Set<string>(["sprint", "swordDraw", "swordSlash", "swordBlock", "parry", "jumpSlash", "dodgeRoll", "knockback", "bowShoot", "flinch", "stance", "cheer", "raiseBlade"]);
-export type SlashDir = "right" | "left" | "down" | "up";
+export type SlashDir = "right" | "left" | "down" | "up" | "cutR" | "cutL";
 
 type A4 = [number, number, number, number];
 type Ch = "r" | "l" | "rl" | "ll";
@@ -53,6 +53,9 @@ const SLASH: Record<SlashDir, { a: A4; b: A4; y0: number; y1: number; p: number 
   left: { a: [-2.2, -1.1, -0.2, -1.4], b: [-0.9, 0.9, 0.1, -0.2], y0: 0.4, y1: -0.35, p: 0.08 },
   down: { a: [-3.0, 0.1, 0, -1.2], b: [-0.45, -0.05, 0, -0.1], y0: 0, y1: 0, p: 0.2 },
   up: { a: [-0.3, -0.5, 0, -0.4], b: [-2.8, 0.4, 0, -0.5], y0: 0.2, y1: -0.2, p: -0.08 },
+  // level cuts at the chest: the blade lies flat and turns round the body, straight ahead on the contact (use with `flow`)
+  cutR: { a: [-0.62, 1.5, 0.2, -0.55], b: [-0.55, -1.05, 0, -0.12], y0: -0.6, y1: 0.6, p: 0.08 },
+  cutL: { a: [-0.72, -1.5, -0.1, -0.7], b: [-0.55, 1.1, 0.1, -0.12], y0: 0.6, y1: -0.6, p: 0.08 },
 };
 const SEQ: SlashDir[] = ["right", "left", "down"];
 const BLOCK: A4 = [-1.75, -0.7, 0, -1.25];
@@ -389,7 +392,7 @@ export const slashTrailAt = (acts: Act[] | undefined, frame: number): { s0: numb
     if (a.trail === false) continue;
     const hits = a.kind === "swordSlash" ? slashHits(a) : a.kind === "jumpSlash" ? [{ hf: a.f, dir: "down" as SlashDir }] : [];
     for (const h of hits) {
-      const a0 = h.hf - STRIKE0, a1 = h.hf + STRIKE1;
+      const a0 = h.hf - (a.flow ? FLOW0 - 0.5 : STRIKE0), a1 = h.hf + (a.flow ? FLOW1 - 0.5 : STRIKE1);
       if (frame < a0 + 0.5 || frame > a1 + 6) continue;
       const s1 = Math.min(frame, a1), s0 = Math.max(a0, s1 - 4);
       const alpha = frame <= a1 ? 1 : 1 - (frame - a1) / 6;
@@ -485,7 +488,7 @@ export const withCombat = <D extends DirLike>(d: D | undefined, posAt: (id: stri
     for (const f of fs) {
       if ((d.acts[v] ?? []).some((b) => b.kind === "knockback" && b.f >= f && b.f <= f + 3)) continue;
       acts ??= { ...d.acts };
-      const left = a.kind === "swordSlash" && slashHits(a).find((h) => h.hf === f)?.dir === "left";
+      const left = a.kind === "swordSlash" && slashHits(a).find((h) => h.hf === f)?.dir.endsWith("L") || slashHits(a).find((h) => h.hf === f)?.dir === "left";
       acts[v] = [...(acts[v] ?? []), { kind: "flinch", f: f - 1, side: left ? "l" : "r" } as Act, { kind: "hurt", f, target: from, dist: 0 } as Act];
       (struck[v] ??= []).push(f);
     }

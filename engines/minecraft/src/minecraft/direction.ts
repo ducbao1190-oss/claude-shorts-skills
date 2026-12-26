@@ -94,6 +94,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   /** anime battle effects: slash arcs, impact stars, shocks, cracks, auras, magic circles, bolts, orbs, volleys, speed
    *  lines, impact pictures (AnimeFx.tsx) */
   anime?: import("./AnimeFx").AnimeSpec[];
+  /** a heavy blow shakes the ground: the blocks round the point jump in rings, dust, a camera shake (Quake.tsx) */
+  quakes?: QuakeSpec[];
   /** a mob that comes out of a gate (anime kind "gate"): the gate's ground point [x, z] and the yaw it faces. Whatever of
    *  its body is still behind the gate's plane is not drawn (an army side has its own `gate`) */
   throughGate?: Record<string, { at: [number, number]; facing: number }>;
@@ -141,6 +143,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
    *  [{f: 0, emotion: "determined"}, {f: 40, emotion: "shocked", len: 3, pupils: [0.6, 0]}]; emotion = neutral (the
    *  painted face) | angry | determined | shocked | pain | smirk | sad | cry | smile; k = strength 0..1; pupils [x, y] -1..1 in the eye */
   emotion?: Record<string, import("./mobs/face").EmotionKey[]>;
+  /** the drawn look: a black line round every mob and what it wears (InkLine.ts) */
+  ink?: import("./InkLine").InkLine;
   /** gear per mob id over time (mobs/gear.ts), on top of the voxel.json default: each key changes only the fields it
    *  names. [{f: 0, heldItem: "diamond_sword", offhandItem: "shield", armor: "netherite", enchantGlint: ["held"]},
    *  {f: 90, heldItem: "bow", bowPull: 3}]; armor = leather | chainmail | iron | gold | diamond | netherite | none or
@@ -442,12 +446,17 @@ export const glowAt = (d: ShotDirection | undefined, f: number) => {
   for (const b of d?.bolts ?? []) g = Math.max(g, boltK(f - b.f, b.glow) * (b.flash !== undefined && b.flash > 0 && b.flash < 1 ? b.flash : 1));
   return g;
 };
+/** a blow that shakes the ground (Quake.tsx), and its camera shake */
+export type QuakeSpec = { f: number; /** the point on the ground (y = the surface) */ at: V3; /** how far it runs, blocks (5) */ r?: number; /** how high the first ring jumps, blocks (0.4) */ h?: number; /** rings a frame (0.75) */ speed?: number; /** camera shake [amp, frames], false = none (default from h) */ shake?: [number, number] | false; dust?: boolean };
+export const quakeShake = (q: QuakeSpec): [number, number, number][] => (q.shake === false ? [] : [[q.f, ...(q.shake ?? [0.3 * (q.h ?? 0.4) + 0.03, 14])] as [number, number, number]]);
 /** every impact shake of a shot as [frame, amp, len]: plain shakes are in `shake`; these come from bolts and booms */
 export const fxShakes = (d: ShotDirection): [number, number, number][] => [
   ...(d.bolts ?? []).filter((b) => b.shake !== false).map((b) => [b.f, ...((b.shake || [0.35, 9]) as [number, number])] as [number, number, number]),
   ...(d.booms ?? []).filter((b) => b.shake !== false && b.f >= 0).map((b) => [b.f, ...((b.shake || [0.32, 10]) as [number, number])] as [number, number, number]),
   // mc-raid R10 crash / roar shockwaves
   ...(d.shocks ?? []).filter((s) => s.shake !== false).map((s) => [s.f, ...((s.shake || [0.3, 12]) as [number, number])] as [number, number, number]),
+  // a heavy blow on the ground (Quake.tsx)
+  ...(d.quakes ?? []).flatMap(quakeShake),
   // itw-02 R7 lava heave (and its small jolts before)
   ...(d.heaves ?? []).filter((h) => h.shake !== false).flatMap((h) => [[h.f, ...((h.shake || [0.28, 12]) as [number, number])] as [number, number, number],
     ...(h.jolts ?? []).map((j) => [j, 0.1, 6] as [number, number, number])]),

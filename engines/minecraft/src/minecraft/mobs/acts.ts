@@ -197,7 +197,7 @@ export type Act = {
   turn?: number; turnAt?: number; turnLen?: number;
   // ---- combat (mobs/combat.ts)
   /** swordSlash: the direction of each hit (default right, left, down, right ...) */
-  slashes?: ("right" | "left" | "down" | "up")[];
+  slashes?: ("right" | "left" | "down" | "up" | "cutR" | "cutL")[];
   /** swordSlash / jumpSlash: the blade trail (default on, pale blue-white): false = none, or a colour "#rrggbb" */
   trail?: boolean | string;
   /** swordSlash: the step in on each hit, blocks (default 0.25, 0 = slash on the spot); it springs back after */

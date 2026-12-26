@@ -18,6 +18,7 @@ import { weaponOf, weaponTrail } from "./weapon3d";
 import { COMBAT_KINDS, combatMotes, slashTrailAt } from "./combat";
 import { headBanner, ominousBannerTexture } from "../props/Banner";
 import { glowOutline } from "../GlowOutline";
+import { inkLine, type InkLine } from "../InkLine";
 import { itw2State, peekGlow } from "./itw2";
 import { NameTag } from "../NameTag";
 import { useThree } from "@react-three/fiber";
@@ -114,7 +115,8 @@ export type MobPose = { age: number; action: MobAction; seed: number; look: THRE
   /** gaitSync: leg phase from the distance walked (replaces the time-based cycle) and the ground speed */ stride?: number; speed?: number;
   /** smoothMove: the leg swing amount (rad scale) and the walk -> run blend 0..1, both continuous */ amt?: number; runK?: number; /** direction `fluidActs`; with the path (and its phase offset) the feet stand too (mobs/feet.ts) */ fluid?: boolean; path?: PathKey[]; phase0?: number;
   /** dir.motion "vanilla": the game's straight-limbed swing and idle (types.ts ThunderFxDir.motion) */ vanilla?: boolean;
-  /** the face rig this frame (direction.json `emotion`, mobs/face.ts); null / undefined = the painted face */ face?: FaceState | null };
+  /** the face rig this frame (direction.json `emotion`, mobs/face.ts); null / undefined = the painted face */ face?: FaceState | null;
+  /** a black line round every part (InkLine.ts) */ ink?: InkLine | null; };
 
 const clamp = (v: number, a: number) => Math.max(-a, Math.min(a, v));
 const isZombie = (model: MobModel) => model.rig === "humanoid" && model.defaultTexture.startsWith("entity/zombie");
@@ -478,7 +480,7 @@ const eyeOf = (model: MobModel, at: THREE.Vector3, yawRad: number, s: number) =>
 };
 
 /** the slash trail: a ribbon between the blade tip and mid-blade over the last strike frames (world space, additive) */
-const TRAIL_N = 24;
+const TRAIL_N = 56;
 type TrailProbe = { tip: THREE.Object3D; inner: THREE.Object3D };
 const trailMesh = () => {
   const geo = new THREE.BufferGeometry();
@@ -831,6 +833,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
     const lid = blinkLid(pose.acts, frame);
     if (lid > 0 || built.blink.skins) syncBlink(built.parts.get(model.head), built.skin0, lid, built.blink);
   });
+  useLayoutEffect(() => { if (pose.ink || built.root.userData.inkU) inkLine(built.root, pose.ink); });
   // combat (mobs/combat.ts): parry sparks and landing dust, and the slash trail (the blade re-posed on the strike's
   // earlier frames, the pose saved and put back, so any frame renders the same alone)
   const fights = model.rig === "humanoid" || model.rig === "illager";
@@ -850,7 +853,7 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       if (b) { saved.push([b.mid, b.mid.rotation.clone(), b.mid.position.clone()]); saved.push([b.low, b.low.rotation.clone(), b.low.position.clone()]); }
     }
     built.root.updateMatrix();
-    const n = Math.max(2, Math.min(TRAIL_N, Math.round((trail.s1 - trail.s0) * 4) + 1));
+    const n = Math.max(2, Math.min(TRAIL_N, Math.round((trail.s1 - trail.s0) * 13) + 1));
     const P = mesh.geometry.getAttribute("position") as THREE.BufferAttribute, C = mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
     // a sculpted weapon draws its sweep in its own glow colour, bright enough to bloom, with a white-hot edge
     const col = new THREE.Color(wd && trail.color === "#dff6ff" ? wd.glow : trail.color), hot = wd ? 2.6 : 1, b0 = ac?.body, hipY = 0.75;
@@ -872,10 +875,10 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const tip = new THREE.Vector3().setFromMatrixPosition(pr.tip.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
       const inn = new THREE.Vector3().setFromMatrixPosition(pr.inner.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
       P.setXYZ(2 * i, tip.x, tip.y, tip.z); P.setXYZ(2 * i + 1, inn.x, inn.y, inn.z);
-      // newest samples brightest; the outer edge bright, fading to nothing at mid-blade
-      const v = trail.alpha * Math.pow(j / (n - 1), 0.8) * 0.9;
+      // newest samples brightest, the edge hot, gone at mid-blade: an arc of light behind the tip, not a sheet
+      const v = trail.alpha * Math.pow(j / (n - 1), 1.7) * 0.9;
       const e = wd ? 0.35 * v : 0;
-      C.setXYZ(2 * i, col.r * v * hot + e, col.g * v * hot + e, col.b * v * hot + e); C.setXYZ(2 * i + 1, col.r * v * 0.15 * hot, col.g * v * 0.15 * hot, col.b * v * 0.15 * hot);
+      C.setXYZ(2 * i, col.r * v * hot + e, col.g * v * hot + e, col.b * v * hot + e); C.setXYZ(2 * i + 1, col.r * v * 0.05 * hot, col.g * v * 0.05 * hot, col.b * v * 0.05 * hot);
     }
     P.needsUpdate = true; C.needsUpdate = true;
     for (const [o, r, p] of saved) { o.rotation.copy(r); o.position.copy(p); }
