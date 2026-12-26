@@ -260,7 +260,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   what it does not name from the key before; `hit: true` is reached at full speed and stops dead. `cuts: [[from, to]]` = the frames
   on which the blade draws its trail. `ring: false` on a `hit` effect leaves only the sparks.
 - `ink: { "px": 2.6 }` on a direction draws a dark outline round every figure and weapon. Boxes in `mobs/armor3d.ts`
-  take `pat` (a woven pattern: ripple, waves, snow, bamboo, thunder, arrows, plum, gold, shell, cloud) and `to` (the
+  take `pat` (a woven pattern in the game's own square pixels: ripple, waves, snow, bamboo, thunder, arrows, plum, gold,
+  shell, cloud) and `to` (the
   colour the lower end runs into).
 - `quakes: [{ "f": 40, "at": [x, 0, z], "r": 5, "h": 0.4 }]` on a shot: a heavy blow makes the ground's own blocks jump
   in rings round it, with dust and a shake of the camera.

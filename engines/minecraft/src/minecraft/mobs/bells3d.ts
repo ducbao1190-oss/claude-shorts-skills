@@ -1,8 +1,8 @@
 // Sculpted clothes for a sword story: robes, straw, hats, beads, masks, and small bronze bells on red cord. Same boxes and
 // painting as armor3d.ts (which lists these tiers with its own). A set's pieces are the parts of a costume that come and go:
 //   helmet = hat, mask, hair;  chest = all the clothes;  legs = the bells it carries;  boots = what hangs on its back
-// `ronin_bare_3` = the same without his hat: the helmet piece is then the hair that stood under it. Hair is cut in pointed
-// locks dyed at the tips; the coats carry patterns (wagara.ts). `ronin_0` .. `ronin_7` are one costume with that many bells at the hip: {"tier": "ronin_3", "pieces": ["chest", "legs"]}.
+// `ronin_bare_3` = the same without his hat: the helmet piece is then the hair that stood under it. Hair is square
+// blocks like a skin's outer layer; the coats carry patterns (wagara.ts). `ronin_0` .. `ronin_7` are one costume with that many bells at the hip: {"tier": "ronin_3", "pieces": ["chest", "legs"]}.
 import type { ArmorPiece } from "./armor";
 import * as THREE from "three";
 import type { Box, PartBoxes, Swatch } from "./armor3d";
@@ -73,8 +73,9 @@ const straw = (y: number, r: number, m: Swatch, line: Swatch, torn = false): Box
 };
 const HAIR: Pattern = { k: "hair", c: "#cfd8ff" }, HAIR_WHITE: Pattern = { k: "hair", c: "#ffffff" };
 const hairPat = (m: Swatch) => (m === "bone" || m === "fur" ? HAIR_WHITE : HAIR);
-/** one lock of hair: root at `at`, `len` long, runs to a point; rot 0 = hangs down, a turn about x of minus / plus = its tip to the front / back, about z = to its left */
-const lock = (at: V3, len: number, w: number, rot: V3 = [0, 0, 0], to?: string, m: Swatch = "dark", d = w * 0.62): Box => { const v = new THREE.Vector3(0, len / 2, 0).applyEuler(new THREE.Euler(...rot)); return B(m, [at[0] + v.x, at[1] + v.y, at[2] + v.z], [w, len, d], { rot, taper: [0.06, 0.3], to, pat: hairPat(m) }); };
+/** one lock of hair, a square block: root at `at`, `len` long; rot 0 = hangs down, a turn about x of minus / plus = its end to the front / back, about z = to its left.
+ *  Small turns are left out, so that the hair on a head stays in line with its blocks; `_to` (once a dye for the tips) is not used */
+const lock = (at: V3, len: number, w: number, rot: V3 = [0, 0, 0], _to?: string, m: Swatch = "dark", d = w * 0.62): Box => { const R: V3 = [Math.abs(rot[0]) < 0.3 ? 0 : rot[0] > 1.4 ? Math.PI / 2 : rot[0], 0, Math.abs(rot[2]) < 0.6 ? 0 : rot[2]], v = new THREE.Vector3(0, len / 2, 0).applyEuler(new THREE.Euler(...R)); return B(m, [at[0] + v.x, at[1] + v.y, at[2] + v.z], [w, len, d], { rot: R, pat: hairPat(m) }); };
 type Cut = { to?: string; m?: Swatch; back?: number; fringe?: [number, number, number][]; side?: number };
 /** the hair that lies on the head: cap, back, sides, the fringe [x, length, lean] and a row of points down the neck */
 const hairLow = ({ to, m = "dark", back = 6.4, fringe = [[-3.5, 3.6, 0.22], [-2.2, 2.7, 0.1], [-0.7, 3.0, -0.16], [0.8, 2.6, 0.2], [2.2, 2.6, -0.1], [3.5, 3.9, -0.24]], side = 5.4 }: Cut): Box[] => [
@@ -82,8 +83,8 @@ const hairLow = ({ to, m = "dark", back = 6.4, fringe = [[-3.5, 3.6, 0.22], [-2.
   ...fringe.map(([x, len, lean], i): Box => lock([x, -7.9, -4.35 - 0.12 * (i % 2)], len, 2.1, [-0.1, 0, lean], to, m, 0.9)), ...both(lock([4.35, -7.4, -3.2], side, 1.7, [-0.04, 0, -0.06], to, m, 1.7)), ...both(lock([4.45, -6.0, 0.2], side * 0.9, 2.6, [0.12, 0, -0.1], to, m, 1.2)),
   ...[-3.4, -1.7, 0, 1.7, 3.4].map((x, i): Box => lock([x, -9.6 + back, 4.5], 2.6 + 0.8 * (i % 2), 2.3, [0.24, 0, -0.07 * x], to, m, 1.2)),
 ];
-/** the hair that stands up: rows of points from the crown, blown back */
-const spikes = (to: string | undefined, m: Swatch = "dark", k = 1): Box[] => ([[-2.9, -2.6, 3.4, 2.2, 0.75], [0, -3.0, 4.0, 2.3, 0.12], [2.9, -2.4, 3.6, 2.2, -0.7], [-3.6, 0.2, 4.2, 2.0, 0.95], [-1.4, 0, 5.0, 2.2, 0.35], [1.5, -0.2, 4.8, 2.25, -0.3], [3.6, 0.4, 4.0, 2.0, -0.95], [-2.8, 2.8, 4.4, 1.85, 0.6], [0.2, 2.8, 5.2, 1.95, 0.05], [2.9, 3.0, 4.2, 1.85, -0.6]] as const).map(([x, z, len, rx, rz], i): Box => lock([x, -8.3, z], len * k, 2.9, [rx, 0, rz], i % 3 === 1 ? to : to, m, 2.0));
+/** the hair that stands up: a few low square blocks on the crown, higher to the back */
+const tuft = (m: Swatch = "dark"): Box[] => ([[0, -9.35, 0.2, 8.0, 1.2, 8.0], [-1.0, -10.2, 1.2, 5.0, 1.0, 5.0], [2.6, -10.0, -1.6, 2.0, 0.8, 3.0], [-3.0, -9.9, -2.6, 2.0, 0.6, 2.0]] as const).map(([x, y, z, w, t, d]): Box => B(m, [x, y, z], [w, t, d], { pat: hairPat(m) }));
 /** an open coat over the robe: back, sides, two fronts with a dark collar band, wide sleeves; the lower half swings out */
 const coat = (m: Swatch, pat: Pattern, to: string | undefined, band: Swatch, len = 15.5, flare = 0.13): Box[] => {
   const up = 10.6, low = len - up; return [
@@ -100,7 +101,7 @@ const cords = (): Box[] => [B("fur", [1, 3.1, 0], [4.55, 1.0, 4.55], { seg: 2 })
 
 const EMBER = "#e2472a", RIPPLE: Pattern = { k: "ripple", c: "#a9c6ff", s: 4.2 };
 const ronin = (n: number, bare = false): Set => ({
-  helmet: { head: bare ? spikes(EMBER) : [...straw(-6.0, 17, "leather", "bone", true), ...both(B("fur", [4.35, -3.2, -0.6], [0.45, 6.4, 0.6])), B("fur", [0, 0.25, -2.2], [5.4, 0.5, 0.6])] },
+  helmet: { head: bare ? tuft() : [...straw(-6.0, 17, "leather", "bone", true), ...both(B("fur", [4.35, -3.2, -0.6], [0.45, 6.4, 0.6])), B("fur", [0, 0.25, -2.2], [5.4, 0.5, 0.6])] },
   chest: {
     body: [
       B("dark", [0, 5.6, 0], [8.7, 11.6, 4.8]), ...collar("bone", "dark"), B("bone", [0, 9.8, 0], [8.9, 1.9, 5.1]), B("fur", [0, 9.8, 0], [9.0, 0.6, 5.2]), ...skirt("dark", 4.4, 0.1), ...coat("plate", RIPPLE, EMBER, "dark", 15.0),
@@ -147,7 +148,7 @@ const master = (): Set => ({
 });
 const LEAF: Pattern = { k: "bamboo", c: "#b9d66a", c2: "#7fae4a", s: 4.4 };
 const woodcutter = (): Set => ({
-  helmet: { head: [B("cloth", [0, -6.6, 0], [8.9, 1.9, 8.9]), B("cloth", [1.2, -6.4, 4.9], [2.4, 1.6, 1.4], { rot: [0, 0, 0.4] }), B("cloth", [2.0, -3.6, 5.2], [1.4, 4.6, 0.6], { rot: [0.2, 0, -0.2] }), B("cloth", [0.4, -3.8, 5.2], [1.3, 3.8, 0.6], { rot: [0.2, 0, 0.2] }), ...hairLow({ to: "#8fc04a", back: 8.2, side: 4.8, fringe: [[-3.4, 2.0, 0.5], [-1.4, 2.4, 0.2], [0.8, 2.0, -0.3], [3.0, 2.4, -0.5]] }), ...spikes("#8fc04a", "dark", 1.12), ...[-3.2, -1.1, 1.1, 3.2].map((x, i): Box => lock([x, -2.6, 4.6], 6.0 + 1.6 * (i % 2), 3.0, [0.42, 0, -0.1 * x], "#8fc04a", "dark", 1.8)),
+  helmet: { head: [B("cloth", [0, -6.6, 0], [8.9, 1.9, 8.9]), B("cloth", [1.2, -6.4, 4.9], [2.4, 1.6, 1.4], { rot: [0, 0, 0.4] }), B("cloth", [2.0, -3.6, 5.2], [1.4, 4.6, 0.6], { rot: [0.2, 0, -0.2] }), B("cloth", [0.4, -3.8, 5.2], [1.3, 3.8, 0.6], { rot: [0.2, 0, 0.2] }), ...hairLow({ to: "#8fc04a", back: 8.2, side: 4.8, fringe: [[-3.4, 2.0, 0.5], [-1.4, 2.4, 0.2], [0.8, 2.0, -0.3], [3.0, 2.4, -0.5]] }), ...tuft(), ...[-3.2, -1.1, 1.1, 3.2].map((x, i): Box => lock([x, -2.6, 4.6], 6.0 + 1.6 * (i % 2), 3.0, [0.42, 0, -0.1 * x], "#8fc04a", "dark", 1.8)),
     B("dark", [0, -0.8, -4.3], [7.6, 3.4, 1.4]), B("dark", [0, 1.5, -3.8], [5.6, 2.2, 1.6], { taper: [0.6, 0.7] }), ...both(B("dark", [3.9, -2.4, -2.6], [1.0, 3.4, 3.6]))] },
   chest: {
     body: [B("dark", [0, 5.6, 0], [8.7, 11.4, 4.8]), ...collar("dark", "cloth"), ...coat("plate", LEAF, "#23402a", "fur", 14.6, 0.16), B("leather", [0, 10.0, -0.2], [8.9, 2.0, 5.2]), B("bone", [0, 10.0, -3.0], [2.4, 1.8, 0.6]), ...skirt("fur", 4.0, 0.12), B("fur", [0, -1.0, 1.6], [11.0, 2.2, 5.6]), ...[-3, -1, 1.2, 3.2].map((x, i): Box => B("bone", [x, 1.8 + (i % 2) * 0.5, -3.6], [0.7, 1.9, 0.6], { taper: [0.3, 0.4] }))],
