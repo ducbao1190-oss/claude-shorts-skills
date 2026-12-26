@@ -248,7 +248,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - `fluidActs: true` (with `smoothMove`): the acts of a shot run into each other, every joint evened out over about 4
   frames, and a humanoid's feet stand: a foot on the ground keeps its spot and is lifted and set down when the body has
   moved on. Give a `swordSlash` `flow: true` for one long movement through the contact frame.
-- `hollow`: tall visitors of black glass, `oni` (a six-block swordsman with four blades and broken chains) and a small robot (`src/minecraft/Hollow.tsx`); `ships`: ring ships, a mother ship and
+- `hollow`: tall visitors of black glass, `oni` (a demon in the great armour of a samurai lord: horned helmet, white mane, torn cloak, four long swords; `pose.open` 0..2 breaks the old man's mask off its face, `r_at`/`r_dir` and the like place each hand and the way its sword points; `src/minecraft/oni3d.ts`) and a small robot (`src/minecraft/Hollow.tsx`); `ships`: ring ships, a mother ship and
   fighters, with a column of light below them (`src/minecraft/Ships.tsx`).
 - `swarms`: hundreds of small things at once (`src/minecraft/Swarm.tsx`): paper `lantern`s, glass `pod`s with a sleeper,
   `person`s adrift in the air, `star`s. Give them a box (`n`, `from`, `to`), exact places (`at`) or a round `wall`; light runs

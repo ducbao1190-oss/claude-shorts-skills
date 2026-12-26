@@ -2,7 +2,7 @@
 //   stalker  three blocks tall, thin, arms below its knees, no face: the head parts down the middle and burns inside
 //   crawler  a four-legged hunter that runs on floors, walls and ceilings (`up`)
 //   umbra    their queen: five blocks, four arms, a crown of floating splinters, a flat red blade
-//   oni      (not one of them) an old swordsman come back as a six-block giant: cracked black armour, four swords, broken chains
+//   oni      (not one of them) an old swordsman come back as a six-block demon in the great armour of a samurai lord (oni3d.ts): four swords, broken chains
 //   dot      (not one of them) a small copper robot whose one eye is a lamp
 // Their glass drinks light: `charge` keys make the veins under it burn, past 1 they turn white, and `burst` breaks the body
 // into splinters. All of them have a hole through the chest with a thin ring of light in it.
@@ -14,16 +14,21 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { EASE, type EaseName } from "./direction";
 import { useMcFrame } from "./mcTime";
+import { oni } from "./oni3d";
 
 type V3 = [number, number, number];
 export type HollowKind = "stalker" | "crawler" | "umbra" | "oni" | "dot";
 /** what a key leaves out keeps its last value. Joints: x < 0 lifts a limb to the front, z spreads it, y twists it */
 export type HollowPose = {
   /** 0..1 how low it goes */ crouch?: number; /** the body's lean ahead / turn / tilt */ body?: V3; waist?: V3; head?: V3;
-  /** 0..1 the head parts */ open?: number;
+  /** 0..1 the head parts (oni: 0 its mask is whole, 1 a shard of it stays, 2 it is gone) */ open?: number;
   r_arm?: V3; l_arm?: V3; r_elbow?: number; l_elbow?: number; r_hand?: V3; l_hand?: V3;
   /** umbra's lower pair */ r2_arm?: V3; l2_arm?: V3; r2_elbow?: number; l2_elbow?: number; r2_hand?: V3; l2_hand?: V3;
   /** 0 = claws spread wide, 1 = closed */ claw?: number;
+  /** the oni: how wide it opens its mouth, 0..1 */ jaw?: number;
+  /** its feet: half their distance, how far the left one stands ahead */ stance?: V3; /** the wind in its hair and cloak: to its left, back */ wind?: V3;
+  /** its four hands (right, left, and the pair behind): where each is, blocks from between the feet at scale 1 (+x = its left, +z = ahead), and the way its sword points */
+  r_at?: V3; r_dir?: V3; l_at?: V3; l_dir?: V3; r2_at?: V3; r2_dir?: V3; l2_at?: V3; l2_dir?: V3;
   /** 0..1: off the ground, legs drawn up (a leap, a fall) */ air?: number;
 };
 export type HollowKey = { f: number; at?: V3; facing?: number; /** the surface it stands on: [0,1,0] floor (default), [0,-1,0] ceiling */ up?: V3; pose?: HollowPose; ease?: EaseName };
@@ -60,9 +65,10 @@ const keyed = (ks: [number, number][] | undefined, f: number, d: number) => {
 };
 
 // ------------------------------------------------------------------ boxes
-type Mat = "glass" | "metal" | "glow" | "inner" | "blade" | "lamp";
+type Mat = "glass" | "metal" | "cloth" | "glow" | "inner" | "blade" | "lamp";
+export type OniMat = "metal" | "cloth";
 /** c centre, s size, r turn (rad, xyz), t / T = the lower / upper end's x and z size as a share (0 = a point) */
-export type HBox = { m: Mat; c: V3; s: V3; r?: V3; t?: [number, number]; T?: [number, number]; col?: string; /** the side (-1..1 of x) that stays straight when it narrows */ ax?: number; /** ... and of z */ az?: number };
+export type HBox = { m: Mat; c: V3; s: V3; r?: V3; t?: [number, number]; T?: [number, number]; col?: string; /** the side (-1..1 of x) that stays straight when it narrows */ ax?: number; /** ... and of z */ az?: number; /** the +z end's x and y size as a share (a point that runs forward) */ tz?: [number, number] };
 type Def = { name: string; parent: string | null; at?: V3; boxes: HBox[] };
 const G = (c: V3, s: V3, o: Partial<HBox> = {}): HBox => ({ m: "glass", c, s, ...o });
 /** a splinter: a box that runs to a point upward (up) or downward */
@@ -167,46 +173,6 @@ const crawler = (): Def[] => {
   return out;
 };
 
-/** the old swordsman's true shape: umbra's skeleton under cracked black armour, his kind old face as a pale mask with a beard,
- *  a sword in each of four hands, a length of broken chain on every wrist */
-const oni = (): Def[] => {
-  const w = 1.38, keep = new Set(["crown", "blade", "ring"]), M = (c: V3, s: V3, col: string, o: Partial<HBox> = {}): HBox => ({ m: "metal", c, s, col, ...o });
-  const IRON = "#2a2628", IRON2 = "#1a1719", RIM = "#7a2a1c", BONE = "#d9d2c4", ROPE = "#5e1512", GOLD = "#a87a34", STEEL = "#9aa0ac", CHAIN = "#5c5a60", BEARD = "#c9c6c0";
-  const defs = upright(true).filter((d) => !keep.has(d.name) && !d.name.startsWith("coat")), part = (n: string) => defs.find((d) => d.name === n)!, put = (n: string, b: HBox[]) => { part(n).boxes = b; }, more = (n: string, b: HBox[]) => { part(n).boxes = [...part(n).boxes, ...b]; };
-  const add = (name: string, parent: string | null, at: V3, boxes: HBox[]) => defs.push({ name, parent, at, boxes });
-  put("pelvis", [G([0, 0, 0], [0.5, 0.3, 0.36]), M([0, 0.12, 0], [0.62, 0.13, 0.46], ROPE), M([0, 0.12, 0.25], [0.2, 0.2, 0.08], GOLD), ...[-0.08, 0.08].map((x) => M([x, -0.1, 0.27], [0.07, 0.36, 0.05], ROPE, { r: [0.1, 0, x] }))]);
-  put("waist", [G([0, 0.24, 0], [0.42, 0.5, 0.32], { T: [1.2, 1.15] }), ...[0, 1, 2].map((i) => M([0, 0.12 + i * 0.15, 0.02], [0.46 + 0.05 * i, 0.12, 0.38 + 0.02 * i], i % 2 ? IRON2 : IRON, { t: [1.06, 1.06] })), ...[0, 1, 2].map((i) => M([0, 0.07 + i * 0.15, 0.03], [0.485 + 0.05 * i, 0.022, 0.4 + 0.02 * i], RIM))]);
-  put("chest", [G([0, 0.36, 0], [0.86, 0.76, 0.46], { t: [0.72, 0.85], T: [0.94, 0.8] }),
-    // the breastplate, split down the middle by a crack that burns
-    ...two((k) => [M([k * 0.225, 0.4, 0.21], [0.37, 0.56, 0.14], IRON, { r: [0.04, k * 0.16, k * 0.03], t: [0.82, 0.9] }), M([k * 0.23, 0.13, 0.22], [0.35, 0.045, 0.15], RIM, { r: [0, k * 0.16, k * 0.1] }), M([k * 0.27, 0.66, 0.16], [0.32, 0.06, 0.2], RIM, { r: [0.1, k * 0.16, -k * 0.12] }),
-      M([k * 0.24, 0.42, -0.23], [0.42, 0.62, 0.1], IRON2), M([k * 0.62, 0.74, 0], [0.42, 0.12, 0.56], IRON, { r: [0, 0, -k * 0.3], T: [0.85, 0.85] }), M([k * 0.74, 0.6, 0], [0.36, 0.11, 0.6], IRON2, { r: [0, 0, -k * 0.55] }), M([k * 0.82, 0.45, 0], [0.3, 0.1, 0.58], IRON, { r: [0, 0, -k * 0.8] }), M([k * 0.63, 0.815, 0], [0.36, 0.03, 0.5], RIM, { r: [0, 0, -k * 0.3] }),
-      { ...spike([k * 0.68, 1.02, -0.05], [0.12, 0.52, 0.14], [-0.15, 0, -k * 0.5]) }]),
-    ...([[0.0, 0.66, 0.03, 0.55], [0.03, 0.55, -0.045, 0.45], [-0.045, 0.45, 0.02, 0.36], [0.02, 0.36, -0.02, 0.25], [-0.02, 0.25, 0.025, 0.12], [-0.045, 0.45, -0.15, 0.4], [-0.15, 0.4, -0.2, 0.3], [0.02, 0.36, 0.13, 0.3], [0.13, 0.3, 0.17, 0.21], [0.03, 0.55, 0.14, 0.58]] as const).map(([x0, y0, x1, y1]): HBox => ({ m: "glow", c: [(x0 + x1) / 2, (y0 + y1) / 2, 0.296 - 0.22 * Math.abs(x0 + x1) / 2], s: [0.017, Math.hypot(x1 - x0, y1 - y0) + 0.012, 0.03], r: [0, 0, -Math.atan2(x1 - x0, y1 - y0)] })),
-    // a rope of beads
-    ...Array.from({ length: 11 }, (_, i): HBox => { const a = (i / 10 - 0.5) * 2.7; return M([Math.sin(a) * 0.4, 0.72 - Math.cos(a) * 0.26, 0.2 + Math.cos(a) * 0.12], [0.085, 0.085, 0.085], i === 5 ? GOLD : "#6a2a1a", { r: [0.4, a, 0.3] }); })]);
-  put("neck", [G([0, 0.12, 0], [0.26, 0.32, 0.24])]);
-  put("head", [G([0, 0.14, -0.06], [0.42, 0.5, 0.4]), M([0, 0.36, -0.04], [0.48, 0.14, 0.48], IRON), M([0, 0.45, -0.05], [0.34, 0.1, 0.36], IRON2), M([0, 0.3, 0.17], [0.5, 0.06, 0.12], RIM, { r: [0.25, 0, 0] }), ...[0, 1, 2].map((i) => M([0, 0.14 - i * 0.1, -0.29 - i * 0.03], [0.54 + 0.07 * i, 0.09, 0.05], i % 2 ? IRON2 : IRON, { r: [0.3, 0, 0] })), ...two((k) => [...[0, 1, 2].map((i) => M([k * (0.27 + i * 0.03), 0.14 - i * 0.1, -0.08], [0.05, 0.09, 0.38 + 0.03 * i], i % 2 ? IRON2 : IRON, { r: [0, 0, k * 0.3] })),
-    // horns that run up and in
-    G([k * 0.24, 0.46, 0.06], [0.11, 0.26, 0.12], { r: [0, 0, -k * 0.75], T: [0.8, 0.8] }), G([k * 0.38, 0.65, 0.04], [0.09, 0.32, 0.1], { r: [0, 0, -k * 0.2], T: [0.7, 0.7] }), spike([k * 0.375, 0.93, 0.02], [0.065, 0.36, 0.07], [0, 0, k * 0.25])])]);
-  put("core", [{ m: "inner", c: [0, 0, 0.05], s: [0.05, 0.4, 0.1] }]);
-  // the face: his own, pale and kind: soft brows, eyes closed in a smile and lit behind, a smile, the beard. It parts down the middle
-  for (const [n, k] of [["face_r", -1], ["face_l", 1]] as const) put(n, [
-    M([-k * 0.06, 0.13, 0.19], [0.18, 0.34, 0.08], BONE, { ax: -k, t: [0.9, 1] }), M([-k * 0.06, -0.08, 0.19], [0.18, 0.12, 0.08], BONE, { ax: -k, t: [0.7, 0.9] }), M([-k * 0.045, 0.235, 0.24], [0.12, 0.032, 0.03], BEARD, { r: [0, 0, k * 0.25] }), M([-k * 0.125, 0.1, 0.245], [0.035, 0.12, 0.05], "#c7bfaf"),
-    ...[-0.034, 0, 0.034].map((x, i): HBox => ({ m: "inner", c: [-k * 0.05 + x, 0.155 + (i === 1 ? 0.018 : 0), 0.236], s: [0.042, 0.02, 0.02], r: [0, 0, i === 1 ? 0 : i ? -0.45 : 0.45] })),
-    { m: "inner", c: [-k * 0.1, -0.055, 0.236], s: [0.075, 0.016, 0.02], r: [0, 0, k * 0.12] }, { m: "inner", c: [-k * 0.048, -0.038, 0.236], s: [0.05, 0.016, 0.02], r: [0, 0, k * 0.6] }, M([-k * 0.1, -0.01, 0.245], [0.1, 0.03, 0.03], BEARD, { r: [0, 0, k * 0.2] }), M([-k * 0.095, -0.24, 0.2], [0.11, 0.26, 0.07], BEARD, { ax: -k, t: [0.6, 0.7] }), M([-k * 0.11, -0.46, 0.21], [0.08, 0.24, 0.055], BEARD, { ax: -k, t: [0.1, 0.4] })]);
-  for (const [n, k] of [["r", -1], ["l", 1], ["r2", -1], ["l2", 1]] as const) {
-    more(`${n}_arm`, [M([k * 0.02, -0.34, 0], [0.24, 0.42, 0.26], IRON2, { t: [0.86, 0.86] }), M([k * 0.02, -0.55, 0], [0.225, 0.035, 0.24], RIM)]);
-    more(`${n}_fore`, [M([k * 0.02, -0.42, 0.02], [0.24, 0.56, 0.24], IRON, { t: [0.76, 0.76] }), M([k * 0.02, -0.16, 0.02], [0.26, 0.04, 0.26], RIM), M([0, -0.72, 0], [0.22, 0.11, 0.22], CHAIN)]);
-    const long = n.length === 1 ? 1 : 0.84;
-    add(`${n}_sword`, `${n}_hand`, [0, -0.12, 0.02], [M([0, 0, -0.06], [0.06, 0.08, 0.56], ROPE), ...[-0.24, -0.1, 0.04].map((z) => M([0, 0, z], [0.07, 0.09, 0.05], IRON2)), M([0, 0, 0.24], [0.17, 0.22, 0.04], GOLD),
-      ...[0, 1, 2, 3, 4, 5, 6].flatMap((i): HBox[] => { const z = 0.26 + (i + 0.5) * 0.3 * long, y = 0.007 * i * i * long, r: V3 = [-Math.atan(0.0467 * i), 0, 0], last = i === 6; return last ? [{ m: "metal", col: IRON2, c: [0, y, z], s: [0.034, 0.3 * long, 0.12], r: [Math.PI / 2 + r[0], 0, 0], T: [0.6, 0.1] }, { m: "metal", col: STEEL, c: [0, y - 0.055, z - 0.02], s: [0.016, 0.26 * long, 0.05], r: [Math.PI / 2 + r[0], 0, 0], T: [0.6, 0.1] }] : [M([0, y, z], [0.034, 0.1, 0.31 * long], IRON2, { r }), M([0, y - 0.062, z], [0.016, 0.04, 0.31 * long], STEEL, { r }), ...(i % 2 ? [{ m: "glow" as const, c: [0, y + 0.03, z] as V3, s: [0.04, 0.022, 0.12] as V3, r: [r[0] + 0.3, 0, 0] as V3 }] : [])]; })]);
-    for (let i = 0; i < 4; i++) add(`${n}_ch${i}`, i ? `${n}_ch${i - 1}` : `${n}_fore`, i ? [0, -0.19, 0] : [k * 0.02, -0.76, -0.06], [M([0, -0.1, 0], i % 2 ? [0.05, 0.2, 0.12] : [0.12, 0.2, 0.05], CHAIN), M([0, -0.1, 0], i % 2 ? [0.07, 0.09, 0.05] : [0.05, 0.09, 0.07], "#0c0b0d"), ...(i === 3 ? [{ m: "glow" as const, c: [0, -0.2, 0] as V3, s: [0.045, 0.025, 0.045] as V3 }] : [])]);
-  }
-  for (const n of ["r", "l"]) { more(`${n}_thigh`, [M([0, -0.32, 0.02], [0.32, 0.56, 0.34], IRON2, { t: [0.8, 0.8] })]); more(`${n}_shin`, [M([0, -0.3, 0.04], [0.23, 0.6, 0.25], IRON, { t: [0.8, 0.8] }), M([0, 0.0, 0.08], [0.25, 0.12, 0.24], RIM)]); more(`${n}_foot`, [M([0, -0.2, 0.0], [0.2, 0.36, 0.2], IRON2)]); more(`${n}_toes`, [M([0, 0.08, 0.05], [0.26, 0.13, 0.3], IRON)]); }
-  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * 2 * Math.PI, L = 0.7; add(`coat${i}`, "pelvis", [Math.sin(a) * 0.29, 0.06, Math.cos(a) * 0.2], [0, 1, 2].flatMap((j): HBox[] => [M([Math.sin(a) * 0.02 * j, -0.13 - (j * L) / 3, Math.cos(a) * 0.02 * j], [0.27, L / 3 + 0.03, 0.05], j % 2 ? IRON2 : IRON, { r: [0, a, 0] }), M([Math.sin(a) * (0.02 * j + 0.008), -0.13 - (j * L) / 3 - L / 6, Math.cos(a) * (0.02 * j + 0.008)], [0.275, 0.026, 0.056], RIM, { r: [0, a, 0] })])); }
-  return defs;
-};
-
 const COP = "#c9783f", COP2 = "#8c4c28", DARK = "#2b2f38", STEELY = "#8f9bab", PAT = "#5f9d8b";
 const dot = (): Def[] => {
   const M = (c: V3, s: V3, col: string, o: Partial<HBox> = {}): HBox => ({ m: "metal", c, s, col, ...o });
@@ -246,6 +212,7 @@ export const boxGeometry = (boxes: HBox[]) => {
     for (const f of FACE) {
       const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => {
         const p = [f.n[0] * h[0], f.n[1] * h[1], f.n[2] * h[2]]; p[f.u] += a * h[f.u]; p[f.v] += c * h[f.v];
+        if (b.tz && p[2] > 0) { p[0] *= b.tz[0]; p[1] = h[1] + (p[1] - h[1]) * b.tz[1]; }
         const end = p[1] < 0 ? b.t : b.T; if (end) { const X = (b.ax ?? 0) * h[0], Z = (b.az ?? 0) * h[2]; p[0] = X + (p[0] - X) * end[0]; p[2] = Z + (p[2] - Z) * end[1]; }
         return { p: new THREE.Vector3(...(p as V3)).applyEuler(e).add(new THREE.Vector3(...b.c)), t: [((a + 1) / 2) * b.s[f.u], ((c + 1) / 2) * b.s[f.v], b.s[f.u], b.s[f.v]] };
       });
@@ -307,16 +274,28 @@ void main(){ vec2 p = (vUv - 0.5) * 2.0; float r = length(p), a = atan(p.y, p.x)
 /** a small eclipse: a black disc with a ring of light (the hole in their chests, a ship's eye) */
 export const eclipseMat = (color: string) => new THREE.ShaderMaterial({ uniforms: { col: { value: new THREE.Color(color) }, k: { value: 1 }, t: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: RING, transparent: true, depthWrite: true, side: THREE.DoubleSide, toneMapped: false });
 
+/** lacquered plates and woven cloth for the oni: a pixel grain, light from above, worn bright edges on the plates */
+const yoroiMat = (cloth: boolean) => {
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: new THREE.Color(cloth ? "#080606" : "#5a5058"), shininess: cloth ? 4 : 34, side: cloth ? THREE.DoubleSide : THREE.FrontSide });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 edge; varying vec4 vEdge; varying vec3 vObj;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = edge; vObj = position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vEdge; varying vec3 vObj; float yh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }").replace("#include <color_fragment>", `#include <color_fragment>
+{ vec2 px = floor(vEdge.xy * 30.0), sz = vEdge.zw; float id = floor(sz.x * 97.0) + floor(sz.y * 53.0), n = yh(px + id), v = vEdge.y / max(sz.y, 1e-4); vec2 e2 = min(vEdge.xy, sz - vEdge.xy); float ed = min(e2.x, e2.y);
+  ${cloth ? "float fold = yh(vec2(px.x, id)); diffuseColor.rgb *= 0.72 + 0.3 * fold + 0.16 * n + 0.14 * v;" : "diffuseColor.rgb *= 0.74 + 0.26 * n * n + 0.34 * v; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.02, (1.0 - smoothstep(0.006, 0.012, ed)) * step(0.05, min(sz.x, sz.y)) * (0.35 + 0.65 * yh(px * 0.37 + id)));"} }`);
+  };
+  m.customProgramCacheKey = () => `yoroi-${cloth}`;
+  return m;
+};
 const METAL = () => { const m = new THREE.MeshPhongMaterial({ vertexColors: true, specular: new THREE.Color("#8a6a50"), shininess: 40 }); return m; };
 const build = (s: HollowSpec): Rig => {
   const defs = DEFS[s.kind](), root = new THREE.Group(), parts = new Map<string, THREE.Group>(), basic = () => new THREE.MeshBasicMaterial({ toneMapped: false });
   const c = LIGHT(s), glass = glassMat({ color: c, seed: (s.seed ?? 1) * 3.7, rim: s.rim, rimK: s.rimK });
-  const inner = basic(), blade = basic(), lamp = basic(), metal = METAL(), ring = eclipseMat(c);
-  const matOf: Record<Mat, THREE.Material> = { glass: glass.m, metal, glow: inner, inner, blade, lamp };
+  const inner = basic(), blade = basic(), lamp = basic(), metal = s.kind === "oni" ? yoroiMat(false) : METAL(), cloth = yoroiMat(true), ring = eclipseMat(c);
+  const matOf: Record<Mat, THREE.Material> = { glass: glass.m, metal, cloth, glow: inner, inner, blade, lamp };
   for (const d of defs) {
     const g = new THREE.Group(); g.name = d.name; g.rotation.order = "ZXY"; if (d.at) g.position.set(...d.at);
     const by = new Map<Mat, HBox[]>(); for (const b of d.boxes) by.set(b.m, [...(by.get(b.m) ?? []), b]);
-    for (const [m, bs] of by) { const mesh = new THREE.Mesh(boxGeometry(bs), matOf[m]), solid = m === "glass" || m === "metal"; mesh.castShadow = mesh.receiveShadow = solid; g.add(mesh); }
+    for (const [m, bs] of by) { const mesh = new THREE.Mesh(boxGeometry(bs), matOf[m]), solid = m === "glass" || m === "metal" || m === "cloth"; mesh.castShadow = mesh.receiveShadow = solid; g.add(mesh); }
     (d.parent ? parts.get(d.parent)! : root).add(g); parts.set(d.name, g);
   }
   let ringMesh: THREE.Mesh | null = null;
@@ -332,7 +311,7 @@ const build = (s: HollowSpec): Rig => {
 };
 
 // ------------------------------------------------------------------ the way it goes: place, direction and distance walked, sampled every half frame
-const REST: Required<HollowPose> = { crouch: 0, body: [0, 0, 0], waist: [0, 0, 0], head: [0, 0, 0], open: 0, r_arm: [4, 0, -7], l_arm: [4, 0, 7], r_elbow: -20, l_elbow: -20, r_hand: [-6, 0, 0], l_hand: [-6, 0, 0], r2_arm: [-18, 0, -26], l2_arm: [-18, 0, 26], r2_elbow: -62, l2_elbow: -62, r2_hand: [-14, 0, 0], l2_hand: [-14, 0, 0], claw: 0.35, air: 0 };
+const REST: Required<HollowPose> = { crouch: 0, body: [0, 0, 0], waist: [0, 0, 0], head: [0, 0, 0], open: 0, r_arm: [4, 0, -7], l_arm: [4, 0, 7], r_elbow: -20, l_elbow: -20, r_hand: [-6, 0, 0], l_hand: [-6, 0, 0], r2_arm: [-18, 0, -26], l2_arm: [-18, 0, 26], r2_elbow: -62, l2_elbow: -62, r2_hand: [-14, 0, 0], l2_hand: [-14, 0, 0], claw: 0.35, jaw: 0.3, stance: [0.36, 0.2, 0], wind: [0.15, 0.25, 0], r_at: [-0.9, 1.45, 0.45], r_dir: [-0.3, -0.35, 0.9], l_at: [0.9, 1.45, 0.45], l_dir: [0.3, -0.35, 0.9], r2_at: [-1.15, 2.9, -0.2], r2_dir: [-0.4, 0.9, 0.15], l2_at: [1.15, 2.9, -0.2], l2_dir: [0.4, 0.9, 0.15], air: 0 };
 type Track = { /** cycles of the gait gone by, and the ground speed (blocks a frame, evened out) */ cyc: number[]; spd: number[]; f0: number; at: THREE.Vector3[]; dir: THREE.Vector3[]; up: THREE.Vector3[]; dist: number[]; pose: { f: number; p: Required<HollowPose>; ease?: EaseName }[] };
 const STEP = 0.5;
 /** blocks a full cycle of the legs covers, at that speed */
@@ -480,6 +459,47 @@ const poseRig = (rig: Rig, s: HollowSpec, f: number) => {
       const pole = new THREE.Vector3(k * 0.55, 1, front ? 0.15 : -0.35), j = knee(hip, w.p, 0.62, 0.8, pole);
       layIn(P(`${n}_thigh`), hip, j.k, j.side); layIn(P(`${n}_shin`), j.k, j.end, j.side);
     }
+  } else if (s.kind === "oni") {
+    const cyc = b.cyc * 2 * Math.PI, hipH = 1.5, l1 = 0.75, l2 = 0.72, low = 0.5 * p.crouch, sway = 0.06 * go * Math.sin(cyc + 0.8), bob = 0.012 * br + 0.04 * go * Math.cos(cyc * 2 + 0.4);
+    P("pelvis").position.set(sway, hipH - low + bob, 0); set("pelvis", [p.body[0] + 5 * go, p.body[1], p.body[2] + 2 * go * Math.sin(cyc + 0.8)]);
+    set("waist", [p.waist[0] * 0.5, p.waist[1] * 0.5 + 4 * go * Math.sin(cyc), p.waist[2] * 0.5]); set("chest", [p.waist[0] * 0.5 + 1.2 * br, p.waist[1] * 0.5, p.waist[2] * 0.5]); set("neck", [0, p.head[1] * 0.4, 0]); set("head", [p.head[0] + 0.8 * br, p.head[1] * 0.6 + 1.5 * Math.sin(f * 0.031 + sd), p.head[2]]);
+    // open: 0 = the old man's face, whole; 1 = it has broken, a shard stays; 2 = nothing of him is left
+    const o = Math.max(0, p.open), apart = c01(o / 0.8);
+    for (const [n, k] of [["face_r", -1], ["face_l", 1]] as const) { P(n).visible = o < 0.8; P(n).rotation.set(0, k * 14 * apart * RAD, -k * 10 * apart * RAD, "ZXY"); P(n).position.set(k * (0.15 + 0.05 * apart), -0.05 * apart, 0.03 * apart); }
+    P("shard").visible = o >= 0.8 && o < 1.8; P("jaw").rotation.set((3 + 27 * c01(p.jaw) + br) * RAD, 0, 0); P("jaw").visible = o > 0.1;
+    // skirt, hair and cloak: they hang down in the world, the wind lifts them
+    const wx = p.wind[0], wz = p.wind[1] + 1.6 * Math.min(0.25, speed);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * Math.PI, w = 17 + 24 * p.crouch + 2 * Math.sin(f * 0.05 + i * 1.9) + 9 * go; P(`skirt${i}`).rotation.set(-w * RAD, a, 0, "YXZ"); }
+    const turnOf = (ns: string[]) => { const t = new THREE.Quaternion(); for (const m of ns) t.multiply(P(m).quaternion); return t.invert(); };
+    const strand = (name: string, parts: number, up2: THREE.Quaternion, a: number, spread: number, k: number, ph: number) => { for (let j = 0; j < parts; j++) { const flut = Math.sin(f * 0.11 - j * 0.9 + ph) * (4 + 14 * Math.hypot(wx, wz)) * (0.5 + 0.35 * j) * k, g = P(`${name}_${j}`); if (!j) { g.rotation.set((spread + 62 * wz * k + flut * 0.5) * RAD * -Math.cos(a), 0, (spread * Math.sin(a) + 70 * wx * k + flut * 0.3) * RAD, "ZXY"); g.quaternion.premultiply(up2); } else g.rotation.set((flut + 7 * wz) * RAD, 0, (0.5 * flut + 10 * wx) * RAD, "ZXY"); } };
+    const toHead = turnOf(["pelvis", "waist", "chest", "neck", "head"]), toChest = turnOf(["pelvis", "waist", "chest"]);
+    const calm = turnOf(["pelvis", "waist", "chest", "neck"]).multiply(turnOf(["head"])).slerp(new THREE.Quaternion(), 0.35);
+    for (let i = 0; i < 21; i++) {
+      const u = (i - 10) / 10, side = Math.abs(u), a = Math.PI + u * 1.9, flut = (j: number) => Math.sin(f * 0.1 - j * 0.9 + i * 0.8) * (2 + 9 * Math.hypot(wx, wz)) * (0.4 + 0.3 * j);
+      // out over the plates, then it falls; at the sides it lies on the shoulders
+      const g = P(`hair${i}_0`); g.rotation.set(-(52 + 16 * side + flut(0)) * RAD, a, (60 * wx * Math.cos(a) * 0.3) * RAD, "YXZ"); g.quaternion.premultiply(calm);
+      for (let j = 1; j < 4; j++) P(`hair${i}_${j}`).rotation.set(((j === 1 ? 24 : 9) * (1 - 0.9 * side) - 14 * wz * (1 - side) + flut(j)) * RAD, 0, (7 * wx * Math.cos(a)) * RAD, "ZXY");
+    }
+    for (let i = 0; i < 6; i++) strand(`cloak${i}`, 4, toChest, Math.PI, 9, 1, i * 0.7);
+    for (const n of ["pelvis", "waist", "chest"]) P(n).updateMatrix();
+    const cM = P("pelvis").matrix.clone().multiply(P("waist").matrix).multiply(P("chest").matrix), at = new THREE.Vector3(), dir = new THREE.Vector3();
+    for (const n of ["r", "l", "r2", "l2"] as const) {
+      const k = n[0] === "r" ? -1 : 1, own = n.length === 1, sh = (own ? new THREE.Vector3(k * 0.6, 0.6, 0) : new THREE.Vector3(k * 0.44, 0.64, -0.32)).applyMatrix4(cM);
+      at.set(...p[`${n}_at`]).add(new THREE.Vector3(sway, bob + 0.012 * Math.sin(f * 0.06 + k), 0.05 * go * k * Math.sin(cyc))); dir.set(...p[`${n}_dir`]).normalize();
+      const j = knee(sh, at, 0.66, 0.66, new THREE.Vector3(k * 1.0, own ? -0.55 : -0.2, own ? -0.35 : -0.7)); lay(P(`${n}_arm`), sh, j.k, F); lay(P(`${n}_fore`), j.k, j.end, F);
+      // the fist closes round the grip: the blade runs out of it the way it should point, its back away from the elbow
+      const back = j.end.clone().sub(j.k).normalize(), y = back.addScaledVector(dir, -back.dot(dir)); if (y.lengthSq() < 0.02) y.set(0, 1, 0).addScaledVector(dir, -dir.y); y.normalize(); if (y.y < -0.2 && Math.abs(dir.y) < 0.8) y.negate();
+      const g = P(`${n}_hand`); g.position.copy(j.end); g.quaternion.setFromRotationMatrix(Q.makeBasis(new THREE.Vector3().crossVectors(y, dir), y, dir));
+      if (own) { const s2 = P(`${n}_sode`), armQ = P(`${n}_arm`).quaternion, rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, k * 38 * RAD, 0)), out = toChest.clone().multiply(armQ), lift = new THREE.Quaternion().slerp(out, 0.55); s2.quaternion.copy(lift).multiply(rest); s2.position.set(k * 0.74, 0.82, 0.06); }
+      else { P(`${n}_ch0`).position.copy(j.end).addScaledVector(j.k.clone().sub(j.end).normalize(), 0.1); for (let i = 0; i < 5; i++) set(`${n}_ch${i}`, [(i ? 5 : 8) * Math.sin(f * 0.07 + i * 0.6) - 20 * wz * (i ? 0.2 : 1), 0, 5 * Math.sin(f * 0.05 + i * 0.7) + 20 * wx * (i ? 0.2 : 1)]); }
+    }
+    P("pelvis").updateMatrix();
+    for (const [n, k, ph] of [["r", -1, 0], ["l", 1, 0.5]] as const) {
+      const hip = new THREE.Vector3(k * 0.22, -0.06, 0).applyMatrix4(P("pelvis").matrix), home: V3 = [k * (p.stance[0] + (0.24 - p.stance[0]) * go), 0, k * p.stance[1] * (1 - go)], w = footAt(tr, f, inv, home, ph, 0.6, 0.2, sc);
+      if (p.air > 0) w.p.lerp(new THREE.Vector3(k * 0.3, 0.45 + 0.2 * k, -0.2 * k), p.air);
+      const an = w.p.clone().add(new THREE.Vector3(0, 0.13, -0.06)), out = new THREE.Vector3(k * 0.55, 0, 1), j = knee(hip, an, l1, l2, out);
+      lay(P(`${n}_thigh`), hip, j.k, out); lay(P(`${n}_shin`), j.k, j.end, out); P(`${n}_toes`).position.copy(w.p); P(`${n}_toes`).rotation.set(0.6 * w.roll, k * 24 * RAD * (1 - go), 0);
+    }
   } else {
     const q = queenly(s.kind), isDot = s.kind === "dot", cyc = b.cyc * 2 * Math.PI;
     const hipH = isDot ? 0.24 : 1.5, l1 = isDot ? 0.13 : 0.7, l2 = isDot ? 0.13 : 0.68, runK = sm((speed - 0.08) / 0.14);
@@ -514,12 +534,7 @@ const poseRig = (rig: Rig, s: HollowSpec, f: number) => {
       const roll = w.roll, an = w.p.clone().add(new THREE.Vector3(0, 0.38 - 0.05 * roll, -0.2 - 0.16 * roll)), j = knee(hip, an, l1, l2, F);
       lay(P(`${n}_thigh`), hip, j.k, F); lay(P(`${n}_shin`), j.k, j.end, F); lay(P(`${n}_foot`), j.end, w.p.clone().add(up.clone().multiplyScalar(0.05)), F); P(`${n}_toes`).position.copy(w.p); P(`${n}_toes`).rotation.set(0.7 * roll, 0, 0);
     }
-    if (s.kind === "oni") {
-      for (const n of ["r", "l", "r2", "l2"]) { P(`${n}_sword`).rotation.set((n === "r" ? -10 : -4) * RAD, 0, 0); for (let i = 0; i < 4; i++) set(`${n}_ch${i}`, [(i ? 5 : 8) * Math.sin(f * 0.07 + i * 0.6 + (n.length > 1 ? 2 : 0)) + 10 * go, 0, 5 * Math.sin(f * 0.05 + i * 0.7)]);
-        // the chain hangs straight down, however the arm is held
-        const turn = new THREE.Quaternion(); for (const m of ["pelvis", "waist", "chest", `${n}_arm`, `${n}_fore`]) turn.multiply(P(m).quaternion); P(`${n}_ch0`).quaternion.premultiply(turn.invert()); }
-      for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * 2 * Math.PI, w = 7 + 2.5 * Math.sin(f * 0.05 + i * 1.9) + 9 * go; P(`coat${i}`).rotation.set((-Math.cos(a) * w + 10 * go * (Math.cos(a) < 0 ? 1.4 : 0.3)) * RAD, 0, Math.sin(a) * w * RAD, "ZXY"); }
-    } else if (q) {
+    if (q) {
       P("crown").rotation.set(0.12 * Math.sin(f * 0.03), f * 0.012, 0, "ZXY"); P("crown").position.y = 0.36 + 0.02 * Math.sin(f * 0.06);
       for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * 2 * Math.PI, spread = 11 + 4 * Math.sin(f * 0.05 + i * 1.9) + 10 * go; P(`coat${i}`).rotation.set((-Math.cos(a) * spread + 14 * go * (Math.cos(a) < 0 ? 1.4 : 0.3)) * RAD, 0, Math.sin(a) * spread * RAD, "ZXY"); }
       const bk = keyed(s.blade, f, 1); P("blade").visible = bk > 0.02; P("blade").scale.set(1, 1, Math.max(0.05, bk)); P("blade").rotation.set(-10 * RAD, 0, 0);
@@ -568,12 +583,12 @@ const One: React.FC<{ s: HollowSpec; f: number }> = ({ s, f }) => {
   if (broken) { syncShards(rig.shards!, f - s.burst!); return <><primitive object={rig.shards!.mesh} /></>; }
   poseRig(rig, s, f);
   rig.glass.u.uCharge.value = ch * flick;
-  const hot = c.clone().lerp(new THREE.Color("#ffffff"), 0.55);
-  rig.inner.color.copy(hot).multiplyScalar((0.5 + 3.0 * p.open + 1.2 * ch) * flick); rig.blade.color.set("#ff1c14").multiplyScalar(2.1 * flick);
-  const lk = keyed(s.lamp, f, 1); rig.lamp.color.set("#fff0c8").multiplyScalar(0.12 + 2.6 * lk);
+  const isOni = s.kind === "oni", hot = c.clone().lerp(new THREE.Color("#ffffff"), isOni ? 0.12 : 0.55);
+  rig.inner.color.copy(hot).multiplyScalar((isOni ? 0.55 + 0.75 * ch : 0.5 + 3.0 * p.open + 1.2 * ch) * flick); rig.blade.color.set("#ff1c14").multiplyScalar(2.1 * flick);
+  const lk = keyed(s.lamp, f, 1); rig.lamp.color.set(isOni ? "#ff8a08" : "#fff0c8").multiplyScalar(0.12 + 2.6 * lk);
   rig.ring.uniforms.k.value = 0.75 + 0.6 * ch + 0.4 * p.open; rig.ring.uniforms.t.value = f;
   const b = sampleAt(rig.track, f), sc = SIZE(s), eye = (s.kind === "dot" ? 0.78 : s.kind === "crawler" ? 0.7 : 2.6) * sc, L = b.at.clone().addScaledVector(b.up, eye).addScaledVector(b.dir, (s.kind === "dot" ? 0.5 : s.kind === "crawler" ? 1.6 : 0.75) * sc);
-  const li = s.kind === "dot" ? 5 * lk : (2 * p.open + 2.5 * ch) * (s.kind === "oni" ? 0.12 : 1);
+  const li = s.kind === "dot" ? 5 * lk : isOni ? 0.3 * ch : 2 * p.open + 2.5 * ch;
   return <><primitive object={rig.root} />{li > 0.05 && <pointLight position={[L.x, L.y, L.z]} color={s.kind === "dot" ? "#ffe2a8" : c} intensity={li * sc} distance={(s.kind === "dot" ? 9 : 7) * sc} decay={1.5} />}</>;
 };
 /** every one of them in the shot */
