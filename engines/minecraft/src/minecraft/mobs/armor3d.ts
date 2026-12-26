@@ -7,9 +7,10 @@
 import * as THREE from "three";
 import type { Bend } from "./Mob";
 import type { ArmorPiece } from "./armor";
+import { BELL_PAL, BELL_SETS, BELL_SPEC, BELL_TIERS, type BellTier } from "./bells3d";
 
-export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" | "frost" | "farm" | "void" | "overlord" | "hero" | "hero_dark" | "dawn" | "dawn_plain" | "vesper" | "bastion";
-export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm", "void", "overlord", "hero", "hero_dark", "dawn", "dawn_plain", "vesper", "bastion"];
+export type SculptedTier = "knight" | "crystal" | "warlord" | "guard" | "horde" | "frost" | "farm" | "void" | "overlord" | "hero" | "hero_dark" | "dawn" | "dawn_plain" | "vesper" | "bastion" | BellTier;
+export const SCULPTED: SculptedTier[] = ["knight", "crystal", "warlord", "guard", "horde", "frost", "farm", "void", "overlord", "hero", "hero_dark", "dawn", "dawn_plain", "vesper", "bastion", ...BELL_TIERS];
 export const isSculpted = (t: string): t is SculptedTier => (SCULPTED as string[]).includes(t);
 
 type V3 = [number, number, number];
@@ -17,11 +18,14 @@ export type Swatch = "plate" | "dark" | "trim" | "cloth" | "leather" | "bone" | 
 /** at: the centre; size; rot (rad); edge: a trim-coloured rim painted round every face, or only along the bottom (a hem) */
 export type Box = { m: Swatch; at: V3; size: V3; rot?: V3; edge?: "rim" | "hem"; seg?: 0 | 1 | 2;
   /** the box narrows toward its +y end: that end's x and z size as a share of the other (0 = a point, 1 = straight) */
-  taper?: [number, number] };
-type PartBoxes = Partial<Record<"head" | "body" | "arm" | "leg", Box[]>>;
+  taper?: [number, number];
+  /** painted evenly from end to end: for a long shape made of several boxes in a row */ flat?: boolean };
+/** arm = both arms (written for the left one, mirrored); arm_l / arm_r = more on that arm only, each in its own space */
+export type PartBoxes = Partial<Record<"head" | "body" | "arm" | "leg" | "arm_l" | "arm_r", Box[]>>;
 type Fit = { hy: number; bz: number };
 
 const PAL: Record<SculptedTier, Record<Swatch, string>> = {
+  ...BELL_PAL,
   knight: { plate: "#c3ccd8", dark: "#5c6675", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#e8e0cc", fur: "#7a6a58", glow: "#57c8ff" },
   crystal: { plate: "#7fe6e4", dark: "#2b8f9c", trim: "#f0c04a", cloth: "#f2f5fa", leather: "#2f4450", bone: "#ffffff", fur: "#dfeaf0", glow: "#b8fff6" },
   warlord: { plate: "#35323b", dark: "#1d1b22", trim: "#7d2420", cloth: "#7a1c1a", leather: "#2c211c", bone: "#cfc2a4", fur: "#4d4038", glow: "#ff6a1e" },
@@ -38,6 +42,8 @@ const PAL: Record<SculptedTier, Record<Swatch, string>> = {
   bastion: { plate: "#566546", dark: "#1f2426", trim: "#a7ab9c", cloth: "#c8862c", leather: "#2b2f2c", bone: "#d9d2bc", fur: "#37422f", glow: "#ffb02e" },
   horde: { plate: "#4a3038", dark: "#241a20", trim: "#dd9a2c", cloth: "#a3201f", leather: "#6b2420", bone: "#d8c8a4", fur: "#4d3530", glow: "#ff6a1e" },
 };
+/** how much a set shines, where it is not the usual steel */
+const SPEC: Partial<Record<SculptedTier, string>> = { ...BELL_SPEC };
 const SHINE: Record<Swatch, number> = { plate: 1, dark: 0.5, trim: 0.9, cloth: 0, leather: 0.1, bone: 0.25, fur: 0, glow: 0 };
 
 /** the same box on both sides of the body (x and the y / z turns mirrored) */
@@ -394,7 +400,7 @@ const bastion = ({ bz }: Fit): Record<ArmorPiece, PartBoxes> => ({
   legs: { leg: [{ m: "dark", at: [0, 2.6, 0], size: [4.6, 5.6, 4.7] }, { m: "plate", at: [0.2, 2.6, -2.5], size: [4.3, 5.0, 1.5], edge: "rim" }, { m: "plate", at: [2.4, 2.4, 0], size: [1.2, 5.0, 4.4] }, { m: "trim", at: [0, 0, -2.9], size: [4.2, 3.2, 1.8], seg: 1 }, { m: "glow", at: [0, 0, -3.9], size: [1.6, 0.8, 0.4], seg: 1 }] },
   boots: { leg: [{ m: "plate", at: [0, 2.6, 0], size: [5.0, 4.6, 5.4], seg: 2, edge: "rim" }, { m: "plate", at: [0, 2.4, -3.0], size: [3.2, 4.2, 1.2], seg: 2 }, { m: "dark", at: [0, 5.0, -0.6], size: [5.2, 2.1, 7.0], seg: 2 }, { m: "plate", at: [0, 4.4, -3.4], size: [4.6, 1.6, 2.2], seg: 2 }, { m: "trim", at: [0, 5.7, -0.6], size: [5.4, 0.6, 7.3], seg: 2 }] },
 });
-const SETS = { dawn: dawn(true), dawn_plain: dawn(false), vesper, bastion, void: void_, overlord, hero: hero(true), hero_dark: hero(false), knight, crystal: knight, warlord, guard, horde, frost, farm };
+const SETS: Record<SculptedTier, (fit: Fit) => Record<ArmorPiece, PartBoxes>> = { ...BELL_SETS, dawn: dawn(true), dawn_plain: dawn(false), vesper, bastion, void: void_, overlord, hero: hero(true), hero_dark: hero(false), knight, crystal: knight, warlord, guard, horde, frost, farm };
 
 // ------------------------------------------------------------------ painting
 const RES = 2;                                                    // painted dots per model pixel
@@ -407,9 +413,9 @@ const paintFace = (g: CanvasRenderingContext2D, r: Rect, b: Box, pal: Record<Swa
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
     const v = (y + 0.5) / r.h, side = x === 0 || x === r.w - 1, end = y === 0 || y === r.h - 1;
     const rim = b.edge === "rim" && r.w > 4 && r.h > 4 && (side || end), hem = b.edge === "hem" && r.h > 2 && y >= r.h - (r.h > 6 ? 2 : 1);
-    let k = 1.1 - 0.24 * v + (h01(x, y, seed) - 0.5) * (b.m === "fur" ? 0.42 : soft ? 0.1 : 0.07);
+    let k = b.flat ? 1.02 + (h01(x, y, seed) - 0.5) * 0.05 : 1.1 - 0.24 * v + (h01(x, y, seed) - 0.5) * (b.m === "fur" ? 0.42 : soft ? 0.1 : 0.07);
     if (b.m === "cloth") k += 0.09 * Math.sin(x * 1.5 + seed);                         // folds
-    if (!soft && b.m !== "glow") { if (y === 0) k += 0.2; if (y === r.h - 1) k -= 0.2; if (x === r.w - 1) k -= 0.08; }
+    if (!soft && !b.flat && b.m !== "glow") { if (y === 0) k += 0.2; if (y === r.h - 1) k -= 0.2; if (x === r.w - 1) k -= 0.08; }
     if (b.edge === "rim" && !rim && r.w > 6 && r.h > 6 && (x === 1 || y === 1)) k -= 0.18;   // the plate sinks behind its rim
     const c = rim || hem ? trim : base;
     if (b.m === "glow") k = 1;
@@ -486,13 +492,15 @@ export const buildSculpted = (parts: Map<string, THREE.Group>, tier: SculptedTie
       const list = boxes.filter((x) => (x.seg ?? 0) === seg);
       if (!list.length) continue;
       const host = seg === 0 || !b ? grp : seg === 1 ? b.mid : b.low;
-      for (const mesh of sculpt(list, PAL[tier], tier === "warlord" || tier === "void" || tier === "overlord" ? "#6a5a58" : "#8d8a84", seed + seg * 31)) { host.add(mesh); out.push({ pn, mesh }); }
+      for (const mesh of sculpt(list, PAL[tier], SPEC[tier] ?? (tier === "warlord" || tier === "void" || tier === "overlord" ? "#6a5a58" : "#8d8a84"), seed + seg * 31)) { host.add(mesh); out.push({ pn, mesh }); }
     }
   };
   const flip = (l: Box[]) => l.map((b) => both(b)[1]);
   if (set.head) put("head", set.head, 1);
   if (set.body) put("body", set.body, 101);
   if (set.arm) { put("left_arm", set.arm, 201); put("right_arm", flip(set.arm), 301); }
+  if (set.arm_l) put("left_arm", set.arm_l, 251);
+  if (set.arm_r) put("right_arm", set.arm_r, 351);
   if (set.leg) { put("left_leg", set.leg, 401); put("right_leg", flip(set.leg), 501); }
   return out;
 };

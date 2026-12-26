@@ -5,14 +5,15 @@
 // Each weapon has a glow colour (its runes; also the colour of its slash trail) and a reach (the tip's y).
 import * as THREE from "three";
 import { sculpt, type Box, type Swatch } from "./armor3d";
+import { BELL_WEAPONS, type BellWeapon } from "./bellweapons";
 
 export type WeaponId = "runeblade" | "crystal_blade" | "guard_sword" | "magma_cleaver" | "earthsplitter" | "war_hammer" | "war_spear" | "halberd"
   | "piglin_glaive" | "piglin_axe" | "ember_staff" | "stormbow" | "tower_shield" | "brute_shield"
   | "ice_spear" | "frostbrand" | "frost_shield" | "pitchfork" | "field_hoe" | "felling_axe" | "smith_hammer"
   | "void_scythe" | "void_blade" | "broken_blade" | "crystal_cracked" | "crystal_hilt" | "hunter_bow" | "bread"
   | "old_shield" | "old_shield_3" | "old_shield_4" | "half_shield_l" | "half_shield_r" | "log" | "firewood" | "firebrand"
-  | "dawn" | "dawn_off" | "longlight" | "sixlight" | "light_shield" | "paper_lantern" | "paper_lantern_off";
-type Def = { kind: "melee" | "bow" | "shield" | "gun"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
+  | "dawn" | "dawn_off" | "longlight" | "sixlight" | "light_shield" | "paper_lantern" | "paper_lantern_off" | BellWeapon;
+export type WeaponDef = { kind: "melee" | "bow" | "shield" | "gun"; reach: number; glow: string; spec: string; pal: Record<Swatch, string>; boxes: (pull: number) => Box[] };
 
 const STEEL: Record<Swatch, string> = { plate: "#d5deea", dark: "#5b6679", trim: "#e2ab3c", cloth: "#2450b8", leather: "#4d3424", bone: "#eef4ff", fur: "#6b5a4a", glow: "#5fd2ff" };
 const IRON: Record<Swatch, string> = { plate: "#a9b0bb", dark: "#4e545e", trim: "#8a5a34", cloth: "#b03a2a", leather: "#5a3f2b", bone: "#d9dee6", fur: "#5d5044", glow: "#ffd28a" };
@@ -164,7 +165,8 @@ const crystal = (): Box[] => [...sword(22, 4.8), ...both({ m: "plate", at: [2.9,
 /** a crack across the crystal: short dark strokes (x, y, length, slant) with light in them */
 const cracks = ([[-1.0, 1.6, 3.0, 0.7], [0.9, 3.4, 3.2, -0.5], [-0.5, 5.8, 3.6, 0.35], [1.0, 8.4, 3.0, -0.8], [-0.8, 10.4, 3.2, 0.9], [0.6, 12.8, 3.4, -0.3], [-0.4, 15.6, 3.0, 0.6], [1.5, 6.2, 1.8, 1.2], [-1.6, 8.2, 1.8, -1.1], [1.3, 14.4, 1.7, 1.0]] as const)
   .flatMap(([x, y, l, r]): Box[] => [{ m: "leather", at: [x, y, 0], size: [0.62, l, 1.5], rot: [0, 0, r] }, { m: "glow", at: [x, y, 0], size: [0.24, l * 0.9, 1.62], rot: [0, 0, r] }]);
-const DEFS: Record<WeaponId, Def> = {
+const DEFS: Record<WeaponId, WeaponDef> = {
+  ...BELL_WEAPONS,
   runeblade: { kind: "melee", reach: 20, glow: "#5fd2ff", spec: "#c8d8ff", pal: STEEL, boxes: () => [...sword(20, 4.4), ...runes(-0.5, 12.5, 6, 1.5)] },
   crystal_blade: { kind: "melee", reach: 22, glow: "#a6fff4", spec: "#ffffff", pal: CRYSTAL, boxes: () => [...crystal(), ...runes(0, 14, 6, 1.5)] },
   // the same blade cracked from end to end, and what is left of it: the guard and a stump
@@ -277,7 +279,7 @@ const DEFS: Record<WeaponId, Def> = {
   brute_shield: { kind: "shield", reach: 0, glow: "#ff7a1c", spec: "#8a6a50", pal: { ...BLACK, trim: "#d79a38" }, boxes: () => shield(6.5, 9.5, true) },
 };
 export const WEAPONS = Object.keys(DEFS) as WeaponId[];
-export const weaponOf = (id: string): Def | undefined => (DEFS as Record<string, Def>)[id];
+export const weaponOf = (id: string): WeaponDef | undefined => (DEFS as Record<string, WeaponDef>)[id];
 
 /** the weapon as an item object, in the frame the game's sprites use (a blade runs up the item's diagonal); a bow has its
  *  four pull stages as children */

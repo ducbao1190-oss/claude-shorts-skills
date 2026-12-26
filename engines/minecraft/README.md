@@ -97,7 +97,9 @@ Each key changes only the fields it names; the others carry on from the key befo
   a `broken_blade`, the crystal blade cracked and gone (`crystal_cracked`, `crystal_hilt`), the piglins' `hunter_bow`, the villagers' tools `pitchfork`, `field_hoe`, `felling_axe`,
   `smith_hammer`, a loaf of `bread` to hold out, an armful of `firewood`, a `log`, a burning `firebrand`, and an old guard's
   shield with two, three or four claw marks (`old_shield`, `old_shield_3`, `old_shield_4`) that breaks in two
-  (`half_shield_l`, `half_shield_r`). Their slash trail
+  (`half_shield_l`, `half_shield_r`). For a sword story (`src/minecraft/mobs/bellweapons.ts`): the black sword `oath_0` to
+  `oath_7` (so many of its seven notches burn), `white_blade` and `white_blade_broken`, the wooden `bokken`, `hatchet`,
+  `bell_spear`, `iron_oar`, `iron_club`, `great_glaive`, `ash_spear`. Their slash trail
   takes the weapon's own length and glow. A villager with a `heldItem` gets two free arms.
   Illagers (and that villager) also play the everyday acts `tap`, `reach`, `point`, `wave`, `talk`, `pose`, `nod`,
   `headDrop`, `lookUp`, `kneel` and `panicJump`; a villager with folded arms plays `nod`, `headDrop`, `lookUp`, `panicJump`.
@@ -110,6 +112,10 @@ Each key changes only the fields it names; the others carry on from the key befo
   `hero` (`knight` with a lit crystal on the chest) and `hero_dark` (the crystal gone out).
   Four more for a story with lasers: `dawn` (graphite and cyan, an orange scarf at the neck), `dawn_plain` (the same with
   a dark collar), `vesper` (white and pink) and `bastion` (heavy, green and amber).
+  Robes and straw for a sword story (`src/minecraft/mobs/bells3d.ts`): `ronin_0` to `ronin_7` (so many bells at the hip),
+  `white_mask`, `white_robe`, `old_master`, `woodcutter`, `storm_lancer`, `boatman`, `potter`, `iron_monk`, `red_general`,
+  `ashigaru`, `potter_girl`. Their `pieces` are parts of the costume: `helmet` = hat, mask or hair, `chest` = all the
+  clothes, `legs` = the bells, `boots` = what hangs on the back.
 - `enchantGlint`: `true`, or a list of `"held"`, `"offhand"`, `"armor"`. `glintColor` changes its purple.
 - `emissive`: 0..2, the item glows in its own colours. One number for both hands, or `{ "held", "offhand" }`.
 - `bowPull`: 0..3, the bow drawn back.
@@ -242,7 +248,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
 - `fluidActs: true` (with `smoothMove`): the acts of a shot run into each other, every joint evened out over about 4
   frames, and a humanoid's feet stand: a foot on the ground keeps its spot and is lifted and set down when the body has
   moved on. Give a `swordSlash` `flow: true` for one long movement through the contact frame.
-- `hollow`: tall visitors of black glass and a small robot (`src/minecraft/Hollow.tsx`); `ships`: ring ships, a mother ship and
+- `hollow`: tall visitors of black glass, `oni` (a six-block swordsman with four blades and broken chains) and a small robot (`src/minecraft/Hollow.tsx`); `ships`: ring ships, a mother ship and
   fighters, with a column of light below them (`src/minecraft/Ships.tsx`).
 - `swarms`: hundreds of small things at once (`src/minecraft/Swarm.tsx`): paper `lantern`s, glass `pod`s with a sleeper,
   `person`s adrift in the air, `star`s. Give them a box (`n`, `from`, `to`), exact places (`at`) or a round `wall`; light runs
