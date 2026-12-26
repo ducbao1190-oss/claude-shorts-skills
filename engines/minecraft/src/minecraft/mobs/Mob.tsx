@@ -874,9 +874,10 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const toLocal = built.root.matrixWorld.clone().invert(), toWorld = outerM.multiply(tiltM).multiply(built.root.matrix);
       const tip = new THREE.Vector3().setFromMatrixPosition(pr.tip.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
       const inn = new THREE.Vector3().setFromMatrixPosition(pr.inner.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
+      inn.lerp(tip, 0.45);                                       // only the outer half of the blade draws light
       P.setXYZ(2 * i, tip.x, tip.y, tip.z); P.setXYZ(2 * i + 1, inn.x, inn.y, inn.z);
       // newest samples brightest, the edge hot, gone at mid-blade: an arc of light behind the tip, not a sheet
-      const v = trail.alpha * Math.pow(j / (n - 1), 1.7) * 0.9;
+      const v = trail.alpha * Math.pow(j / (n - 1), 1.7) * 0.65;
       const e = wd ? 0.35 * v : 0;
       C.setXYZ(2 * i, col.r * v * hot + e, col.g * v * hot + e, col.b * v * hot + e); C.setXYZ(2 * i + 1, col.r * v * 0.05 * hot, col.g * v * 0.05 * hot, col.b * v * 0.05 * hot);
     }

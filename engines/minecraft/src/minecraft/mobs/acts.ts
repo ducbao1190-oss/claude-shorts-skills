@@ -119,6 +119,8 @@ export type Act = {
   /** swordSlash with power: the hits (frames) another blade stops: the swing is caught at the guard and thrown back.
    *  Filled in by withCombat from the other mobs' parries; an empty list = never */
   clash?: number[];
+  /** ... and how far it has swung when it is caught, 0..1 (default 0.52; an overhead blow that meets a blade over the head: 0.8) */
+  catch?: number;
   /** hold / repeat length in frames (wave, talk, point, headDrop, lift, reach; every wave-3 gesture: held this long) */
   len?: number;
   /** "r" (default) or "l" arm; talk/shrug/lift use both */
@@ -133,6 +135,8 @@ export type Act = {
   /** pose: it lies over the poses before it in the list and takes only the limbs it names (a turn of the head keeps what the arms do);
    *  without it poses that overlap share their weight */
   layer?: boolean;
+  /** pose: the stance under a fight: a blow or a guard takes the limbs over instead of adding to it */
+  base?: boolean;
   /** repeats (punch, knock, brushShoulder flicks, panicJump hops are set by len / every): hit count, default 1 (knock 3) */
   n?: number;
   /** frames between repeats (punch 8, place 8, knock 5, panicJump hop period 11) */
@@ -198,7 +202,7 @@ export type Act = {
   // ---- combat (mobs/combat.ts)
   /** swordSlash: the direction of each hit (default right, left, down, right ...) */
   slashes?: ("right" | "left" | "down" | "up" | "cutR" | "cutL")[];
-  /** swordSlash / jumpSlash: the blade trail (default on, pale blue-white): false = none, or a colour "#rrggbb" */
+  /** swordSlash / jumpSlash: the blade trail (default on, pale blue-white): false = none, or a colour "#rrggbb"; parry: false = no square sparks */
   trail?: boolean | string;
   /** swordSlash: the step in on each hit, blocks (default 0.25, 0 = slash on the spot); it springs back after */
   lunge?: number;
@@ -1277,10 +1281,11 @@ export const actOffsets = (acts: Act[] | undefined, frame: number, at: THREE.Vec
   acts.forEach((a, i) => {
     const w = poseW[i] * norm, j = a.joints;
     if (w <= 0 || !j) return;
-    add("r", j.r_arm ?? [0, 0, 0], w, j.r_elbow ?? 0);
-    add("l", j.l_arm ?? [0, 0, 0], w, j.l_elbow ?? 0);
-    for (let k = 0; k < 3; k++) { o.rLeg[k] += (j.r_leg?.[k] ?? 0) * w; o.lLeg[k] += (j.l_leg?.[k] ?? 0) * w; }
-    o.rKn += (j.r_knee ?? 0) * w; o.lKn += (j.l_knee ?? 0) * w;
+    const free = (c: Ch) => (a.base ? w * (1 - chW[c]) : w);
+    add("r", j.r_arm ?? [0, 0, 0], free("r"), j.r_elbow ?? 0);
+    add("l", j.l_arm ?? [0, 0, 0], free("l"), j.l_elbow ?? 0);
+    for (let k = 0; k < 3; k++) { o.rLeg[k] += (j.r_leg?.[k] ?? 0) * free("rl"); o.lLeg[k] += (j.l_leg?.[k] ?? 0) * free("ll"); }
+    o.rKn += (j.r_knee ?? 0) * free("rl"); o.lKn += (j.l_knee ?? 0) * free("ll");
     o.legW = Math.min(1, o.legW + w);
     if (j.head) { o.head[0] += j.head[0] * w; o.head[1] += j.head[1] * w; if (j.head[2]) o.headRoll = (o.headRoll ?? 0) + j.head[2] * w; }
   });

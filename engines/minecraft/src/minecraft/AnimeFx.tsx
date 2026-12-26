@@ -22,7 +22,7 @@ export type AnimeSpec = Base & (
   | { kind: "hit"; at: V3; size?: number; n?: number; dir?: V3; speed?: number }
   | { kind: "sparks"; at: V3; n?: number; dir?: V3; speed?: number; size?: number; spread?: number; len?: number }
   /** a ground shock wave: a ring of light, a wall of dust and blocks thrown up */
-  | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[]; dust?: string }
+  | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[]; dust?: string; /** the pieces stay where they fell (in a later shot: the same spec with an f far back) */ stay?: boolean; /** no piece comes to rest inside these ground boxes [x0, z0, x1, z1]: where people stand and walk */ clear?: [number, number, number, number][] }
   /** glowing cracks running out from a point in `dur` frames (7); they cool to a dark scar; stand = on a wall that faces this yaw;
    *  arms = how many run out (8); 2 or 3 = one torn line, up and down; air = no scar stays (a tear in the air, a wall that falls) */
   | { kind: "crack"; at: V3; r?: number; hold?: number; seed?: number; stand?: number; dur?: number; arms?: number; air?: boolean }
@@ -273,16 +273,17 @@ const Shock: React.FC<{ s: Extract<AnimeSpec, { kind: "shock" }>; f: number }> =
     for (let i = 0; i < nb; i++) im.setColorAt(i, new THREE.Color(cols[i % cols.length]));
     return im;
   }, [nb]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { camera } = useThree(), L = 44, on = t >= 0 && t < L;
+  const { camera } = useThree(), L = s.stay ? Infinity : 44, on = t >= 0 && t < L;
   useLayoutEffect(() => {
     if (!on) return;
     const M = new THREE.Matrix4(), q = new THREE.Quaternion();
     for (let i = 0; i < nb; i++) {
       const g = s.f + i * 3.7, a = rnd(g, 1) * 2 * Math.PI, sp = (0.04 + 0.13 * rnd(g, 2)) * Math.sqrt(r / 5), vy = (0.22 + 0.3 * rnd(g, 3)) * Math.sqrt(r / 5), sz = 0.08 + 0.26 * rnd(g, 4) ** 2;
       const T = (2 * vy) / 0.034, tt = Math.min(t, T), d0 = 0.15 * r * rnd(g, 5);
+      const ex = s.at[0] + Math.cos(a) * (d0 + sp * T), ez = s.at[2] + Math.sin(a) * (d0 + sp * T), gone = s.clear?.some(([x0, z0, x1, z1]) => ex > x0 - sz && ex < x1 + sz && ez > z0 - sz && ez < z1 + sz);
       const y = Math.max(sz * 0.3, vy * tt - 0.017 * tt * tt + 0.1);
       q.setFromEuler(new THREE.Euler(tt * 0.3 * (rnd(g, 6) - 0.5) * 2, tt * 0.25 * rnd(g, 7), tt * 0.3 * (rnd(g, 8) - 0.5)));
-      const at = new THREE.Vector3(s.at[0] + Math.cos(a) * (d0 + sp * tt), s.at[1] + y, s.at[2] + Math.sin(a) * (d0 + sp * tt)), k = sz * (1 - smooth((t - L + 10) / 10)) * c01((at.distanceTo(camera.position) - 0.8) / 2);
+      const at = new THREE.Vector3(s.at[0] + Math.cos(a) * (d0 + sp * tt), s.at[1] + y, s.at[2] + Math.sin(a) * (d0 + sp * tt)), k = (gone ? 0 : sz) * (s.stay ? 1 : 1 - smooth((t - L + 10) / 10)) * c01((at.distanceTo(camera.position) - 0.8) / 2);
       boxes.setMatrixAt(i, M.compose(at, q, new THREE.Vector3(k, k, k)));
     }
     boxes.instanceMatrix.needsUpdate = true;
@@ -290,7 +291,7 @@ const Shock: React.FC<{ s: Extract<AnimeSpec, { kind: "shock" }>; f: number }> =
   if (!on) return null;
   if (t <= dur) setU(m, { u: c01(t / dur) });
   const puffs: Puff3[] = [], N = Math.round(16 + r * 4), base = new THREE.Color(s.dust ?? "#cdb797");
-  for (let i = 0; i < N; i++) {
+  for (let i = 0; i < N && t < 40; i++) {
     const g = s.f + i * 1.9, a = (i / N + 0.05 * rnd(g, 1)) * 2 * Math.PI, u = c01(t / (22 + 14 * rnd(g, 2))), d = r * (0.25 + 0.75 * (1 - (1 - u) ** 2.4)) * (0.8 + 0.3 * rnd(g, 3));
     puffs.push({ p: [s.at[0] + Math.cos(a) * d, s.at[1] + 0.3 + r * 0.16 * u * (0.4 + rnd(g, 4)), s.at[2] + Math.sin(a) * d], s: r * (0.22 + 0.4 * u) * (0.7 + 0.6 * rnd(g, 5)), a: 0.36 * (1 - u) ** 1.2 * c01(t / 1.5), c: base, roll: rnd(g, 6) * 6 });
   }

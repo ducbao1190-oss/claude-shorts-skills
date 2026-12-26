@@ -227,7 +227,8 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   (a crystal with a halo: `at` a point or `[frame, x, y, z]` keys, `lit` its light over time), `weapon` (a sculpted weapon nobody
   holds, such as a halberd stuck in the ground: `id`, `at` = its lowest point, `rot` = lean, yaw, roll), `eyes` (pairs of glowing
   eyes that open row after row in the dark: `at`, `rows`, `n`, `gap`, `deep`, `every` = frames between rows, `body: true` = black
-  figures that rise out of the ground under them; `shock` takes `dust`, the colour of its cloud), and over the picture `lines`, `flash` and
+  figures that rise out of the ground under them; `shock` takes `dust`, the colour of its cloud,
+  `stay: true` = the pieces lie where they fell, `clear: [[x0, z0, x1, z1]]` = ground where none comes to rest), and over the picture `lines`, `flash` and
   `impact` (two frames of torn black and white).
 - Night that falls (`style: "vivid"`): `lamps: { glow, near: [x, y, z], out: { at: [x, z], keys: [[frame, radius], ...], scatter } }`
   puts out every lamp farther than a shrinking radius from a point, one after another; `near` keeps the few real lights around
@@ -249,6 +250,9 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   frames, and a humanoid's feet stand: a foot on the ground keeps its spot and is lifted and set down when the body has
   moved on. Give a `swordSlash` `flow: true` for one long movement through the contact frame.
 - With `flow`, `slashes` also takes `cutR` and `cutL`: level cuts at the chest, the blade straight ahead on the contact.
+- `base: true` on a `pose` makes it a fighting stance: a blow or a guard takes the arms and legs over instead of adding to it.
+  `catch` (0..1) on a `swordSlash` that is parried: how far it has swung when the other blade stops it (0.8 for an overhead
+  blow that meets a guard above the head). `trail: false` on a `parry` leaves out its square sparks.
 - `ink: { "px": 2.6 }` on a direction draws a dark outline round every figure and weapon. Boxes in `mobs/armor3d.ts`
   take `pat` (a woven pattern: ripple, waves, snow, bamboo, thunder, arrows, plum, gold, shell, cloud) and `to` (the
   colour the lower end runs into).

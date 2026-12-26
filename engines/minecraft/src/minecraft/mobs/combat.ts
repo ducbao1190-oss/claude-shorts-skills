@@ -75,7 +75,9 @@ const STRIKE0 = 2.5, STRIKE1 = 1.5;
 const OVERSHOOT = 0.14;
 const strikeK = (u: number) => (1 + OVERSHOOT) * (1 - (1 - c01(u)) ** 3);
 /** a blow caught on a guard: half way through at the contact, thrown back a little, then held there */
-const clashK = (dt: number) => (dt < 0 ? 0.52 * sm((dt + STRIKE0) / STRIKE0) : 0.52 - 0.3 * Math.exp(-dt / 5) * Math.min(1, dt / 1.5));
+const clashK = (dt: number, c?: number) => (dt < 0 ? (c ?? 0.52) * sm((dt + STRIKE0) / STRIKE0) : (c ?? 0.52) - (c === undefined ? 0.3 : 0.1) * Math.exp(-dt / 5) * Math.min(1, dt / 1.5));
+/** where a level cut or an overhead one meets the guard: the blade points at the other fighter */
+const CATCH: Partial<Record<SlashDir, number>> = { cutR: 0.5, cutL: 0.5 };
 const settleK = (dt: number) => 1 + OVERSHOOT * Math.exp(-Math.max(0, dt) / 2.5);
 const mixY = (y0: number, y1: number, k: number) => y0 + (y1 - y0) * k;
 
@@ -108,7 +110,7 @@ const slashPose = (a: Act, frame: number): { arm: A4; yaw: number; pitch: number
   if (a.flow) return flowPose(a, frame, hits);
   const caught = (h: { hf: number }) => !!a.clash?.some((c) => Math.abs(c - h.hf) <= 1.5);
   /** how far hit h has swung (0 wound .. 1 through) after its strike began */
-  const swung = (h: { hf: number }) => (caught(h) ? clashK(frame - h.hf) : settleK(frame - h.hf - STRIKE1));
+  const swung = (h: { hf: number; dir: SlashDir }) => (caught(h) ? clashK(frame - h.hf, a.catch ?? CATCH[h.dir]) : settleK(frame - h.hf - STRIKE1));
   let i = hits.findIndex((h) => frame < h.hf + STRIKE1);
   if (i < 0) i = hits.length;
   let arm: A4, yaw: number, pitch = 0, coil = 0;
@@ -117,7 +119,7 @@ const slashPose = (a: Act, frame: number): { arm: A4; yaw: number; pitch: number
     const h = hits[i], s = SLASH[h.dir], u = (frame - (h.hf - STRIKE0)) / (STRIKE0 + STRIKE1);
     if (u >= 0) {
       // the strike: a fast ease past the end pose, the lean peaks on the contact
-      const k = caught(h) ? clashK(frame - h.hf) : strikeK(u);
+      const k = caught(h) ? clashK(frame - h.hf, a.catch ?? CATCH[h.dir]) : strikeK(u);
       arm = mix(s.a, s.b, k); yaw = mixY(s.y0 * 1.25, s.y1, k); pitch = s.p * bump(u);
       coil = 1 - c01(u * 2);
     } else {
@@ -408,7 +410,7 @@ export const combatMotes = (acts: Act[] | undefined, frame: number, seed: number
   const r = (s: number, k: number) => { const v = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
   for (const a of acts ?? []) {
     const t = frame - a.f, sd = seed + a.f;
-    if (a.kind === "parry" && t >= 0 && t < 12) {
+    if (a.kind === "parry" && a.trail !== false && t >= 0 && t < 12) {
       const sx = (a.side ?? "r") === "r" ? -0.15 : 0.15;
       const pw = a.power ?? 0;
       for (let j = 0; j < 22 + 26 * pw; j++) {

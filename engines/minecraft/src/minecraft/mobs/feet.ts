@@ -99,13 +99,22 @@ export const feetAt = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: num
 };
 
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
-/** bend a posed humanoid's legs so that its soles are on those spots (world matrices of the body already placed) */
+const SOLE = [[-2.1, 6, -2.1], [2.1, 6, -2.1], [-2.1, 6, 2.1], [2.1, 6, 2.1]].map((v) => new THREE.Vector3(...(v as [number, number, number])));
+/** bend a posed humanoid's legs so that its soles are on those spots (world matrices of the body already placed). A leg that slants stands
+ *  on the edge of its sole: the foot comes up until its lowest corner is on the floor, so no toe or heel goes into the ground */
 export const plantLegs = (parts: Map<string, THREE.Group>, feet: FeetNow) => {
   for (const [name, to] of [["right_leg", feet.r], ["left_leg", feet.l]] as const) {
     const g = parts.get(name), b = g?.userData.bend as Bend | undefined;
     if (!g?.parent || !b) continue;
-    const toe = g.rotation.y, v = g.parent.worldToLocal(to.clone()).sub(g.position), far = v.length(), d = Math.max(2, far > 11.6 ? 11.6 + 0.39 * (1 - Math.exp(-(far - 11.6) / 0.39)) : far), bend = 2 * Math.acos(d / 12);
-    g.quaternion.setFromUnitVectors(Y, v.normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(Y, toe)).multiply(new THREE.Quaternion().setFromAxisAngle(X, -bend / 2));
-    b.mid.rotation.x = bend / 2; b.low.rotation.x = bend;
+    const toe = g.rotation.y, goal = to.clone(), c = new THREE.Vector3();
+    for (let turn = 0; turn < 4; turn++) {
+      const v = g.parent.worldToLocal(goal.clone()).sub(g.position), far = v.length(), d = Math.max(2, far > 11.6 ? 11.6 + 0.39 * (1 - Math.exp(-(far - 11.6) / 0.39)) : far), bend = 2 * Math.acos(d / 12);
+      g.quaternion.setFromUnitVectors(Y, v.normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(Y, toe)).multiply(new THREE.Quaternion().setFromAxisAngle(X, -bend / 2));
+      b.mid.rotation.x = bend / 2; b.low.rotation.x = bend;
+      g.updateWorldMatrix(false, true);
+      const under = to.y - Math.min(...SOLE.map((s) => c.copy(s).applyMatrix4(b.low.matrixWorld).y));
+      if (under < 0.002) break;
+      goal.y += under;
+    }
   }
 };
