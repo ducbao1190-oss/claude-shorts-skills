@@ -484,15 +484,15 @@ const eyeOf = (model: MobModel, at: THREE.Vector3, yawRad: number, s: number) =>
   return new THREE.Vector3(Math.sin(yawRad) * f * s, h * s, Math.cos(yawRad) * f * s).add(at);
 };
 
-/** the slash trail: a ribbon between the blade tip and mid-blade over the last strike frames (world space, additive) */
+/** the slash trail: a ribbon of three rows (blade tip, a little under it, mid-blade) over the last strike frames (world space, additive) */
 const TRAIL_N = 56;
 type TrailProbe = { tip: THREE.Object3D; inner: THREE.Object3D };
 const trailMesh = () => {
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 2 * 3), 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 2 * 3), 3));
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3 * 3), 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(TRAIL_N * 3 * 3), 3));
   const idx: number[] = [];
-  for (let i = 0; i < TRAIL_N - 1; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < TRAIL_N - 1; i++) for (const a of [3 * i, 3 * i + 1]) idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
   geo.setIndex(idx);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = 26;
@@ -902,11 +902,14 @@ export const Mob: React.FC<MobProps> = ({ model, skin, slots, at, facing, baby, 
       const tip = new THREE.Vector3().setFromMatrixPosition(pr.tip.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
       const inn = new THREE.Vector3().setFromMatrixPosition(pr.inner.matrixWorld).applyMatrix4(toLocal).applyMatrix4(toWorld);
       inn.lerp(tip, 0.45);                                       // only the outer half of the blade draws light
-      P.setXYZ(2 * i, tip.x, tip.y, tip.z); P.setXYZ(2 * i + 1, inn.x, inn.y, inn.z);
-      // newest samples brightest, the edge hot, gone at mid-blade: an arc of light behind the tip, not a sheet
-      const v = trail.alpha * Math.pow(j / (n - 1), 1.7) * 0.65;
+      const mid = tip.clone().lerp(inn, 0.3);
+      P.setXYZ(3 * i, tip.x, tip.y, tip.z); P.setXYZ(3 * i + 1, mid.x, mid.y, mid.z); P.setXYZ(3 * i + 2, inn.x, inn.y, inn.z);
+      // newest samples brightest, the edge hot, a breath of light under it, gone at mid-blade: an arc behind the tip, not a sheet (in
+      // daylight too); the first frames of a cut are faint, so it does not begin as a block of light
+      const v = trail.alpha * Math.pow(j / (n - 1), 1.7) * 0.65 * Math.min(1, (trail.s1 - trail.s0) / 2.5);
       const e = wd ? 0.35 * v : 0;
-      C.setXYZ(2 * i, col.r * v * hot + e, col.g * v * hot + e, col.b * v * hot + e); C.setXYZ(2 * i + 1, col.r * v * 0.05 * hot, col.g * v * 0.05 * hot, col.b * v * 0.05 * hot);
+      const u = 0.16 * v * hot;
+      C.setXYZ(3 * i, col.r * v * hot + e, col.g * v * hot + e, col.b * v * hot + e); C.setXYZ(3 * i + 1, col.r * u, col.g * u, col.b * u); C.setXYZ(3 * i + 2, 0, 0, 0);
     }
     P.needsUpdate = true; C.needsUpdate = true;
     for (const [o, r, p] of saved) { o.rotation.copy(r); o.position.copy(p); }
