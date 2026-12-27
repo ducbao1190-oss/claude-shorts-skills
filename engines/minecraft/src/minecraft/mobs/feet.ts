@@ -19,11 +19,21 @@ const sm = (v: number) => { const t = c01(v); return t * t * (3 - 2 * t); };
 const smoother = (v: number) => { const t = c01(v); return t * t * t * (t * (6 * t - 15) + 10); };
 const memo = new WeakMap<PathKey[], Steps>();
 
+/** on a beam (path key `beam`: a trunk, a chain, a rope): how steeply it rises ahead at frame f; null = on the ground */
+const beamAt = (keys: PathKey[], f: number): number | null => {
+  const i = keys.findIndex((k) => k.f > f), a = keys[i < 0 ? keys.length - 1 : Math.max(0, i - 1)], b = i < 0 ? a : keys[i];
+  if (a.beam === undefined || b.beam === undefined) return null;
+  return a.beam + (b.beam - a.beam) * c01((f - a.f) / Math.max(1e-6, b.f - a.f));
+};
+
 const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: THREE.Vector3, yaw: number) => ActOffsets | null, phase0: number, last: number): Steps => {
   const n = Math.ceil((last - T0) / DT) + 1, time = (i: number) => T0 + i * DT;
   const at: [number, number, number][] = [], phase: number[] = [], gait: number[] = [], hip: Record<"r" | "l", THREE.Vector3[]> = { r: [], l: [] }, want: Record<"r" | "l", THREE.Vector3[]> = { r: [], l: [] }, home: Record<"r" | "l", P2[]> = { r: [], l: [] }, lift: Record<"r" | "l", number[]> = { r: [], l: [] }, low: number[] = [], keyed: boolean[] = [];
   // the ground: the lowest the path has been round about; well above it = in the air
-  const W = 14 / DT, py = Array.from({ length: n }, (_, i) => smoothPathAt(keys, time(i))!.at[1]), ground = py.map((_, i) => { let g = Infinity; for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) g = Math.min(g, py[j]); return g; });
+  const W = 14 / DT, py = Array.from({ length: n }, (_, i) => smoothPathAt(keys, time(i))!.at[1]), beam = py.map((_, i) => beamAt(keys, time(i))), ground = py.map((_, i) => { if (beam[i] !== null) return py[i]; let g = Infinity; for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) g = Math.min(g, py[j]); return g; });
+  const dir: P2[] = [];                                            // the way it faces: a beam rises or falls along it
+  /** the height of what it stands on, at a spot */
+  const floor = (i: number, x: number, z: number) => ground[i] + (beam[i] ?? 0) * ((x - at[i][0]) * dir[i][0] + (z - at[i][2]) * dir[i][1]);
   for (let i = 0; i < n; i++) {
     const f = time(i), p = smoothPathAt(keys, f)!, yaw0 = (-(p.facing ?? 0) * Math.PI) / 180, A = actsAt(f, new THREE.Vector3(...p.at), yaw0), b = A?.body, w = A?.legW ?? 0, yaw = yaw0 + (b?.yaw ?? 0);
     const fw: P2 = [Math.sin(yaw), Math.cos(yaw)], lf: P2 = [Math.cos(yaw), -Math.sin(yaw)], go = b?.fwd ?? 0, by = b?.lat ?? 0;
@@ -32,17 +42,19 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
     const reach = (e: number[] | undefined, k: number | undefined) => LEG * (Math.cos(e?.[0] ?? 0) + Math.cos((e?.[0] ?? 0) + (k ?? 0)));
     const crouch = w * (1 - sm((p.at[1] - ground[i]) / 0.5)) * Math.max(0, hy0 - p.at[1] - Math.max(reach(A?.rLeg, A?.rKn), reach(A?.lLeg, A?.lKn))), hy = hy0 - crouch;
     low.push(crouch); keyed.push(!!A?.foot);
+    dir.push([Math.sin(yaw0), Math.cos(yaw0)]);
+    const side1 = beam[i] === null ? 1 : 0.3;                      // on a beam one foot is set in front of the other
     at.push(p.at); phase.push(((p as { stride?: number }).stride ?? 0) * 0.6662 + phase0 * 0.6662); gait.push(c01((((p as { amt?: number }).amt ?? 0) - 0.05) / 0.15) * (1 - w));
     for (const s of ["r", "l"] as const) {
       const k = s === "r" ? -1 : 1, e = s === "r" ? A?.rLeg : A?.lLeg, a = e?.[0] ?? 0, kn = (s === "r" ? A?.rKn : A?.lKn) ?? 0;
       if (A?.foot) {                                              // key poses say where the feet stand
         const [fx, fz, up] = A.foot[s], y1 = yaw0 + A.foot.spin, hx = cx + lf[0] * k * SIDE, hz = cz + lf[1] * k * SIDE;
-        hip[s].push(new THREE.Vector3(hx, hy, hz)); home[s].push([hx, hz]); lift[s].push(sm((up - 0.06) / 0.12));
+        hip[s].push(new THREE.Vector3(hx, hy, hz)); home[s].push([hx - lf[0] * k * SIDE * (1 - side1), hz - lf[1] * k * SIDE * (1 - side1)]); lift[s].push(sm((up - 0.06) / 0.12));
         want[s].push(new THREE.Vector3(p.at[0] + Math.sin(y1) * fz + Math.cos(y1) * fx, p.at[1] + up, p.at[2] + Math.cos(y1) * fz - Math.sin(y1) * fx));
         continue;
       }
       const down = LEG * (Math.cos(a) + Math.cos(a + kn)), ahead = -LEG * (Math.sin(a) + Math.sin(a + kn)), side = -Math.sin(e?.[2] ?? 0) * down, hx = cx + lf[0] * k * SIDE, hz = cz + lf[1] * k * SIDE;
-      hip[s].push(new THREE.Vector3(hx, hy, hz)); home[s].push([hx, hz]);
+      hip[s].push(new THREE.Vector3(hx, hy, hz)); home[s].push([hx - lf[0] * k * SIDE * (1 - side1), hz - lf[1] * k * SIDE * (1 - side1)]);
       want[s].push(new THREE.Vector3(hx + fw[0] * ahead + lf[0] * side, hy - down, hz + fw[1] * ahead + lf[1] * side)); lift[s].push(w * sm((hy - down - p.at[1] - 0.08) / 0.16));
     }
   }
@@ -57,7 +69,7 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
     for (let i = 1; i < n; i++) {
       const p0 = phase[i - 1] + off, p1 = phase[i] + off, m = Math.floor((p1 - C) / TAU);
       if (p1 <= p0 || Math.floor((p0 - C) / TAU) === m || gait[i] < 0.35) continue;
-      const v = Math.hypot(at[i][0] - at[i - 1][0], at[i][2] - at[i - 1][2]) / (p1 - p0), half = Math.min(1.35, 0.27 / Math.max(0.05, v)), mid = C + m * TAU;
+      const v = Math.hypot(at[i][0] - at[i - 1][0], at[i][2] - at[i - 1][2]) / (p1 - p0), half = beam[i] === null ? Math.min(1.35, 0.27 / Math.max(0.05, v)) : Math.min(1.75, 0.46 / Math.max(0.05, v)), mid = C + m * TAU;
       let a = i, b = i; while (a > 0 && phase[a - 1] + off > mid - half) a--; while (b < n - 1 && phase[b + 1] + off < mid + half) b++;
       out.push({ a, b, p: home[s][i] });
     }
@@ -83,9 +95,9 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
         if ((err > 0.1 && !busy) || err > 0.42) { const len = (keyed[i] ? Math.min(6.5, 3.5 + 4 * err) : Math.min(9, 4.5 + 5 * err)) / DT; step(spotOf(s, i + len + 1 / DT), len, 0.05 + 0.13 * c01(err / 0.6)); }
       }
     }
-    let x = q.p[0], z = q.p[1], y = ground[i];
-    if (q.b >= 0) { const u = (i - q.a) / (q.b - q.a), e = smoother(u), h = Math.sin(Math.PI * u); x = q.from[0] + (q.to[0] - q.from[0]) * e; z = q.from[1] + (q.to[1] - q.from[1]) * e; y += q.high * h * h; }
-    const v = want[s][i]; foot[s].x.push(x + (v.x - x) * fr); foot[s].z.push(z + (v.z - z) * fr); foot[s].y.push(Math.max(ground[i], y + (v.y - y) * fr));
+    let x = q.p[0], z = q.p[1], up = 0;
+    if (q.b >= 0) { const u = (i - q.a) / (q.b - q.a), e = smoother(u), h = Math.sin(Math.PI * u); x = q.from[0] + (q.to[0] - q.from[0]) * e; z = q.from[1] + (q.to[1] - q.from[1]) * e; up = (beam[i] === null ? q.high : Math.max(0.17, q.high)) * h * h; }
+    const v = want[s][i], fx = x + (v.x - x) * fr, fz = z + (v.z - z) * fr, y0 = floor(i, fx, fz), y = y0 + up; foot[s].x.push(fx); foot[s].z.push(fz); foot[s].y.push(Math.max(y0, y + (v.y - y) * fr));
   }
   // the hips: low enough for the legs to reach, evened out
   const sink = at.map((_, i) => Math.min(0, ...(["r", "l"] as const).map((s) => { const h = hip[s][i], d = Math.min(0.62, Math.hypot(foot[s].x[i] - h.x, foot[s].z[i] - h.z)); return foot[s].y[i] + Math.sqrt(REACH * REACH - d * d) - h.y; })) - low[i]);

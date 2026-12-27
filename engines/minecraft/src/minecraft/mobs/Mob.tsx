@@ -138,7 +138,17 @@ const mobActsAt = (model: MobModel, parts: Map<string, THREE.Group>, at: THREE.V
 const EVEN = [-3, -2, -1, 0, 1, 2, 3].map((d) => [d, Math.exp(-(d * d) / (2 * 1.25 * 1.25))] as const), EVEN_SUM = EVEN.reduce((t, e) => t + e[1], 0);
 export const mobActs = (model: MobModel, parts: Map<string, THREE.Group>, at: THREE.Vector3, yawRad: number, acts: Act[] | undefined, frame: number, fluid?: boolean): ActOffsets | null => {
   const key = model.rig === "humanoid" ? movesAt(acts, frame) : undefined;
-  if (key) return movesPose(key, frame, parts.get("right_arm")?.position.y ?? 2);          // its curves are smooth already
+  if (key) {                                                                              // its curves are smooth already
+    const o = movesPose(key, frame, parts.get("right_arm")?.position.y ?? 2);
+    // only from the hips up: a layered pose may have the legs meanwhile (a jump out of a run)
+    if (key.stride) for (const a of acts!) {
+      const c01 = (v: number) => Math.max(0, Math.min(1, v)), j = a.joints, t = frame - a.f, up = c01((t + (a.ein ?? 6)) / (a.ein ?? 6)), down = c01((t - (a.len ?? 0)) / (a.eout ?? 8)), w = up * up * (3 - 2 * up) * (1 - down * down * (3 - 2 * down));
+      if (a.kind !== "pose" || !a.layer || !j?.r_leg || !j.l_leg || w <= 0) continue;
+      o.rLeg = j.r_leg.map((v, i) => o.rLeg![i] + (v - o.rLeg![i]) * w) as typeof o.rLeg; o.lLeg = j.l_leg.map((v, i) => o.lLeg![i] + (v - o.lLeg![i]) * w) as typeof o.lLeg;
+      o.rKn = (o.rKn ?? 0) + ((j.r_knee ?? 0) - (o.rKn ?? 0)) * w; o.lKn = (o.lKn ?? 0) + ((j.l_knee ?? 0) - (o.lKn ?? 0)) * w; o.legW = Math.max(o.legW ?? 0, w);
+    }
+    return o;
+  }
   if (!fluid || !acts?.length) return mobActsAt(model, parts, at, yawRad, acts, frame);
   const got = EVEN.map(([d, w]) => ({ w: w / EVEN_SUM, o: mobActsAt(model, parts, at, yawRad, acts, frame + d) })), mid = got[3].o;
   if (!mid || got.some((g) => !g.o)) return mid;

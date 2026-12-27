@@ -32,8 +32,8 @@ const trackOf = (keys: PathKey[]) => {
 };
 
 /** the ground point and velocity (blocks / frame) at f; null at a warp */
-const ground = (keys: PathKey[], f: number): { x: number; z: number; vx: number; vz: number; warp: boolean; air: boolean } => {
-  const still = (k: PathKey) => ({ x: k.at[0], z: k.at[2], vx: 0, vz: 0, warp: false, air: false });
+const ground = (keys: PathKey[], f: number): { x: number; z: number; vx: number; vz: number; warp: boolean; air: boolean; beam: boolean } => {
+  const still = (k: PathKey) => ({ x: k.at[0], z: k.at[2], vx: 0, vz: 0, warp: false, air: false, beam: k.beam !== undefined });
   if (f <= keys[0].f) return still(keys[0]);
   let i = 1;
   while (i < keys.length && f >= keys[i].f) i++;
@@ -44,7 +44,7 @@ const ground = (keys: PathKey[], f: number): { x: number; z: number; vx: number;
   const d00 = (6 * u2 - 6 * u) / H, d10 = 3 * u2 - 4 * u + 1, d01 = -d00, d11 = 3 * u2 - 2 * u;
   const ax = (p: number, q: number, m0: number, m1: number) => [h00 * p + h10 * H * m0 + h01 * q + h11 * H * m1, d00 * p + d10 * m0 + d01 * q + d11 * m1];
   const [x, vx] = ax(a.at[0], b.at[0], t.mx[i - 1], t.mx[i]), [z, vz] = ax(a.at[2], b.at[2], t.mz[i - 1], t.mz[i]);
-  return { x, z, vx, vz, warp: false, air: !!b.arc || !!b.carried || Math.abs(b.at[1] - a.at[1]) > 1.5 };
+  return { x, z, vx, vz, warp: false, beam: a.beam !== undefined && b.beam !== undefined, air: !!b.arc || !!b.carried || Math.abs(b.at[1] - a.at[1]) > 1.5 };
 };
 
 // ---------------------------------------------------------------- the legs: swing amount, run share and phase per frame
@@ -55,10 +55,10 @@ const gaitOf = (keys: PathKey[]): Gait => {
   let g = gaits.get(keys);
   if (g) return g;
   const size = Math.max(0.2, keys[0].scale ?? 1);                  // a small mob has short legs: more steps for the same ground
-  const f0 = Math.floor(keys[0].f) - 4, f1 = Math.ceil(keys[keys.length - 1].f) + 6, amt: number[] = [], run: number[] = [], spd: number[] = [];
+  const f0 = Math.floor(keys[0].f) - 4, f1 = Math.ceil(keys[keys.length - 1].f) + 6, amt: number[] = [], run: number[] = [], spd: number[] = [], short: number[] = [];
   for (let f = f0; f <= f1; f++) {
     const p = ground(keys, f), v = p.air || p.warp ? 0 : Math.hypot(p.vx, p.vz) / size;
-    spd.push(v);
+    spd.push(v); short.push(p.beam ? 1.6 : 1);                    // on a beam: short quick steps, so that one foot is always on it
     run.push(c01((v - 0.12) / 0.08));
   }
   const S = box(spd, 1), R = box(run, 3);
@@ -67,7 +67,7 @@ const gaitOf = (keys: PathKey[]): Gait => {
   // one leg swing covers the ground the planted foot must pass (0.75-block legs), capped at a sprint cadence
   for (let i = 1; i < A.length; i++) {
     const v = (S[i] + S[i - 1]) / 2, a = Math.max(0.12, (A[i] + A[i - 1]) / 2);
-    phase.push(phase[i - 1] + Math.min(1.25, (v * (Math.PI / 0.6662)) / Math.max(0.25, 1.5 * Math.sin(1.4 * a))));
+    phase.push(phase[i - 1] + Math.min(1.25, (short[i] * v * (Math.PI / 0.6662)) / Math.max(0.25, 1.5 * Math.sin(1.4 * a))));
   }
   gaits.set(keys, (g = { f0, amt: A, run: R, phase }));
   return g;

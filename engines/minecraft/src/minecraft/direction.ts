@@ -28,7 +28,11 @@ export type PathKey = { f: number; at: V3; ease?: EaseName; arc?: number; facing
   gait?: "walk" | "run";
   /** mobs, with `smoothMove`: something carries it to this key (it stands on a ship, a cart): no steps, no lean of its
    *  own, and the legs keep their pose under the tilted body instead of holding on to a spot of the ground */
-  carried?: boolean };
+  carried?: boolean;
+  /** mobs, with `smoothMove`: it walks or runs along something narrow above the ground (a fallen trunk, a chain, a rope):
+   *  how much that rises per block ahead (0 = level, negative = down). Set it on every key of that way, with `at` on the
+   *  top of it: the feet step along it, one in front of the other, at its own height */
+  beam?: number };
 /** what a mob holds in its right hand from frame f: a prop id (a set prop with heldBy = that mob) or null (empty hand).
  *  Each switch pops the new item in (0 -> 108 % -> 100 % over 4 f). */
 export type HeldKey = { f: number; item: string | null };
