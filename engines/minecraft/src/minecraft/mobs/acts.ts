@@ -226,6 +226,10 @@ export type Act = {
   hitstop?: false | number;
   /** moves: the key poses (`f` counted from the act's own), and the frames [from, to] on which the blade draws a trail */
   keys?: MoveKey[]; cuts?: [number, number][]; /** moves: only from the hips up; the legs walk or run as the path has them */ stride?: boolean;
+  /** moves: what stands on the shoulders, so that a blade held high goes round it and never through it: rings up the head [from, to, half width]
+   *  in blocks (the head itself, the brim of a hat, ring on ring), how far the weapon reaches behind the fist and before it, and the frames it counts */
+  keepOff?: { rings: [number, number, number][]; back: number; reach: number; from?: number; to?: number;
+    /** the blade may also go under the ground he stands on (planted in it, or over an edge); else its lower end stops on it */ under?: boolean };
   /** swordSlash: one flowing movement: a longer wind-up, a strike that gathers speed through the contact, a soft way out */
   flow?: boolean;
 };

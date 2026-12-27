@@ -20,7 +20,7 @@ export type AnimeSpec = Base & (
   | { kind: "slash"; at: V3; r?: number; width?: number; yaw?: number; pitch?: number; roll?: number; sweep?: number; dur?: number; fly?: V3; flip?: boolean }
   /** a blow lands: a star flash, a ring and n spark streaks thrown along dir */
   | { kind: "hit"; at: V3; size?: number; n?: number; dir?: V3; speed?: number; /** false = no ring and star, only the sparks */ ring?: boolean }
-  | { kind: "sparks"; at: V3; n?: number; dir?: V3; speed?: number; size?: number; spread?: number; len?: number }
+  | { kind: "sparks"; at: V3; n?: number; dir?: V3; speed?: number; size?: number; spread?: number; len?: number; /** the height they fall to and bounce on (default 0) */ y0?: number }
   /** a ground shock wave: a ring of light, a wall of dust and blocks thrown up */
   | { kind: "shock"; at: V3; r?: number; dur?: number; debris?: number; colors?: string[]; dust?: string; /** the pieces stay where they fell (in a later shot: the same spec with an f far back) */ stay?: boolean; /** no piece comes to rest inside these ground boxes [x0, z0, x1, z1]: where people stand and walk */ clear?: [number, number, number, number][] }
   /** glowing cracks running out from a point in `dur` frames (7); they cool to a dark scar; stand = on a wall that faces this yaw;
@@ -690,7 +690,7 @@ const is = <K extends AnimeSpec["kind"]>(k: K) => (s: AnimeSpec): s is Extract<A
 export const AnimeLayer: React.FC<{ specs: AnimeSpec[]; actorAt: ActorAt }> = ({ specs, actorAt }) => {
   const f = useMcFrame();
   const bursts = useMemo(() => specs.flatMap((s): SparkBurst[] => s.kind === "hit" ? [{ f: s.f, at: s.at, n: s.n ?? 34, dir: s.dir, speed: s.speed ?? 0.42, size: 0.03 * (s.size ?? 1) ** 0.5, spread: 0.75, color: s.color ?? "#ffb648", len: 18 }]
-    : s.kind === "sparks" ? [{ f: s.f, at: s.at, n: s.n ?? 24, dir: s.dir, speed: s.speed ?? 0.35, size: s.size ?? 0.035, spread: s.spread ?? 0.5, color: s.color ?? "#ffb648", len: s.len ?? 16 }]
+    : s.kind === "sparks" ? [{ f: s.f, at: s.at, n: s.n ?? 24, dir: s.dir, speed: s.speed ?? 0.35, size: s.size ?? 0.035, spread: s.spread ?? 0.5, color: s.color ?? "#ffb648", len: s.len ?? 16, y0: s.y0 }]
     : s.kind === "orb" && s.burst !== false ? [{ f: s.f1, at: s.to, n: 46, speed: 0.5, size: 0.05, spread: 1, color: s.color ?? "#b56bff", len: 20 }]
     : s.kind === "laser" && s.hit !== false ? [{ f: laserLands(s), at: s.to, n: 16, dir: [(s.from[0] - s.to[0]) / dist3(s.from, s.to) * 0.6, 0.35, (s.from[2] - s.to[2]) / dist3(s.from, s.to) * 0.6], speed: 0.3, size: 0.03, spread: 0.7, color: s.color ?? "#3fe6ff", len: 13 }]
     : s.kind === "ray" ? Array.from({ length: Math.max(1, Math.floor((s.f1 - s.f) / 3)) }, (_, i): SparkBurst => { const g = s.f + (s.grow ?? 4) + i * 3, e = s.to1 ? lerp3(s.to, s.to1, smooth(c01((g - s.f) / Math.max(1, s.f1 - s.f)))) : s.to; return { f: g, at: e, n: 9, speed: 0.36, size: 0.035, spread: 1, color: s.color ?? "#3fe6ff", len: 12 }; })

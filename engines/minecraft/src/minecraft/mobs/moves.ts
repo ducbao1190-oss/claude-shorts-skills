@@ -123,9 +123,59 @@ const edgeOf = (r: Roll, x: number, blade: THREE.Vector3, whole: number): V3 => 
 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), soft = (v: number, m: number) => m * Math.tanh(v / m);
 
+/** how high the hips are over a key pose: sunk as asked, and as low as its legs must have them to stand that wide (as in feet.ts) */
+const hipsAt = (b: number[]): number => {
+  const [turn, , sink, fwd, side] = b.slice(18, 23);
+  let low = 0.75 - sink;
+  for (const [i, s] of [[10, -1], [13, 1]] as const) {
+    const d = Math.min(0.62, Math.hypot(b[i] - side - Math.cos(turn) * s * 0.119, b[i + 1] - fwd + Math.sin(turn) * s * 0.119));
+    if (b[i + 2] <= 0.1) low = Math.min(low, b[i + 2] + Math.sqrt(0.735 * 0.735 - d * d));
+  }
+  return low;
+};
+/** the end of a low blade stops on the ground its holder stands on: the blade is lifted about the fist as far as it must be */
+const overGround = (k: NonNullable<Act["keepOff"]>, hand: V3, blade: THREE.Vector3, lean: number, tilt: number, hips: number): THREE.Vector3 => {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, 0, tilt, "YXZ")), h = new THREE.Vector3(hand[0], hand[1] - 0.75, hand[2]).applyQuaternion(q), d = blade.clone().applyQuaternion(q), H = h.y + hips - 0.05;
+  const low = Math.max(-0.98, Math.min(0.98, -H / k.reach)), high = Math.max(-0.98, Math.min(0.98, H / k.back)), y = Math.min(Math.max(d.y, low), Math.max(low, high));
+  if (y === d.y) return blade;
+  const flat = Math.hypot(d.x, d.z) || 1e-6, m = Math.sqrt(1 - y * y) / flat;
+  return d.set(d.x * m, y, d.z * m).applyQuaternion(q.invert()).normalize();
+};
+/** the hand and the blade beside the head and its hat: the fist is moved out of them, and the blade turned about the fist by the smallest angle
+ *  that clears them, away from their middle; it grows from nothing as they come near, so nothing jumps */
+const clearOf = (k: NonNullable<Act["keepOff"]>, hand: V3, blade: THREE.Vector3, turned: THREE.Quaternion): { hand: V3; blade: THREE.Vector3 } => {
+  const inv = turned.clone().invert(), o = new THREE.Vector3(0, 1.5, 0), local = (p: THREE.Vector3) => p.sub(o).applyQuaternion(inv);
+  const h = local(new THREE.Vector3(...hand)), d = blade.clone().applyQuaternion(inv), FIST = 0.13, M = 0.045;
+  // how far in the fist is: up to its own half size beside a ring it goes straight out from the axis (forward when it is on it)
+  let out = 0; const R = Math.max(Math.abs(h.x), Math.abs(h.z));
+  for (const [a, b, r] of k.rings) out = Math.max(out, Math.max(0, Math.min(1, (h.y - a + FIST) / 0.08, (b + FIST - h.y) / 0.08)) * (r + FIST - R));
+  if (out > 0) { const q = R > 0.05 ? (R + out) / R : 0; if (q) { h.x *= q; h.z *= q; } else h.z = out; }
+  const top = k.rings[k.rings.length - 1][1], c = new THREE.Vector3(0, top * 0.55, 0).sub(h).normalize(), p = new THREE.Vector3();
+  const hit = (v: THREE.Vector3): number => {
+    for (let s = -k.back; s <= k.reach; s += 0.05) {
+      if (Math.abs(s) < 0.12) continue;
+      p.copy(h).addScaledVector(v, s); const w = Math.max(Math.abs(p.x), Math.abs(p.z));
+      for (const [a, b, r] of k.rings) if (p.y > a - M && p.y < b + M && w < r + M) return s;
+    }
+    return 0;
+  };
+  const s0 = hit(d); let v = d;
+  if (s0) {
+    const ax = new THREE.Vector3().crossVectors(c, d); if (ax.length() < 1e-3) ax.set(1, 0, 0);
+    ax.normalize().multiplyScalar(s0 > 0 ? 1 : -1);
+    const turn = (x: number) => d.clone().applyAxisAngle(ax, x);
+    let hi = 0.06; while (hi < 1.9 && hit(turn(hi))) hi += 0.06;
+    if (hi < 1.9) { let lo = hi - 0.06; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (hit(turn(m))) lo = m; else hi = m; } v = turn(hi); }
+  }
+  return { hand: h.applyQuaternion(turned).add(o).toArray() as V3, blade: v.clone().applyQuaternion(turned).normalize() };
+};
+
 export const movesPose = (a: Act, frame: number, armY: number): ActOffsets => {
   const t = track(a.keys!), v = at(t, frame - a.f), b = at(t, frame - a.f + LEAD), life = Math.sin(frame * 0.17 + a.f) * 0.012;
-  const [lean, tilt, turn, spin, sink, fwd, side] = b.slice(16, 23), hd = v.slice(23, 26), hand = v.slice(0, 3) as V3, blade = new THREE.Vector3(v[3], v[4], v[5]).normalize(), two = v[6];
+  const [lean, tilt, turn, spin, sink, fwd, side] = b.slice(16, 23), hd = v.slice(23, 26), two = v[6], off = a.keepOff;
+  let hand = v.slice(0, 3) as V3, blade = new THREE.Vector3(v[3], v[4], v[5]).normalize();
+  if (off && !off.under) blade = overGround(off, hand, blade, lean, tilt, hipsAt(b));
+  if (off && frame >= (off.from ?? -1e9) && frame <= (off.to ?? 1e9)) ({ hand, blade } = clearOf(off, hand, blade, new THREE.Quaternion().setFromEuler(new THREE.Euler(soft(-lean * 0.75, 0.7) + hd[1], soft(-wrap(turn + spin), 1.15) + hd[0], hd[2] - soft(tilt, 0.6) * 0.5, "YXZ"))));
   const hilt = new THREE.Vector3(...hand).addScaledVector(blade, v[26]), left = new THREE.Vector3(v[7], v[8], v[9]).lerp(hilt, two);
   const sh = (s: 1 | -1) => new THREE.Vector3((s * 5) / 16, 1.5 - armY / 16, 0), R = armTo(-1, sh(-1), hand), L = armTo(1, sh(1), left.toArray() as V3), whole = turn + spin, toe = soft(turn * 0.85, 1.1);
   // a second blade: its sharp side goes on from the forearm

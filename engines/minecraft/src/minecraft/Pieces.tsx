@@ -20,6 +20,9 @@ export type PieceSpec = {
   path?: [number, number, number, number, number, number, number][];
   /** a mob's id: at, rot and path are in that mob's own frame (x to its left, z ahead of it) and go where it goes: something carried in both arms */ on?: string;
   /** the frames it is there */ f0?: number; f1?: number;
+  /** a ring that runs outwards (a ripple, the sound of a bell), upright in the x-y plane about `at` (rot [90, 0, 0] lays it flat): radius and
+   *  opacity keys, the width of the line, straight. It moves on every video frame, also in slow motion; a row of short-lived pieces goes in steps */
+  ring?: { r: [number, number][]; alpha: [number, number][]; w?: number; sides?: number; color?: string; glow?: number };
 };
 const RAD = Math.PI / 180;
 
@@ -66,7 +69,38 @@ const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: num
   return m ? <group position={m.at} rotation={[0, -(m.facing ?? 0) * RAD, 0]}>{body}</group> : null;
 };
 
+const lin = (ks: [number, number][], f: number) => {
+  if (f <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) if (f <= ks[i][0]) return ks[i - 1][1] + ((ks[i][1] - ks[i - 1][1]) * (f - ks[i - 1][0])) / Math.max(1e-6, ks[i][0] - ks[i - 1][0]);
+  return ks[ks.length - 1][1];
+};
+/** a ring piece: a flat band whose two edges are set anew on every video frame (its line keeps its width while it grows) */
+const Ring: React.FC<{ p: PieceSpec; f: number }> = ({ p, f }) => {
+  const q = p.ring!, n = q.sides ?? 40;
+  const mesh = useMemo(() => {
+    const g = new THREE.BufferGeometry(), ix: number[] = [];
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3));
+    for (let i = 0; i < n; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    g.setIndex(ix);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(q.color ?? "#ffffff").multiplyScalar(q.glow ?? 1), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    m.frustumCulled = false;
+    return m;
+  }, [n, q.color, q.glow]);
+  useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }, [mesh]);
+  const r = lin(q.r, f), a = lin(q.alpha, f), w = q.w ?? 0.04;
+  if (f < q.r[0][0] || f > q.r[q.r.length - 1][0] || a < 0.004 || r <= 0) return null;
+  const at = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), r0 = Math.max(0, r - w / 2), r1 = r + w / 2;
+    at.setXYZ(2 * i, r0 * c, r0 * s, 0); at.setXYZ(2 * i + 1, r1 * c, r1 * s, 0);
+  }
+  at.needsUpdate = true;
+  (mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, a);
+  const e = p.rot ?? [0, 0, 0];
+  return <primitive object={mesh} position={p.at} rotation={[e[0] * RAD, e[1] * RAD, e[2] * RAD, "YXZ"]} />;
+};
+
 export const Pieces: React.FC<{ list: PieceSpec[]; tex: Record<string, THREE.Texture>; mobAt?: MobAt }> = ({ list, tex, mobAt }) => {
   const f = useMcFrame();
-  return <>{list.map((p, i) => <Piece key={i} p={p} tex={tex} f={f} mobAt={mobAt} />)}</>;
+  return <>{list.map((p, i) => p.ring ? <Ring key={i} p={p} f={f} /> : <Piece key={i} p={p} tex={tex} f={f} mobAt={mobAt} />)}</>;
 };

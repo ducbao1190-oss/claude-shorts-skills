@@ -289,8 +289,10 @@ const camRaw = (d: ShotDirection, f: number, focusOf?: FocusOf): CamPose => {
   const pos = lerp3(a.pos, b.pos, k), look = lerp3(a.look, b.look, k), focus = lerp3(keyFocus(a, f, focusOf), keyFocus(b, f, focusOf), k);
   const fov = lerp(a.fov, b.fov, k), roll = lerp(a.roll ?? 0, b.roll ?? 0, k);
   const up = a.up || b.up ? norm3(lerp3(a.up ?? UP0, b.up ?? UP0, k)) : undefined;
-  for (const s of d.shake ?? []) if (f >= s.f && f < s.f + s.len) {
-    const e = Math.pow(1 - (f - s.f) / s.len, 2) * s.amp;
+  // it comes in over the frame before it: the smoothing below takes whole-frame steps, and in slow motion a hard start shows
+  // as a jolt at every step
+  for (const s of d.shake ?? []) if (f > s.f - 1 && f < s.f + s.len) {
+    const e = Math.pow(1 - Math.max(0, f - s.f) / s.len, 2) * s.amp * Math.min(1, f - s.f + 1);
     look[0] += Math.sin(f * 1.3) * e; look[1] += Math.cos(f * 1.7) * e; look[2] += Math.sin(f * 1.1 + 1) * e * 0.6;
   }
   return up ? { pos, look, fov, focus, up, roll } : { pos, look, fov, focus, roll };
