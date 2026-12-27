@@ -231,6 +231,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   fxProps?: import("./TapperFx").TapperFxDir["fxProps"];
   /** actor size per mob id (Young Ruby 0.75) */
   sizes?: Record<string, number>;
+  /** words on the picture in square pixel letters (Titles.tsx) */
+  titles?: import("./Titles").Title[];
   /** warm faded flashback grade: [frame, 0..1] keys (eased), no card */
   flashback?: [number, number][];
   /** whip-pan directional blur (8 f) */

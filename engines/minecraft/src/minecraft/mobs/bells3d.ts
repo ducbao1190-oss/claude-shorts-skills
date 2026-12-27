@@ -10,7 +10,7 @@ import type { Pattern } from "./wagara";
 import type { Hang } from "./swing";
 
 type Seven = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type BellTier = `ronin_${Seven}` | `ronin_bare_${Seven}` | "ronin_whole" | "white_mask" | "white_robe" | "old_master" | "woodcutter" | "storm_lancer" | "boatman" | "potter" | "iron_monk" | "red_general" | "ashigaru" | "potter_girl";
+export type BellTier = `ronin_${Seven}` | `ronin_bare_${Seven}` | "ronin_whole" | "white_mask" | "white_robe" | "young_brother" | "old_master" | "woodcutter" | "storm_lancer" | "boatman" | "potter" | "iron_monk" | "red_general" | "ashigaru" | "potter_girl";
 type V3 = [number, number, number];
 type Set = Record<ArmorPiece, PartBoxes>;
 
@@ -23,6 +23,7 @@ const RONIN = pal("#2b3f8c", "#171b33", "#3a55b0", "#c9a25a", "#a8854a", "#c8322
 export const BELL_PAL: Record<BellTier, Record<Swatch, string>> = {
   ...(Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [[`ronin_${n}`, RONIN], [`ronin_bare_${n}`, RONIN]])) as Record<`ronin_${Seven}` | `ronin_bare_${Seven}`, Record<Swatch, string>>),
   ronin_whole: RONIN, white_mask: pal("#eef1f6", "#1b1d2a", "#f4f6fa", "#8c97b4", "#fbf8ef", "#c8322c"), white_robe: pal("#eef1f6", "#1b1d2a", "#f4f6fa", "#8c97b4", "#fbf8ef", "#c8322c"),
+  young_brother: pal("#5f8a5c", "#3a3326", "#6f9a68", "#7a5636", "#efe3c4", "#c8322c"),
   old_master: pal("#6f7480", "#3a3e48", "#8a909c", "#5a3f2b", "#e6e4de", "#7a4a30", "#4a100b"),
   woodcutter: pal("#3f6b3a", "#2c1f18", "#b5462c", "#5a3f28", "#dccfae", "#5e4028"),
   storm_lancer: pal("#4a4678", "#1c1a30", "#4a3a94", "#38424c", "#e6e0f6", "#f0b83a", "#ffe9a0"),
@@ -129,16 +130,18 @@ const hairBlack = (): Box[] => [...hairLow({ to: FROST, back: 7.2, side: 8.4, fr
 /** the mask: smooth pale wood, two narrow cuts for the eyes with nothing painted round them, one red stroke down the left side */
 const mask = (): Box[] => [B("bone", [0, -4.5, -4.75], [8.2, 7.0, 1.3], { taper: [0.86, 0.9] }), B("bone", [0, -0.2, -4.7], [7.2, 2.6, 1.3], { taper: [0.6, 0.8] }), ...both(B("bone", [3.9, -2.6, -4.2], [0.9, 5.4, 1.6])), B("bone", [0, -4.3, -5.5], [5.4, 5.6, 0.7], { taper: [0.7, 0.8] }), B("bone", [0, -3.5, -5.95], [1.1, 2.6, 0.6], { taper: [1.3, 1] }),
   ...both(B("dark", [2.0, -4.7, -5.72], [2.3, 0.55, 0.5], { rot: [0, 0, 0.1] })), B("fur", [2.7, -2.2, -5.62], [0.6, 3.6, 0.5], { rot: [0, 0, -0.1] }), ...both(B("fur", [4.55, -4.6, -1.6], [0.35, 0.6, 5.6]))];
-const white = (masked: boolean): Set => ({
+/** `home`: the same man as a boy: a green coat with cream dots, no blade, no bell */
+const LEAVES: Pattern = { k: "bamboo", c: "#8fb884", s: 4.6 };
+const white = (masked: boolean, home = false): Set => ({
   helmet: { head: masked ? [...hairBlack(), ...mask()] : hairBlack() },
   chest: {
-    body: [B("dark", [0, 5.6, 0], [8.7, 11.6, 4.8]), ...collar("cloth", "dark"), B("fur", [0, 9.9, 0], [8.9, 1.7, 5.1]), ...skirt("dark", 5.4, 0.1), ...coat("cloth", SNOW, "#7fb2ea", "leather", 18.6, 0.12), B("fur", [0, 2.6, -3.5], [3.0, 0.5, 0.4]), B("fur", [0.2, 4.2, -3.5], [0.5, 2.8, 0.4]), B("fur", [-0.4, 3.9, -3.5], [0.5, 2.2, 0.4], { rot: [0, 0, 0.2] }),
+    body: [B("dark", [0, 5.6, 0], [8.7, 11.6, 4.8]), ...collar("cloth", "dark"), B("fur", [0, 9.9, 0], [8.9, 1.7, 5.1]), ...skirt("dark", 5.4, 0.1), ...(home ? coat("cloth", LEAVES, "#3f6644", "leather", 15.0, 0.1) : coat("cloth", SNOW, "#7fb2ea", "leather", 18.6, 0.12)), B("fur", [0, 2.6, -3.5], [3.0, 0.5, 0.4]), B("fur", [0.2, 4.2, -3.5], [0.5, 2.8, 0.4]), B("fur", [-0.4, 3.9, -3.5], [0.5, 2.2, 0.4], { rot: [0, 0, 0.2] }),
       // the scabbard at the hip
-      B("dark", [4.9, 11.0, 2.2], [1.1, 1.8, 15.5], { rot: [-0.35, 0.12, 0] }), B("fur", [5.0, 10.0, -1.4], [1.4, 2.1, 1.2], { rot: [-0.35, 0.12, 0] })],
-    arm: coatSleeve("cloth", SNOW, "#7fb2ea"), arm_r: cords().map((b): Box => both(b)[1]),
+      ...(home ? [] : [B("dark", [4.9, 11.0, 2.2], [1.1, 1.8, 15.5], { rot: [-0.35, 0.12, 0] }), B("fur", [5.0, 10.0, -1.4], [1.4, 2.1, 1.2], { rot: [-0.35, 0.12, 0] })])],
+    arm: home ? coatSleeve("cloth", LEAVES, "#3f6644") : coatSleeve("cloth", SNOW, "#7fb2ea"), arm_r: cords().map((b): Box => both(b)[1]),
     leg: [B("dark", [0, 2.6, 0], [4.7, 6.6, 4.7]), B("dark", [0, 0.2, 0], [4.9, 2.2, 5.0], { seg: 1 }), ...wraps("cloth"), ...sandal("dark")],
   },
-  legs: { body: bell([-4.9, 10.4, -1.6], 1.0) }, boots: {},
+  legs: home ? {} : { body: bell([-4.9, 10.4, -1.6], 1.0) }, boots: {},
 });
 const CLOUD: Pattern = { k: "cloud", c: "#aab0bd", s: 4.4 };
 const master = (): Set => ({
@@ -234,5 +237,5 @@ const girl = (): Set => ({
   legs: {}, boots: {},
 });
 const R = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [[`ronin_${n}`, () => ronin(n)], [`ronin_bare_${n}`, () => ronin(n, true)]])) as Record<`ronin_${Seven}` | `ronin_bare_${Seven}`, () => Set>;
-export const BELL_SETS: Record<BellTier, () => Set> = { ...R, ronin_whole: () => ronin(0, false, false), white_mask: () => white(true), white_robe: () => white(false), old_master: master, woodcutter, storm_lancer: lancer, boatman, potter, iron_monk: monk, red_general: () => general(true), ashigaru: () => general(false), potter_girl: girl };
+export const BELL_SETS: Record<BellTier, () => Set> = { ...R, ronin_whole: () => ronin(0, false, false), white_mask: () => white(true), white_robe: () => white(false), young_brother: () => white(false, true), old_master: master, woodcutter, storm_lancer: lancer, boatman, potter, iron_monk: monk, red_general: () => general(true), ashigaru: () => general(false), potter_girl: girl };
 export const BELL_TIERS = Object.keys(BELL_SETS) as BellTier[];

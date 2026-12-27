@@ -10,6 +10,7 @@ import { Giants } from "./Giant";
 import { Hollows } from "./Hollow";
 import { Ships } from "./Ships";
 import { Swarms } from "./Swarm";
+import { Titles } from "./Titles";
 import { Fall } from "./Fall";
 import { Cloths } from "./Cloth";
 import { Pieces } from "./Pieces";
@@ -627,6 +628,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
       {dir?.anime?.length ? <AnimeScreen specs={dir.anime} /> : null}
       {dir?.speedlines && <SpeedLines {...dir.speedlines} />}
+      {dir?.titles?.length ? <Titles specs={dir.titles} /> : null}
       {dir && <ChickMarks d={dir} top={chickTop} f={frame} pose={pose0} actorAt={actorAt} facingAt={facingAt} ct={ct} shotStart={shot.startFrame} />}
       {dir?.hud?.map((h, i) => <Hud key={`hud${i}`} {...h} />)}
       {dir && <RaidHud d={dir} f={frame} pose={poseAt(frame)} actorAt={(id, f) => actorAt(id, still !== undefined && f >= still && !keepIds.includes(id) ? still : f)} />}
