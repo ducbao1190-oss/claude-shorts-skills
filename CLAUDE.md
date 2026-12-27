@@ -27,3 +27,4 @@ Public MIT repo of Claude Code skills for vertical shorts. People install them b
 - Check your work before reporting it (`/check`, plus `--help` on any script you touched).
 - Files are LF. Edit with Edit/Write, not Python `write_text` (it writes CRLF on Windows and `\a` in non-raw strings becomes a bell).
 - When Claude gets something wrong in this repo, add one short rule to this file so it does not happen again. Keep this file short.
+- Block names are not always texture names (`snow_block` uses `block/snow`). A piece's `block` must exist among the real game's textures, not only in a placeholder manifest.

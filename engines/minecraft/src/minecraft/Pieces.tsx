@@ -9,7 +9,9 @@ import { buildWeapon, weaponOf } from "./mobs/weapon3d";
 
 type V3 = [number, number, number];
 /** one box: centre and size in blocks, from the pivot; block = a texture of the set (a block's name), color = the tint, or the flat colour without a block; glow = it lights itself */
-export type PieceBox = { c: V3; s: V3; r?: V3; block?: string; color?: string; glow?: number; /** 0..1: how much of it one sees (clear ice, glass) */ alpha?: number };
+export type PieceBox = { c: V3; s: V3; r?: V3; block?: string; color?: string; glow?: number; /** 0..1: how much of it one sees (clear ice, glass) */ alpha?: number;
+  /** only this one side of it: something flat that lies on a floor or a wall (flour, a scratch, a print), where the edges of a real box would show as thin lines */ only?: "+x" | "-x" | "+y" | "-y" | "+z" | "-z" };
+const SIDES = ["+x", "-x", "+y", "-y", "+z", "-z"];
 export type PieceSpec = {
   /** the pivot (a door's hinge at the floor) */ at: V3;
   boxes?: PieceBox[];
@@ -30,10 +32,11 @@ export type PieceSpec = {
 const RAD = Math.PI / 180;
 
 /** a box whose texture keeps the world's size: 16 texels per block */
-const boxGeo = (s: V3) => {
+const boxGeo = (s: V3, only?: PieceBox["only"]) => {
   const g = new THREE.BoxGeometry(...s), uv = g.getAttribute("uv") as THREE.BufferAttribute;
   const face: [number, number][] = [[s[2], s[1]], [s[2], s[1]], [s[0], s[2]], [s[0], s[2]], [s[0], s[1]], [s[0], s[1]]];
   for (let i = 0; i < uv.count; i++) { const [w, h] = face[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h); }
+  if (only) { const k = SIDES.indexOf(only) * 6; g.clearGroups(); g.setIndex([...g.getIndex()!.array].slice(k, k + 6)); }
   return g;
 };
 
@@ -45,6 +48,8 @@ const boneAt = (ks: NonNullable<PieceSpec["bone"]>, f: number): { at: V3; q: THR
   return { at: [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * t) as V3, q: new THREE.Quaternion(a[4], a[5], a[6], a[7]).slerp(new THREE.Quaternion(b[4], b[5], b[6], b[7]), t) };
 };
 
+/** blocks whose texture has another name than the block itself (the game's own naming) */
+const SIDE: Record<string, string> = { snow_block: "snow", hay_block: "hay_block_side", podzol: "podzol_top", grass_block: "grass_block_top", magma_block: "magma", bone_block: "bone_block_side", basalt: "basalt_side", dirt_path: "dirt_path_top", barrel: "barrel_side" };
 type MobAt = (id: string, f: number) => { at: V3; facing?: number } | null;
 const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: number; mobAt?: MobAt }> = ({ p, tex, f, mobAt }) => {
   const obj = useMemo(() => {
@@ -58,11 +63,11 @@ const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: num
       g.add(up);
     }
     for (const b of p.boxes ?? []) {
-      const src = b.block ? tex[`block/${b.block}`] : undefined;
+      const src = b.block ? tex[`block/${b.block}`] ?? tex[`block/${SIDE[b.block] ?? ""}`] : undefined;
       let map: THREE.Texture | null = null;
       if (src) { map = src.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.magFilter = THREE.NearestFilter; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
       const color = b.color ?? (src ? "#ffffff" : "#6a4a2c");
-      const m = new THREE.Mesh(boxGeo(b.s), b.glow ? new THREE.MeshBasicMaterial({ map, color: new THREE.Color(color).multiplyScalar(b.glow) }) : new THREE.MeshLambertMaterial({ map, color }));
+      const m = new THREE.Mesh(boxGeo(b.s, b.only), b.glow ? new THREE.MeshBasicMaterial({ map, color: new THREE.Color(color).multiplyScalar(b.glow) }) : new THREE.MeshLambertMaterial({ map, color }));
       if (b.alpha !== undefined) { const t = m.material as THREE.Material; t.transparent = true; t.opacity = b.alpha; t.depthWrite = false; }
       m.position.set(...b.c); if (b.r) m.rotation.set(b.r[0] * RAD, b.r[1] * RAD, b.r[2] * RAD);
       m.castShadow = !b.glow && b.alpha === undefined; m.receiveShadow = !b.glow;

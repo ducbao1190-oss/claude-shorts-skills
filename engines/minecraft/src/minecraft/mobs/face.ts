@@ -75,7 +75,7 @@ export const faceAt = (keys: EmotionKey[] | undefined, f: number): FaceState | n
 // ------------------------------------------------------------------ reading the face off the skin
 type RGB = [number, number, number];
 type Eye = { x: number; white: RGB; pupil: RGB; pupilAt: number };
-export type FaceLayout = { row: number; /** the painted mouth's row (texel v; 14 when none is found) and its texel span (u, face-relative) */ mouthRow: number; mouthSpan: [number, number] | null; eyes: [Eye, Eye]; /** a brow painted in the row over the eyes (per eye): the rig's brow covers it */ painted: [boolean, boolean]; lid: RGB; brow: RGB; mouth: RGB;
+export type FaceLayout = { row: number; /** the painted mouth's row (texel v; 14 when none is found) and its texel span (u, face-relative) */ mouthRow: number; mouthSpan: [number, number] | null; eyes: [Eye, Eye]; /** a brow painted in the row over the eyes (per eye): the rig's brow covers it */ painted: [boolean, boolean]; lid: RGB; brow: RGB; mouth: RGB; /** the colour of the painted mouth */ lips: RGB;
   /** model-pixel origin of the face (texel u 8, v 8) and the face plane z */
   ox: number; oy: number; z: number };
 
@@ -123,13 +123,13 @@ export const readFace = (model: MobModel, skin: THREE.Texture): FaceLayout | nul
   const span = [9, 10, 11, 12, 13, 14].filter((u) => diff(u) > 60);
   const mouthSpan: [number, number] | null = span.length ? [span[0] - 8, span[span.length - 1] - 8 + 1] : null;
   const drawn = (e: Eye) => row > 9 && [0, 1].every((k) => lum(px(e.x + 8 + k, row - 1)[0]) < lum(lid) * 0.75);
-  return { row, painted: [drawn(eR), drawn(eL)], mouthRow, mouthSpan, eyes: [eR, eL], lid, brow, mouth, ox: cube.o[0], oy: cube.o[1], z: cube.o[2] };
+  return { row, painted: [drawn(eR), drawn(eL)], mouthRow, mouthSpan, eyes: [eR, eL], lid, brow, mouth, lips: mouthSpan ? px(11, mouthRow)[0] : mouth, ox: cube.o[0], oy: cube.o[1], z: cube.o[2] };
 };
 
 // ------------------------------------------------------------------ the overlay meshes (in the head part's space)
 const color = (c: RGB) => new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear();
-const mat = (c: RGB | string) => {
-  const m = new THREE.MeshLambertMaterial({ color: typeof c === "string" ? new THREE.Color(c) : color(c), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const mat = (c: RGB | string, up = 2) => {
+  const m = new THREE.MeshLambertMaterial({ color: typeof c === "string" ? new THREE.Color(c) : color(c), polygonOffset: true, polygonOffsetFactor: -up, polygonOffsetUnits: -up });
   return m;
 };
 const tearMat = () => new THREE.MeshBasicMaterial({ color: "#8fd4ff", polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -154,10 +154,9 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
     return mesh;
   };
   layout.eyes.forEach((e, i) => {
+    add(`lid${i}`, quad, mat(layout.lid, 1));
     add(`white${i}`, quad, mat(e.white));
-    add(`pupil${i}`, quad, mat(e.pupil));
-    add(`lidT${i}`, quad, mat(layout.lid));
-    add(`lidB${i}`, quad, mat(layout.lid));
+    add(`pupil${i}`, quad, mat(e.pupil, 5));
     add(`lash${i}`, quad, mat(layout.lid.map((v) => v * 0.42) as RGB));
     add(`browCover${i}`, quad, mat(layout.lid));
     add(`brow${i}`, box, mat(layout.brow));
@@ -173,7 +172,7 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
 };
 
 /** the width of the skin patch over a painted brow (0 = nothing is painted there) */
-const layoutCover = (L: FaceLayout, i: number) => (L.painted[i] ? 2.04 : 0);
+const layoutCover = (L: FaceLayout, i: number) => (L.painted[i] ? 2.1 : 0);
 
 /** pose the overlay for a face state; `blink` 0..1 (the blink act) closes the lids on top of the emotion; `frame` runs the tears */
 export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, frame = 0) => {
@@ -193,16 +192,19 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, f
   const lidT = Math.min(1, Math.max(s.lidTop, blink)), lidB = Math.min(1 - lidT, s.lidBot * (1 - blink));
   L.eyes.forEach((e, i) => {
     const x0 = fx(e.x);                            // the eye's left texel edge (2 texels wide)
-    place(P[`white${i}`], x0 + 1, ey, 2, 1, 0.02);
+    // skin over the whole painted eye, and on it the open part only: with lids as sheets before the eye, thin lines of
+    // white and pupil stood out at their edges when the face was seen at a slant
+    const up = ey - 0.5 + lidT, down = ey + 0.5 - lidB;
+    place(P[`lid${i}`], x0 + 1, ey, 2.12, 1.12, 0.012);
+    place(P[`white${i}`], x0 + 1, (up + down) / 2, 2, down - up, 0.02);
     // the pupil: its painted texel, slid along the eye by pupilX (clamped inside the white), nudged by pupilY
     const pw = s.pupilS, rest = x0 + e.pupilAt + 0.5;
     const span = (2 - pw) / 2, cx = x0 + 1;
     const px = Math.max(cx - span, Math.min(cx + span, rest + s.pupilX * 2 * span));
-    place(P[`pupil${i}`], px, ey + s.pupilY * 0.25, pw, Math.min(1, pw * 1.0), 0.04);
-    place(P[`lidT${i}`], x0 + 1, ey - 0.5 + lidT / 2, 2.02, lidT, 0.06);
-    place(P[`lidB${i}`], x0 + 1, ey + 0.5 - lidB / 2, 2.02, lidB, 0.06);
+    const py = ey + s.pupilY * 0.25, ph = Math.min(1, pw) / 2, p0 = Math.max(up, py - ph), p1 = Math.min(down, py + ph);
+    place(P[`pupil${i}`], px, (p0 + p1) / 2, pw, p1 - p0, 0.02);
     // shut: the lashes draw a line where the lids meet (a closed eye is not bare skin)
-    place(P[`lash${i}`], x0 + 1, ey + 0.5 - lidB - 0.13, 1.8, 0.26 * Math.max(0, Math.min(1, (lidT + lidB - 0.8) / 0.2)), 0.07);
+    place(P[`lash${i}`], x0 + 1, ey + 0.5 - lidB - 0.13, 1.8, 0.26 * Math.max(0, Math.min(1, (lidT + lidB - 0.8) / 0.2)), 0.03);
     // tears: a wet line under the eye and two drops that run down the cheek, one after the other
     const cheek = L.oy + 8 - (ey + 0.5), tx = x0 + (i === 0 ? 0.6 : 1.4);
     place(P[`tear${i}0`], x0 + 1, ey + 0.56, 1.7 * s.tears, 0.2, 0.045);
@@ -213,7 +215,7 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, f
     // brows: a thin raised block over the eye; tilt about the eye centre (+ = the inner end down)
     const b = P[`brow${i}`], inner = i === 0 ? 1 : -1;   // eye 0 = the mob's right (model -x); its inner end is +x
     const k = s.brow;
-    place(P[`browCover${i}`], x0 + 1, ey - 1, layoutCover(L, i) * Math.min(1, k * 3), 1.0, 0.012);
+    place(P[`browCover${i}`], x0 + 1, ey - 1, k > 0.02 ? layoutCover(L, i) : 0, 1.0, 0.012);
     b.visible = k > 0.02;
     b.position.set(x0 + 1, ey - 1.35 - s.browUp[i], z0 - 0.15 * k);
     b.scale.set(2.3, 0.62 * k, 0.3 * k);
@@ -221,16 +223,19 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, f
   });
   // the mouth: two halves meeting in the middle, each turned by the corner curve (+ = corners up), plus a tilt
   // (model space is y down: a half's far end goes to side * (cos a, sin a), so a negative angle lifts the + side)
-  const mx = fx(4) + s.mouthX, m = s.mouth, hw = (s.mouthW * m) / 2, mh = s.mouthH * m;
+  // it grows out of the painted mouth (its size, place and colour), so nothing pops or stands double while it comes and goes
+  const ms = L.mouthSpan, m = s.mouth, from = (a: number, b: number) => a + (b - a) * m;
+  const hw = m < 0.02 ? 0 : ms ? from(Math.min(3, ms[1] - ms[0]), s.mouthW) / 2 : (s.mouthW * m) / 2, mh = ms ? from(1, s.mouthH) : s.mouthH * m;
+  const mx = ms ? from(fx((ms[0] + ms[1]) / 2), fx(4) + s.mouthX) : fx(4) + s.mouthX, curve = s.curve * m, tilt = s.tilt * m;
+  for (const n of ["mouthL", "mouthR"]) (P[n].material as THREE.MeshLambertMaterial).color.copy(color(L.lips)).lerp(color(L.mouth), Math.min(1, m * 1.4));
   // a beard on the chin's last row reads as the painted mouth: an open mouth there would hang below the face, so it moves up
-  const low = Math.max(0, ...[-1, 1].map((d) => d * hw * Math.sin(-d * s.curve + s.tilt))) + mh / 2;
-  const my = Math.min(fy(L.mouthRow - 8) + 0.5 + s.mouthY, fy(8) - 0.2 - low);
+  const low = Math.max(0, ...[-1, 1].map((d) => d * hw * Math.sin(-d * curve + tilt))) + mh / 2;
+  const my = Math.min(fy(L.mouthRow - 8) + 0.5 + s.mouthY * (ms ? m : 1), fy(8) - 0.2 - low);
   for (const [name, side] of [["mouthR", -1], ["mouthL", 1]] as const) {
-    const a = -side * s.curve + s.tilt;
-    place(P[name], mx + side * (hw / 2) * Math.cos(a), my + side * (hw / 2) * Math.sin(a), hw + 0.12, mh, 0.03, a);
+    const a = -side * curve + tilt;
+    place(P[name], mx + side * (hw / 2) * Math.cos(a), my + side * (hw / 2) * Math.sin(a), hw && hw + 0.12 * m, mh, 0.03, a);
   }
-  const ms = L.mouthSpan;
-  if (ms) place(P.mouthCover, fx(ms[0]) + (ms[1] - ms[0]) / 2, fy(L.mouthRow - 8) + 0.5, (ms[1] - ms[0]) * Math.min(1, m * 3), 1.02, 0.015);
+  if (ms) place(P.mouthCover, fx(ms[0]) + (ms[1] - ms[0]) / 2, fy(L.mouthRow - 8) + 0.5, m < 0.02 ? 0 : ms[1] - ms[0] + 0.1, 1.1, 0.015);
   else P.mouthCover.visible = false;
-  place(P.teeth, mx, my - mh * 0.3, s.mouthW * m * 0.7, mh * 0.35 * s.teeth, 0.05, s.tilt);
+  place(P.teeth, mx, my - mh * 0.3, s.mouthW * m * 0.7, mh * 0.35 * s.teeth * m, 0.05, tilt);
 };

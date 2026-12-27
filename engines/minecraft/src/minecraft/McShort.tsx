@@ -3,6 +3,7 @@
 // (the outgoing shot runs on under it), with the voice underneath. The camera is never locked off: it settles in fast
 // at the cut (eased, no jolt), then creeps in and drifts. The cast act out the plan's events (swing / reach, blink,
 // expression changes eased with a blink) over idle life (breath lean, head tilt, hat drag); mobs keep their own idle.
+import "./centroid";
 import { Quakes } from "./Quake";
 import { AnimeLayer, AnimeScreen, animeFilter } from "./AnimeFx";
 import { Armies } from "./Army";

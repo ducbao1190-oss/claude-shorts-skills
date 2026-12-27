@@ -23,11 +23,14 @@ export const cubeQuads = (cu: Cube, texW: number, texH: number) => {
   const out: { p: THREE.Vector3[]; uv: [number, number][]; n: THREE.Vector3 }[] = [];
   for (const [vi, u1, v1, u2, v2] of polys) {
     const p = vi.map((i) => new THREE.Vector3(...(V[i] as [number, number, number])));
-    const uv: [number, number][] = [[u2, v1], [u1, v1], [u1, v2], [u2, v2]].map(([a, b]) => [a / texW, 1 - b / texH]);
+    // a hair inside the face's own texels: at the very border a pixel could pick the texel of the face next to it (dotted lines along edges)
+    const um = (u1 + u2) / 2, vm = (v1 + v2) / 2, inset = (t: number, m: number) => t + Math.sign(m - t) * 0.02;
+    const uv: [number, number][] = [[u2, v1], [u1, v1], [u1, v2], [u2, v2]].map(([a, b]) => [inset(a, um) / texW, 1 - inset(b, vm) / texH]);
     const mid = p.reduce((s, q) => s.add(q), new THREE.Vector3()).multiplyScalar(0.25);
     let n = new THREE.Vector3().subVectors(p[1], p[0]).cross(new THREE.Vector3().subVectors(p[2], p[0])).normalize();
     // outward winding whatever the mirror did
     if (n.dot(mid.clone().sub(centre)) < 0) { p.reverse(); uv.reverse(); n = n.negate(); }
+    if (cu.inner && n.x * cu.inner > 0.5) n = new THREE.Vector3(n.x * 0.1, 0.995, 0);
     out.push({ p, uv, n });
   }
   return out;

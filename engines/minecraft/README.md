@@ -198,6 +198,7 @@ grab). The demo's `McCombat` (16:9) shows them all; `McDuel` shows a five-exchan
   `path: [[frame, x, y, z, rx, ry, rz], ...]` moves and turns it (a bolt in the air), and `on: "<mob id>"` puts `at` and
   `path` in that mob's own frame (x to its left, z ahead of it), so a thing carried in both arms goes where the mob goes.
   A box may have `alpha` (0..1: clear ice, glass, a sheet of water).
+  `only: "+y"` (or any other side) draws just that side of it: flour on a floor, a scratch on a wall, without thin lines along the edges.
   `weapon: "war_spear"` (and `size`) instead of `boxes` puts one of the sculpted weapons there, upright about its middle:
   a spear that leans on a wall, a shield on somebody's back.
 - `fires` take `power: [[frame, 0..1], ...]`: the fire dies down or is fed (its height and its light).

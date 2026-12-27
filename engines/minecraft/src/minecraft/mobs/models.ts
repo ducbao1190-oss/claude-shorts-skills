@@ -4,7 +4,8 @@
 // PartPose: offset (pivot) and rotation applied Z, Y, X like ModelPart.translateAndRotate.
 
 export type V3 = [number, number, number];
-export type Cube = { uv: [number, number]; o: V3; s: V3; g?: number; mirror?: boolean; /** texture slot (0 = the mob's skin) */ layer?: number };
+export type Cube = { uv: [number, number]; o: V3; s: V3; g?: number; mirror?: boolean; /** texture slot (0 = the mob's skin) */ layer?: number;
+  /** the side (-1 = -x, 1 = +x) that faces the other leg: lit like an underside, in the shade between the two */ inner?: -1 | 1 };
 export type Part = { name: string; at?: V3; rot?: V3; cubes: Cube[]; kids?: Part[];
   /** a joint across the part at this pixel y (part space): the mesh bends there (elbow / knee), see Mob.tsx */
   bend?: number };
@@ -118,8 +119,10 @@ const humanoid = (player: false | "wide" | "slim"): Part[] => {
   const armW = player === "slim" ? 3 : 4, armY = player === "slim" ? 2.5 : 2;
   const rArm = c(40, 16, [-(armW - 1), -2, -2], [armW, 12, 4]);
   const lArm = player ? c(32, 48, [-1, -2, -2], [armW, 12, 4]) : c(40, 16, [-1, -2, -2], [4, 12, 4], { mirror: true });
-  const rLeg = c(0, 16, [-2, 0, -2], [4, 12, 4]);
-  const lLeg = player ? c(16, 48, [-2, 0, -2], [4, 12, 4]) : c(0, 16, [-2, 0, -2], [4, 12, 4], { mirror: true });
+  const rLeg = c(0, 16, [-2, 0, -2], [4, 12, 4], { inner: 1 });
+  // the legs overlap by a hair (as in the game). The left one is a trace thinner, so the same leg always wins where they
+  // share a plane; and with `inner` a lamp no longer draws a bright line down the seam
+  const lLeg = player ? c(16, 48, [-2, 0, -2], [4, 12, 4], { g: -0.004, inner: -1 }) : c(0, 16, [-2, 0, -2], [4, 12, 4], { mirror: true, g: -0.004, inner: -1 });
   const outer = (cu: Cube, u: number, v: number, g = 0.25): Cube[] => (player ? [cu, { ...cu, uv: [u, v], g, mirror: false }] : [cu]);
   return [
     { name: "head", cubes: [c(0, 0, [-4, -8, -4], [8, 8, 8]), c(32, 0, [-4, -8, -4], [8, 8, 8], { g: 0.5 })] },

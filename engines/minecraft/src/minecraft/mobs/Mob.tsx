@@ -70,7 +70,8 @@ export const buildMob = (model: MobModel, slotTex: THREE.Texture[], slotTint: (s
       if (!cubes.length) continue;
       const tex = slotTex[slot];
       if (!tex) continue;
-      const geo = geometryOf(cubes, model.tex[0], model.tex[1], p.bend);
+      const geo = geometryOf(cubes, model.tex[0], model.tex[1], p.bend, tex);
+      if (!geo.getAttribute("position").count) continue;
       let mesh: THREE.Mesh;
       if (skeleton) {
         const sm = new THREE.SkinnedMesh(geo, skinMaterial(tex, slotTint[slot]));
