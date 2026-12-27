@@ -225,7 +225,7 @@ export type Act = {
    *  slash hit, 3 parry and knockback, 4 jump slash), false = none */
   hitstop?: false | number;
   /** moves: the key poses (`f` counted from the act's own), and the frames [from, to] on which the blade draws a trail */
-  keys?: MoveKey[]; cuts?: [number, number][]; /** moves: only from the hips up; the legs walk or run as the path has them */ stride?: boolean;
+  keys?: MoveKey[]; cuts?: [number, number][]; /** moves: only from the hips up; the legs walk or run as the path has them */ stride?: boolean; /** moves: layered poses go on top of the keys: their arms take over, their head turns on (without it only their legs do, and only with `stride`) */ layers?: boolean;
   /** moves: what stands on the shoulders, so that a blade held high goes round it and never through it: rings up the head [from, to, half width]
    *  in blocks (the head itself, the brim of a hat, ring on ring), how far the weapon reaches behind the fist and before it, and the frames it counts */
   keepOff?: { rings: [number, number, number][]; back: number; reach: number; from?: number; to?: number;

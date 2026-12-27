@@ -18,6 +18,9 @@ export type PieceSpec = {
   /** [frame, degrees] keys about y, on top of rot: a door that swings */ turn?: [number, number][];
   /** [frame, x, y, z, rx, ry, rz] keys: where it is and how it is turned, in place of at and rot (a bolt in the air, an egg in somebody's hands) */
   path?: [number, number, number, number, number, number, number][];
+  /** [frame, x, y, z, qx, qy, qz, qw] keys: the same with a turn that has no order of angles (a quaternion), straight from key to key: one limb
+   *  of a figure whose joints a script has worked out (a hand that reaches a place, a head that turns all the way round) */
+  bone?: [number, number, number, number, number, number, number, number][];
   /** a mob's id: at, rot and path are in that mob's own frame (x to its left, z ahead of it) and go where it goes: something carried in both arms */ on?: string;
   /** the frames it is there */ f0?: number; f1?: number;
   /** a ring that runs outwards (a ripple, the sound of a bell), upright in the x-y plane about `at` (rot [90, 0, 0] lays it flat): radius and
@@ -32,6 +35,14 @@ const boxGeo = (s: V3) => {
   const face: [number, number][] = [[s[2], s[1]], [s[2], s[1]], [s[0], s[2]], [s[0], s[2]], [s[0], s[1]], [s[0], s[1]]];
   for (let i = 0; i < uv.count; i++) { const [w, h] = face[Math.floor(i / 4)]; uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h); }
   return g;
+};
+
+/** where a `bone` piece is at frame f */
+const boneAt = (ks: NonNullable<PieceSpec["bone"]>, f: number): { at: V3; q: THREE.Quaternion } => {
+  let i = ks.findIndex((k) => f <= k[0]);
+  if (i < 0) i = ks.length - 1;
+  const b = ks[i], a = ks[Math.max(0, i - 1)], t = i && f < b[0] ? (f - a[0]) / Math.max(1e-6, b[0] - a[0]) : 1;
+  return { at: [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * t) as V3, q: new THREE.Quaternion(a[4], a[5], a[6], a[7]).slerp(new THREE.Quaternion(b[4], b[5], b[6], b[7]), t) };
 };
 
 type MobAt = (id: string, f: number) => { at: V3; facing?: number } | null;
@@ -61,6 +72,10 @@ const Piece: React.FC<{ p: PieceSpec; tex: Record<string, THREE.Texture>; f: num
   }, [p.boxes, p.weapon, p.size, tex]);
   useEffect(() => () => obj.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (!p.weapon) { const m = o.material as THREE.MeshLambertMaterial; m.map?.dispose(); m.dispose(); } } }), [obj, p.weapon]);
   if (f < (p.f0 ?? -1e9) || f > (p.f1 ?? 1e9)) return null;
+  if (p.bone?.length) {
+    const b = boneAt(p.bone, f);
+    return <primitive object={obj} position={b.at} quaternion={b.q} />;
+  }
   const on = p.path?.length ? [1, 2, 3, 4, 5, 6].map((i) => keysAt(p.path!.map((k) => [k[0], k[i]] as [number, number]), f)) : null;
   const r = on ? on.slice(3) : p.rot ?? [0, 0, 0];
   const body = <primitive object={obj} position={on ? (on.slice(0, 3) as V3) : p.at} rotation={[r[0] * RAD, (r[1] + (p.turn?.length ? keyed(p.turn, f, 0) : 0)) * RAD, r[2] * RAD, "YXZ"]} />;

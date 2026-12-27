@@ -158,6 +158,7 @@ export const buildFaceRig = (head: THREE.Object3D, layout: FaceLayout): FaceRig 
     add(`pupil${i}`, quad, mat(e.pupil));
     add(`lidT${i}`, quad, mat(layout.lid));
     add(`lidB${i}`, quad, mat(layout.lid));
+    add(`lash${i}`, quad, mat(layout.lid.map((v) => v * 0.42) as RGB));
     add(`browCover${i}`, quad, mat(layout.lid));
     add(`brow${i}`, box, mat(layout.brow));
     for (const k of [0, 1, 2]) add(`tear${i}${k}`, quad, tearMat());
@@ -200,6 +201,8 @@ export const syncFaceRig = (rig: FaceRig, st: FaceState | null, blink: number, f
     place(P[`pupil${i}`], px, ey + s.pupilY * 0.25, pw, Math.min(1, pw * 1.0), 0.04);
     place(P[`lidT${i}`], x0 + 1, ey - 0.5 + lidT / 2, 2.02, lidT, 0.06);
     place(P[`lidB${i}`], x0 + 1, ey + 0.5 - lidB / 2, 2.02, lidB, 0.06);
+    // shut: the lashes draw a line where the lids meet (a closed eye is not bare skin)
+    place(P[`lash${i}`], x0 + 1, ey + 0.5 - lidB - 0.13, 1.8, 0.26 * Math.max(0, Math.min(1, (lidT + lidB - 0.8) / 0.2)), 0.07);
     // tears: a wet line under the eye and two drops that run down the cheek, one after the other
     const cheek = L.oy + 8 - (ey + 0.5), tx = x0 + (i === 0 ? 0.6 : 1.4);
     place(P[`tear${i}0`], x0 + 1, ey + 0.56, 1.7 * s.tears, 0.2, 0.045);

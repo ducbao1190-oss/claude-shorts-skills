@@ -141,9 +141,16 @@ export const mobActs = (model: MobModel, parts: Map<string, THREE.Group>, at: TH
   if (key) {                                                                              // its curves are smooth already
     const o = movesPose(key, frame, parts.get("right_arm")?.position.y ?? 2);
     // only from the hips up: a layered pose may have the legs meanwhile (a jump out of a run)
-    if (key.stride) for (const a of acts!) {
+    if (key.stride || key.layers) for (const a of acts!) {
       const c01 = (v: number) => Math.max(0, Math.min(1, v)), j = a.joints, t = frame - a.f, up = c01((t + (a.ein ?? 6)) / (a.ein ?? 6)), down = c01((t - (a.len ?? 0)) / (a.eout ?? 8)), w = up * up * (3 - 2 * up) * (1 - down * down * (3 - 2 * down));
-      if (a.kind !== "pose" || !a.layer || !j?.r_leg || !j.l_leg || w <= 0) continue;
+      if (a.kind !== "pose" || !a.layer || !j || w <= 0) continue;
+      if (key.layers) {
+        const to = (v: readonly number[], p: number[]) => v.map((q, i) => q + (p[i] - q) * w) as [number, number, number];
+        if (j.r_arm) { o.r = to(o.r, j.r_arm); o.rE += ((j.r_elbow ?? 0) - o.rE) * w; }
+        if (j.l_arm) { o.l = to(o.l, j.l_arm); o.lE += ((j.l_elbow ?? 0) - o.lE) * w; }
+        if (j.head) { o.head = [o.head[0] + (j.head[0] - o.head[0]) * w, o.head[1] + (j.head[1] - o.head[1]) * w]; o.headRoll = (o.headRoll ?? 0) + (j.head[2] ?? 0) * w; }
+      }
+      if (!key.stride || !j.r_leg || !j.l_leg) continue;
       o.rLeg = j.r_leg.map((v, i) => o.rLeg![i] + (v - o.rLeg![i]) * w) as typeof o.rLeg; o.lLeg = j.l_leg.map((v, i) => o.lLeg![i] + (v - o.lLeg![i]) * w) as typeof o.lLeg;
       o.rKn = (o.rKn ?? 0) + ((j.r_knee ?? 0) - (o.rKn ?? 0)) * w; o.lKn = (o.lKn ?? 0) + ((j.l_knee ?? 0) - (o.lKn ?? 0)) * w; o.legW = Math.max(o.legW ?? 0, w);
     }

@@ -13,7 +13,7 @@ type Foot = { x: number[]; y: number[]; z: number[] };
 type Steps = { acts?: Act[]; n: number; r: Foot; l: Foot; dy: number[] };
 export type FeetNow = { r: THREE.Vector3; l: THREE.Vector3; /** how far the hips sink (blocks) */ dy: number };
 
-const DT = 0.5, T0 = -12, LEG = 0.375, SIDE = 0.119, REACH = 0.735;
+const DT = 0.5, T0 = -12, LEG = 0.375, SIDE = 0.119, REACH = 0.735, STAND = 0.748;             // hip to sole: with room for a step; standing still, the legs all but straight
 const c01 = (v: number) => Math.max(0, Math.min(1, v));
 const sm = (v: number) => { const t = c01(v); return t * t * (3 - 2 * t); };
 const smoother = (v: number) => { const t = c01(v); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -100,7 +100,7 @@ const plan = (keys: PathKey[], acts: Act[] | undefined, actsAt: (f: number, at: 
     const v = want[s][i], fx = x + (v.x - x) * fr, fz = z + (v.z - z) * fr, y0 = floor(i, fx, fz), y = y0 + up; foot[s].x.push(fx); foot[s].z.push(fz); foot[s].y.push(Math.max(y0, y + (v.y - y) * fr));
   }
   // the hips: low enough for the legs to reach, evened out
-  const sink = at.map((_, i) => Math.min(0, ...(["r", "l"] as const).map((s) => { const h = hip[s][i], d = Math.min(0.62, Math.hypot(foot[s].x[i] - h.x, foot[s].z[i] - h.z)); return foot[s].y[i] + Math.sqrt(REACH * REACH - d * d) - h.y; })) - low[i]);
+  const sink = at.map((_, i) => Math.min(0, ...(["r", "l"] as const).map((s) => { const h = hip[s][i], d = Math.min(0.62, Math.hypot(foot[s].x[i] - h.x, foot[s].z[i] - h.z)); const R = STAND + (REACH - STAND) * gait[i]; return foot[s].y[i] + Math.sqrt(R * R - d * d) - h.y; })) - low[i]);
   return { acts, n, r: foot.r, l: foot.l, dy: even(sink, 6) };
 };
 
@@ -131,7 +131,7 @@ export const plantLegs = (parts: Map<string, THREE.Group>, feet: FeetNow) => {
       b.mid.rotation.x = bend / 2; b.low.rotation.x = bend;
       g.updateWorldMatrix(false, true);
       const under = to.y - Math.min(...SOLE.map((s) => c.copy(s).applyMatrix4(b.low.matrixWorld).y));
-      if (under < 0.002) break;
+      if (under < 0.012) break;                                    // less than a fifth of a pixel: lifting the foot for that would bend the knee by 40 degrees
       goal.y += under;
     }
   }

@@ -121,6 +121,8 @@ export type ShotDirection = import("./types").RaidFxDir & import("./types").Moun
   rim?: { from: V3; color?: string; i: number };
   /** a dark veil over the lens ([frame, opacity] keys): everything darkens except glowing eyes (drawn after it) */
   veil?: [number, number][];
+  /** the whole picture to black ([frame, opacity] keys), laid over everything: haze and glow go dark too */
+  blackout?: [number, number][];
   /** night sky dressing: a square moon in direction `moon`, n stars */
   sky?: { moon?: V3; stars?: number };
   /** low ground mist: soft drifting sheets over the grass (y) and in the pit (pitY), n puffs */

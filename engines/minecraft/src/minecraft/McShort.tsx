@@ -636,6 +636,7 @@ const ShotView: React.FC<{ shot: PlanShot; lw: LoadedWorld; fps: number; fadeIn:
       {dir?.craftGrid && <ThunderHud d={dir} f={frame} />}
       {hasVillagerHud(dir) && <VillagerHud d={dir!} f={frame} />}
       {dir?.actionBar && <ActionBar spec={dir.actionBar} f={frame} />}
+      {dir?.blackout?.length ? <AbsoluteFill style={{ background: "#000", opacity: keyed(dir.blackout, frame, 0) }} /> : null}
     </AbsoluteFill>
   );
 };
